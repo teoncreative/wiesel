@@ -59,10 +59,15 @@ My goal is to get Wiesel to a state that is stable and ready for building actual
 - Vulkan SDK
 - Mono runtime
 
+### Clone
+```bash
+git clone https://github.com/irrld/wiesel.git
+cd wiesel
+```
+
 ### Build
 ```bash
-git clone --recursive https://github.com/irrld/wiesel.git
-cd wiesel
+git submodule update --init --recursive
 cmake -B build
 cmake --build build
 ```
