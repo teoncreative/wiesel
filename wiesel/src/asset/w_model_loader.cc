@@ -21,6 +21,7 @@
 #include "asset/w_asset_manager.h"
 #include "asset/w_asset_properties.h"
 #include "asset/w_asset_registry.h"
+#include "game/w_game_loader.h"
 #include "rendering/w_mesh.h"
 #include "rendering/w_renderer.h"
 #include "w_engine.h"
@@ -322,9 +323,6 @@ bool LoadTextureAsset(AssetHandle handle) {
   TextureAssetProperties defaults;
   const auto& ap = tex_props ? *tex_props : defaults;
 
-  // Determine format from asset properties
-  bool use_srgb = (ap.asset_type == TextureAssetType::Default);
-
   // Reuse existing command pool if one is already active on this thread
   // (e.g., when called from within the model loader's batch upload)
   bool owns_pool = !Renderer::HasThreadCommandPool();
@@ -339,7 +337,7 @@ bool LoadTextureAsset(AssetHandle handle) {
   props.width = w;
   props.height = h;
   props.image_format =
-      use_srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
+      ap.IsSrgb() ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
   props.generate_mipmaps = ap.generate_mipmaps;
 
   VkFilter vk_filter = (ap.filter_mode == TextureFilterMode::Nearest)
@@ -800,25 +798,51 @@ static bool LoadTexture(Model& model, std::shared_ptr<Mesh> mesh,
 
     // Build VFS path for this texture
     std::string vfs_path;
+    std::string fragment;
     if (s[0] == '*') {
       int tex_index = std::atoi(s.c_str() + 1);
       if (tex_index < 0 || tex_index >= static_cast<int>(scene.mNumTextures)) {
         continue;
       }
-      vfs_path = model.model_path + "#texture_" + std::to_string(tex_index);
+      fragment = "texture_" + std::to_string(tex_index);
+      vfs_path = model.model_path + "#" + fragment;
     } else {
       vfs_path = NormalizeTexturePath(s, model.textures_path);
     }
 
-    // Register texture asset if not already registered
+    // Register the texture with an id that outlives the session. Materials
+    // serialize their texture references by handle, so a throwaway id here
+    // leaves every .wmat we write pointing at an asset that no longer exists.
     AssetHandle tex_handle = asset_manager.FindBySourcePath(vfs_path);
-    if (!tex_handle.IsValid()) {
-      tex_handle =
-          asset_manager.Register(vfs_path, AssetType::Texture, vfs_path);
+    bool is_new = !tex_handle.IsValid();
+    if (is_new) {
+      if (fragment.empty()) {
+        // Standalone file: reuse its .meta handle, or mint one and write it
+        size_t slash = vfs_path.rfind('/');
+        std::string tex_name =
+            (slash != std::string::npos) ? vfs_path.substr(slash + 1) : vfs_path;
+        tex_handle =
+            GameLoader::ImportAsset(tex_name, AssetType::Texture, vfs_path);
+      } else {
+        // Embedded: no file of its own, so the id is pinned in the model's meta
+        AssetHandle owner = asset_manager.FindBySourcePath(model.model_path);
+        tex_handle = AssetRegistry::PinEmbeddedHandle(
+            owner, AssetType::Model, model.model_path, fragment);
+        if (tex_handle.IsValid() && !asset_manager.HasAsset(tex_handle)) {
+          asset_manager.Register(tex_handle, fragment, AssetType::Texture,
+                                 vfs_path);
+        }
+      }
+      if (!tex_handle.IsValid()) {
+        tex_handle =
+            asset_manager.Register(vfs_path, AssetType::Texture, vfs_path);
+      }
     }
 
-    // Set texture asset properties (sRGB vs UNORM) based on Assimp type
-    if (tex_handle.IsValid()) {
+    // Assimp knows the texture's actual semantic, so it beats the filename
+    // guess - but only on first import, or re-importing the model would
+    // discard whatever the user set in the inspector.
+    if (tex_handle.IsValid() && is_new) {
       auto* meta =
           const_cast<AssetMetadata*>(asset_manager.GetMetadata(tex_handle));
       if (meta) {
@@ -827,6 +851,8 @@ static bool LoadTexture(Model& model, std::shared_ptr<Mesh> mesh,
         auto& props = meta->GetOrCreateProperties<TextureAssetProperties>();
         props.asset_type =
             is_color ? TextureAssetType::Default : TextureAssetType::NormalMap;
+        props.color_space = is_color ? TextureColorSpace::Srgb
+                                     : TextureColorSpace::Linear;
       }
     }
 

@@ -84,6 +84,15 @@ class AssetRegistry {
                             const AssetHandle& handle, AssetType type,
                             const void* properties = nullptr);
 
+  // Sub-assets packed inside another file (e.g. a texture in a .glb) have no
+  // file of their own to carry a .meta, so their ids are pinned in the owning
+  // asset's .meta under "embedded", keyed by fragment ("texture_0"). Mints and
+  // persists an id on first call, returns the pinned one afterwards.
+  static AssetHandle PinEmbeddedHandle(const AssetHandle& owner,
+                                       AssetType owner_type,
+                                       const std::string& owner_vfs_path,
+                                       const std::string& fragment);
+
  private:
   static std::unordered_map<AssetType, AssetTypeDesc>& Registry();
 };

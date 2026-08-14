@@ -23,17 +23,36 @@ enum class TextureFilterMode : uint8_t { Nearest = 0, Linear = 1 };
 enum class TextureWrapMode : uint8_t { Repeat = 0, Clamp = 1, Mirror = 2 };
 
 enum class TextureAssetType : uint8_t {
-  Default = 0,    // sRGB, mipmaps - general purpose 3D textures
-  NormalMap = 1,  // linear (UNORM), mipmaps - normal/height/roughness/metallic
-  Sprite = 2,  // linear (UNORM), no mipmaps - UI/canvas textures, exact colors
+  Default = 0,    // mipmaps - general purpose 3D textures
+  NormalMap = 1,  // mipmaps - normal/height/roughness/metallic
+  Sprite = 2,     // no mipmaps - UI/canvas textures, exact colors
 };
+
+enum class TextureColorSpace : uint8_t {
+  Auto = 0,    // derive from the asset type
+  Srgb = 1,    // VK_FORMAT_R8G8B8A8_SRGB
+  Linear = 2,  // VK_FORMAT_R8G8B8A8_UNORM
+};
+
+// Resolves TextureColorSpace::Auto against the asset type: only Default
+// textures carry color data, everything else holds raw linear values.
+inline bool IsSrgbColorSpace(TextureColorSpace color_space,
+                             TextureAssetType asset_type) {
+  if (color_space == TextureColorSpace::Auto) {
+    return asset_type == TextureAssetType::Default;
+  }
+  return color_space == TextureColorSpace::Srgb;
+}
 
 struct TextureAssetProperties {
   TextureAssetType asset_type = TextureAssetType::Default;
+  TextureColorSpace color_space = TextureColorSpace::Auto;
   TextureFilterMode filter_mode = TextureFilterMode::Linear;
   TextureWrapMode wrap_mode = TextureWrapMode::Repeat;
   bool generate_mipmaps = true;
   glm::vec4 slice_border = {0, 0, 0, 0};  // 9-slice (L,T,R,B) in pixels
+
+  bool IsSrgb() const { return IsSrgbColorSpace(color_space, asset_type); }
 };
 
 // --- Font asset properties ---

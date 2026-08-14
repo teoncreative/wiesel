@@ -121,6 +121,9 @@ AssetHandle GameLoader::ImportAsset(const std::string& name, AssetType type,
                 nl.find("height") != std::string::npos ||
                 nl.find("ao") != std::string::npos) {
               tp->asset_type = TextureAssetType::NormalMap;
+              tp->color_space = TextureColorSpace::Linear;
+            } else {
+              tp->color_space = TextureColorSpace::Srgb;
             }
           }
         }

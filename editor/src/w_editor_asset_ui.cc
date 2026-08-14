@@ -37,13 +37,13 @@
 #include "ui/w_ui_field.h"
 #include "util/imgui/imgui_lucide.h"
 #include "util/w_logger.h"
+#include "w_editor_components.h"
 #include "w_engine.h"
 #include "w_thumbnail_cache.h"
 
 namespace wiesel::editor {
 
 using ui::field::PrefixLabel;
-using ui::field::RenderTexturePreview;
 
 // ---- AssetUiRegistry storage ----
 
@@ -208,6 +208,17 @@ static bool RenderTextureProperties(void* p) {
     changed = true;
   }
 
+  const char* color_spaces[] = {"Auto", "sRGB", "Linear"};
+  int cs = static_cast<int>(props->color_space);
+  if (ImGui::Combo(PrefixLabel("Color Space").c_str(), &cs, color_spaces, 3)) {
+    props->color_space = static_cast<TextureColorSpace>(cs);
+    changed = true;
+  }
+  if (props->color_space == TextureColorSpace::Auto && ImGui::IsItemHovered()) {
+    ImGui::SetTooltip("Derived from Type: %s",
+                      props->IsSrgb() ? "sRGB" : "Linear");
+  }
+
   const char* filter_modes[] = {"Nearest", "Linear"};
   int filter = static_cast<int>(props->filter_mode);
   if (ImGui::Combo(PrefixLabel("Filter Mode").c_str(), &filter, filter_modes,
@@ -355,6 +366,101 @@ static bool RenderUIDocumentProperties(void* p) {
 
 // ---- Built-in renderers: material asset ----
 
+// A material texture slot is a bare AssetHandle rather than a component field,
+// so it needs its own drop target instead of AssetDropField. Only Texture
+// assets are accepted - anything else being dragged is ignored. A texture whose
+// color space doesn't suit the slot is flagged but still allowed, since masks
+// and packed maps legitimately land in slots their import type didn't predict.
+static bool TextureSlotField(const char* label, TextureSlot& slot,
+                             bool wants_color) {
+  auto& mgr = Engine::asset_manager();
+  bool changed = false;
+
+  ImGui::PushID(label);
+
+  const AssetMetadata* meta =
+      slot.HasTexture() ? mgr.GetMetadata(slot.handle) : nullptr;
+
+  std::shared_ptr<Texture> tex;
+  slot.Resolve(tex);
+
+  bool mismatched = false;
+  if (meta) {
+    const auto* props = meta->GetProperties<TextureAssetProperties>();
+    TextureAssetProperties defaults;
+    mismatched = (props ? *props : defaults).IsSrgb() != wants_color;
+  }
+
+  float width = ImGui::CalcItemWidth();
+  float label_end = ImGui::GetCursorPosX() + width * 0.5f +
+                    ImGui::GetStyle().ItemInnerSpacing.x;
+
+  ImGui::AlignTextToFramePadding();
+  ImGui::Text("%s", label);
+
+  if (mismatched) {
+    ImGui::SameLine();
+    ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.2f, 1.0f), ICON_LC_TRIANGLE_ALERT);
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip(
+          "This texture is %s, but %s expects %s data.\nChange its Color Space "
+          "in the texture's import settings if that is wrong.",
+          wants_color ? "linear" : "sRGB", label,
+          wants_color ? "color (sRGB)" : "linear");
+    }
+  }
+
+  ImGui::SameLine();
+  ImGui::SetCursorPosX(label_end);
+
+  std::string name;
+  if (!slot.HasTexture()) {
+    name = "(None)";
+  } else if (meta) {
+    name = meta->name;
+  } else {
+    name = "(missing asset)";
+  }
+  ImGui::Button(name.c_str(), ImVec2(-1, 0));
+
+  if (ImGui::BeginDragDropTarget()) {
+    AssetHandle dropped = AcceptAssetDragDrop(AssetType::Texture);
+    if (dropped.IsValid() && dropped != slot.handle) {
+      slot = TextureSlot(dropped);
+      mgr.LoadSync(dropped);
+      changed = true;
+    }
+    ImGui::EndDragDropTarget();
+  }
+
+  if (!changed && slot.HasTexture() &&
+      ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
+    slot.Clear();
+    changed = true;
+  }
+
+  if (tex && ImGui::IsItemHovered()) {
+    VkDescriptorSet desc = tex->GetImGuiDescriptor();
+    if (desc) {
+      const float max_preview = 256.0f;
+      const float aspect = (tex->width_ > 0 && tex->height_ > 0)
+                               ? static_cast<float>(tex->width_) /
+                                     static_cast<float>(tex->height_)
+                               : 1.0f;
+      ImGui::BeginTooltip();
+      ImGui::Image(reinterpret_cast<ImTextureID>(desc),
+                   (aspect >= 1.0f)
+                       ? ImVec2(max_preview, max_preview / aspect)
+                       : ImVec2(max_preview * aspect, max_preview));
+      ImGui::TextDisabled("%u x %u", tex->width_, tex->height_);
+      ImGui::EndTooltip();
+    }
+  }
+
+  ImGui::PopID();
+  return changed;
+}
+
 static bool RenderMaterialAsset(AssetHandle handle) {
   auto& mgr = Engine::asset_manager();
   mgr.LoadSync(handle);
@@ -399,19 +505,20 @@ static bool RenderMaterialAsset(AssetHandle handle) {
 
   ImGui::SeparatorText("Textures");
 
-  auto render_slot = [](const char* label, TextureSlot& slot) {
-    std::shared_ptr<Texture> tex;
-    slot.Resolve(tex);
-    RenderTexturePreview(label, tex.get());
+  auto render_slot = [&](const char* label, TextureSlot& slot,
+                         bool wants_color) {
+    changed |= TextureSlotField(label, slot, wants_color);
   };
-  render_slot("Diffuse", mat->base_texture);
-  render_slot("Albedo", mat->albedo_map);
-  render_slot("Normal", mat->normal_map);
-  render_slot("Roughness", mat->roughness_map);
-  render_slot("Metallic", mat->metallic_map);
-  render_slot("Specular", mat->specular_map);
-  render_slot("Height", mat->height_map);
-  render_slot("Opacity", mat->opacity_map);
+  render_slot("Diffuse", mat->base_texture, true);
+  render_slot("Albedo", mat->albedo_map, true);
+  render_slot("Normal", mat->normal_map, false);
+  render_slot("Roughness", mat->roughness_map, false);
+  render_slot("Metallic", mat->metallic_map, false);
+  render_slot("Specular", mat->specular_map, false);
+  render_slot("Height", mat->height_map, false);
+  render_slot("Opacity", mat->opacity_map, false);
+
+  ImGui::TextDisabled("Drag a texture from the asset browser. Right-click clears.");
 
   if (changed) {
     mat->MarkDirty();

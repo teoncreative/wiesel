@@ -188,10 +188,33 @@ AssetRegistry::MetaFileData AssetRegistry::ReadMetaFile(
   }
 }
 
+// Raw meta contents, so writers can merge instead of clobbering keys they
+// don't know about. Returns an empty object for missing or malformed files.
+static nlohmann::json ReadMetaJson(const std::filesystem::path& path) {
+  if (!std::filesystem::exists(path)) {
+    return nlohmann::json::object();
+  }
+  std::ifstream file(path);
+  if (!file.is_open()) {
+    return nlohmann::json::object();
+  }
+  try {
+    nlohmann::json j;
+    file >> j;
+    if (j.is_object()) {
+      return j;
+    }
+  } catch (...) {
+  }
+  return nlohmann::json::object();
+}
+
 void AssetRegistry::WriteMetaFile(const std::filesystem::path& path,
                                   const AssetHandle& handle, AssetType type,
                                   const void* properties) {
-  nlohmann::json j;
+  // Merge over any existing meta so keys this writer doesn't produce (pinned
+  // embedded ids, properties when none were passed) survive the rewrite.
+  nlohmann::json j = ReadMetaJson(path);
   j["handle"] = handle.ToString();
   if (type != AssetType::None) {
     j["type"] = AssetTypeToString(type);
@@ -206,6 +229,47 @@ void AssetRegistry::WriteMetaFile(const std::filesystem::path& path,
   if (file.is_open()) {
     file << j.dump(2);
   }
+}
+
+AssetHandle AssetRegistry::PinEmbeddedHandle(const AssetHandle& owner,
+                                             AssetType owner_type,
+                                             const std::string& owner_vfs_path,
+                                             const std::string& fragment) {
+  auto physical = Engine::vfs()->GetPhysicalPath(owner_vfs_path);
+  if (!physical.has_value()) {
+    // Read-only mount (e.g. a .pak) - nothing to pin to, id stays session-local
+    return AssetHandle::Generate();
+  }
+  std::filesystem::path meta_path = physical->string() + ".meta";
+  nlohmann::json j = ReadMetaJson(meta_path);
+
+  if (j.contains("embedded") && j["embedded"].is_object() &&
+      j["embedded"].contains(fragment)) {
+    AssetHandle pinned =
+        AssetHandle::FromString(j["embedded"][fragment].get<std::string>());
+    if (pinned.IsValid()) {
+      return pinned;
+    }
+  }
+
+  AssetHandle pinned = AssetHandle::Generate();
+  if (!j.contains("embedded") || !j["embedded"].is_object()) {
+    j["embedded"] = nlohmann::json::object();
+  }
+  j["embedded"][fragment] = pinned.ToString();
+  j["handle"] = owner.ToString();
+  if (owner_type != AssetType::None) {
+    j["type"] = AssetTypeToString(owner_type);
+  }
+
+  std::ofstream file(meta_path);
+  if (!file.is_open()) {
+    LOG_WARN("Could not pin embedded asset id for '{}#{}'", owner_vfs_path,
+             fragment);
+    return pinned;
+  }
+  file << j.dump(2);
+  return pinned;
 }
 
 // --- Helper functions - transition conditions (animation controller) ---
@@ -420,6 +484,7 @@ static nlohmann::json SerializeTextureProperties(const void* p) {
   auto* props = static_cast<const TextureAssetProperties*>(p);
   nlohmann::json j;
   j["asset_type"] = static_cast<int>(props->asset_type);
+  j["color_space"] = static_cast<int>(props->color_space);
   j["filter_mode"] = static_cast<int>(props->filter_mode);
   j["wrap_mode"] = static_cast<int>(props->wrap_mode);
   j["generate_mipmaps"] = props->generate_mipmaps;
@@ -437,6 +502,10 @@ static std::shared_ptr<void> DeserializeTextureProperties(
   if (j.contains("asset_type")) {
     props->asset_type =
         static_cast<TextureAssetType>(j["asset_type"].get<int>());
+  }
+  if (j.contains("color_space")) {
+    props->color_space =
+        static_cast<TextureColorSpace>(j["color_space"].get<int>());
   }
   if (j.contains("filter_mode")) {
     props->filter_mode =
