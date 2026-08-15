@@ -281,7 +281,7 @@ void ReplicationManager::ProcessIncomingCommands() {
 
         // Server: rebroadcast to other clients
         if (Engine::network().is_server()) {
-          Engine::network().Broadcast(packet);
+          Engine::network().Broadcast(packet, kNetworkSendSyncVar);
         }
         break;
       }
@@ -314,7 +314,7 @@ void ReplicationManager::ServerHandleSpawnsAndDestroys() {
     for (uint32_t net_id : destroys) {
       auto packet = std::make_shared<EntityDestroyPacket>();
       packet->net_id = net_id;
-      network.Broadcast(packet);
+      network.Broadcast(packet, kNetworkSendControl);
       net_id_to_entity_.erase(net_id);
     }
   }
@@ -347,7 +347,7 @@ void ReplicationManager::ServerHandleSpawnsAndDestroys() {
       }
       Entity entity(ent, scene_ptr.get());
       auto packet = BuildSpawnPacket(entity, net_id);
-      network.Broadcast(packet);
+      network.Broadcast(packet, kNetworkSendControl);
       net_id.pending_spawn = false;
       LOG_DEBUG("Replicated entity spawn: net_id={} name={} entity={}",
                 net_id.net_id, packet->entity_name, entity);
@@ -420,27 +420,35 @@ void ReplicationManager::SendOwnedEntityState(float delta_time) {
         net_id.sync_vars_last_sent[name] = value;
       }
 
+      // Sync vars are deltas: only changed entries are sent, and the sender
+      // records them as sent. A dropped update is never resent, so this has to
+      // be reliable.
       if (!sync_var_packet->vars.empty()) {
         if (network.is_server()) {
-          network.Broadcast(sync_var_packet);
+          network.Broadcast(sync_var_packet, kNetworkSendSyncVar);
         } else {
-          auto session = network.GetServerSession();
-          if (session) {
-            session->SendPacket(sync_var_packet);
-          }
+          network.SendToServer(sync_var_packet, kNetworkSendSyncVar);
         }
       }
     }
   }
 
+  // Snapshots go out unreliable-sequenced: a dropped one is not worth
+  // retransmitting because the next tick carries a newer value, and one that
+  // arrives late is worth dropping for the same reason.
+  //
+  // This holds only for components that are re-dirtied continuously, because
+  // SerializeDirty above sends changed components and then clears the dirty
+  // bits, so a dropped snapshot loses that delta until something dirties the
+  // component again. A transform on a moving entity re-dirties every tick and
+  // heals itself. A value that changes once and then sits still does not, and
+  // belongs in a sync var instead, which is reliable and tracks last-sent
+  // state per entry.
   if (!state_packet->updates.empty()) {
     if (network.is_server()) {
-      network.Broadcast(state_packet);
+      network.Broadcast(state_packet, kNetworkSendState);
     } else {
-      auto session = network.GetServerSession();
-      if (session) {
-        session->SendPacket(state_packet);
-      }
+      network.SendToServer(state_packet, kNetworkSendState);
     }
   }
 }
@@ -497,7 +505,7 @@ void ReplicationManager::SendFullStateToSession(uint64_t session_id) {
 
       Entity entity{ent, scene_ptr.get()};
       auto packet = BuildSpawnPacket(entity, net_id);
-      network.SendTo(session_id, packet);
+      network.SendTo(session_id, packet, kNetworkSendControl);
     }
   }
 

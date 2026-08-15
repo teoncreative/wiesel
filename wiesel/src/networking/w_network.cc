@@ -21,10 +21,35 @@
 #include "znet/init.h"
 #include "znet/packet.h"
 #include "znet/peer_session.h"
+#include "znet/send_options.h"
 #include "znet/server.h"
 #include "znet/server_events.h"
 
 namespace wiesel {
+
+namespace {
+
+// The builders are constexpr and each marks its option as explicitly chosen,
+// which matters: an option znet never sees set falls back to the transport's
+// own default rather than to the value sitting in the struct.
+constexpr znet::SendOptions ToZnetOptions(const NetworkSendOptions& options) {
+  return znet::SendOptions()
+      .Reliable(options.reliable)
+      .Ordered(options.ordered)
+      .Channel(options.channel);
+}
+
+znet::ConnectionType ToZnetConnectionType(NetworkTransport transport) {
+  switch (transport) {
+    case NetworkTransport::kTcp:
+      return znet::ConnectionType::TCP;
+    case NetworkTransport::kZdt:
+      break;
+  }
+  return znet::ConnectionType::ZDT;
+}
+
+}  // namespace
 
 struct NetworkManager::Impl {
   bool initialized = false;
@@ -119,9 +144,10 @@ bool NetworkManager::StartServer(const NetworkServerConfig& config) {
   }
 
   znet::ServerConfig znet_config{
-      config.bind_ip,
-      static_cast<znet::PortNumber>(config.port),
-      std::chrono::seconds(config.timeout_seconds),
+      .bind_address = config.bind_ip,
+      .bind_port = static_cast<znet::PortNumber>(config.port),
+      .connection_timeout = std::chrono::seconds(config.timeout_seconds),
+      .connection_type = ToZnetConnectionType(config.transport),
   };
 
   impl_->server = std::make_unique<znet::Server>(znet_config);
@@ -152,8 +178,8 @@ bool NetworkManager::StartServer(const NetworkServerConfig& config) {
           return false;
         });
 
-    dispatcher.Dispatch<znet::ServerClientDisconnectedEvent>(
-        [this](znet::ServerClientDisconnectedEvent& e) {
+    dispatcher.Dispatch<znet::IncomingClientDisconnectedEvent>(
+        [this](znet::IncomingClientDisconnectedEvent& e) {
           uint64_t session_id = e.session()->id();
           impl_->RemoveSession(session_id);
 
@@ -245,9 +271,10 @@ bool NetworkManager::ConnectToServer(const NetworkClientConfig& config) {
   }
 
   znet::ClientConfig znet_config{
-      config.server_ip,
-      static_cast<znet::PortNumber>(config.port),
-      std::chrono::seconds(config.timeout_seconds),
+      .server_address = config.server_ip,
+      .server_port = static_cast<znet::PortNumber>(config.port),
+      .connection_timeout = std::chrono::seconds(config.timeout_seconds),
+      .connection_type = ToZnetConnectionType(config.transport),
   };
 
   impl_->client = std::make_unique<znet::Client>(znet_config);
@@ -362,19 +389,30 @@ std::shared_ptr<znet::PeerSession> NetworkManager::GetServerSession() const {
   return impl_->client_session;
 }
 
-void NetworkManager::Broadcast(std::shared_ptr<znet::Packet> packet) {
+void NetworkManager::Broadcast(std::shared_ptr<znet::Packet> packet,
+                               NetworkSendOptions options) {
+  znet::SendOptions send_options = ToZnetOptions(options);
   std::scoped_lock lock(impl_->sessions_mutex);
   for (auto& [id, session] : impl_->sessions) {
-    session->SendPacket(packet);
+    session->SendPacket(packet, send_options);
   }
 }
 
 void NetworkManager::SendTo(uint64_t session_id,
-                            std::shared_ptr<znet::Packet> packet) {
+                            std::shared_ptr<znet::Packet> packet,
+                            NetworkSendOptions options) {
   std::scoped_lock lock(impl_->sessions_mutex);
   auto it = impl_->sessions.find(session_id);
   if (it != impl_->sessions.end()) {
-    it->second->SendPacket(packet);
+    it->second->SendPacket(packet, ToZnetOptions(options));
+  }
+}
+
+void NetworkManager::SendToServer(std::shared_ptr<znet::Packet> packet,
+                                  NetworkSendOptions options) {
+  auto session = GetServerSession();
+  if (session) {
+    session->SendPacket(packet, ToZnetOptions(options));
   }
 }
 
@@ -396,10 +434,7 @@ void NetworkManager::SendServerRpc(uint32_t net_id,
   packet->rpc_name = rpc_name;
   packet->args_data = std::move(args);
 
-  auto session = GetServerSession();
-  if (session) {
-    session->SendPacket(packet);
-  }
+  SendToServer(packet, kNetworkSendRpc);
 }
 
 void NetworkManager::SendClientRpc(uint32_t net_id,
@@ -411,7 +446,7 @@ void NetworkManager::SendClientRpc(uint32_t net_id,
   packet->rpc_name = rpc_name;
   packet->args_data = std::move(args);
 
-  Broadcast(packet);
+  Broadcast(packet, kNetworkSendRpc);
 }
 
 void NetworkManager::OnClientConnected(NetworkEventCallback callback) {

@@ -35,7 +35,7 @@ void NetworkSceneManager::LoadScene(const std::string& name,
   auto packet = std::make_shared<SceneLoadPacket>();
   packet->scene_name = name;
   packet->load_mode = ToInt(mode);
-  network.Broadcast(packet);
+  network.Broadcast(packet, kNetworkSendControl);
 
   LOG_INFO("NetworkSceneManager: loaded scene '{}' (mode {}), broadcast to clients",
            name, ToString(mode));
@@ -60,7 +60,7 @@ void NetworkSceneManager::LoadSceneWithLoading(
   packet->scene_name = target_scene;
   packet->loading_scene = loading_scene;
   packet->load_mode = 0; // ignored
-  network.Broadcast(packet);
+  network.Broadcast(packet, kNetworkSendControl);
 
   LOG_INFO("NetworkSceneManager: loading scene '{}' with loading screen '{}', broadcast to clients",
            target_scene, loading_scene);
@@ -74,7 +74,7 @@ void NetworkSceneManager::SyncToSession(uint64_t session_id) {
     packet->scene_name = entry.scene_name;
     packet->load_mode = ToInt(entry.load_mode);
     packet->loading_scene = entry.loading_scene;
-    network.SendTo(session_id, packet);
+    network.SendTo(session_id, packet, kNetworkSendControl);
   }
 
   LOG_DEBUG("NetworkSceneManager: synced {} scene loads to session {}",
