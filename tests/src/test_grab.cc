@@ -183,3 +183,53 @@ WIESEL_TEST(CenterGrabKeepsObjectStraight) {
   float yaw = box.GetComponent<TransformComponent>().GetRotation().y;
   EXPECT_LT(std::fabs(yaw), 2.0f);
 }
+
+// Transform scale has to reach the collider. Mesh colliders always scaled and
+// primitives never did, so a box scaled up in the editor kept colliding at its
+// authored size and the visual and the physics quietly disagreed.
+WIESEL_TEST(BoxColliderTakesTransformScale) {
+  Scene scene;
+  SetUpScene(scene);
+  MakeFloor(scene);
+
+  // Half-extent 0.5 scaled by 3 is a 1.5 half-extent box, which should come to
+  // rest with its origin at 0.5 (floor top) + 1.5.
+  Entity box = MakeBox(scene, {0.0f, 6.0f, 0.0f}, 0.5f, 10.0f);
+  box.GetComponent<TransformComponent>().SetScale({3.0f, 3.0f, 3.0f});
+
+  StepN(scene, 300);
+
+  EXPECT_NEAR(box.GetComponent<TransformComponent>().GetPosition().y, 2.0f,
+              0.05f);
+}
+
+// The same for constraint anchors, which are authored in local space and so
+// have to travel with the object's scale or a handle drawn on the surface
+// pulls from somewhere inside the object.
+WIESEL_TEST(ConstraintAnchorTakesTransformScale) {
+  Scene scene;
+  SetUpScene(scene);
+
+  Entity box = MakeBox(scene, {0.0f, 5.0f, 0.0f}, 0.5f, 1.0f);
+  box.GetComponent<TransformComponent>().SetScale({4.0f, 1.0f, 1.0f});
+
+  // Anchored to a world point 2m to the +x side of the box origin, from a
+  // local anchor of 0.5 which scale turns into a 2m offset. With no slack the
+  // box should hang from that corner rather than swinging as if the anchor
+  // were at its middle.
+  auto& constraint = box.AddComponent<ConstraintComponent>();
+  constraint.type = ConstraintType::Distance;
+  constraint.anchor_a = {0.5f, 0.0f, 0.0f};
+  constraint.anchor_b = {2.0f, 5.0f, 0.0f};
+  constraint.min_distance = 0.0f;
+  constraint.max_distance = 0.0f;
+
+  StepN(scene, 240);
+
+  // Measured as a distance so the box is free to swing about the anchor, which
+  // a distance constraint does not stop it doing. Scale applied puts the
+  // anchored corner 2m from the origin; ignored, it would be 0.5m.
+  glm::vec3 position = box.GetComponent<TransformComponent>().GetPosition();
+  float radius = glm::length(position - glm::vec3(2.0f, 5.0f, 0.0f));
+  EXPECT_NEAR(radius, 2.0f, 0.15f);
+}

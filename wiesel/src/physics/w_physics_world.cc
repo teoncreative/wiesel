@@ -282,30 +282,78 @@ glm::vec3 PhysicsWorld::GetColliderOffset(entt::entity entity) const {
   return glm::vec3(0.0f);
 }
 
+// Wraps a shape in the entity's transform scale, so a collider means the same
+// thing as the mesh next to it. Jolt rejects some scales outright, a sphere
+// squashed on one axis for instance, and MakeScaleValid picks the nearest one
+// it will accept rather than dropping the collider.
+static JPH::RefConst<JPH::Shape> ApplyEntityScale(
+    const JPH::RefConst<JPH::Shape>& shape, const glm::vec3& scale,
+    entt::entity entity) {
+  if (!shape || scale == glm::vec3(1.0f)) {
+    return shape;
+  }
+
+  Vec3 jolt_scale(scale.x, scale.y, scale.z);
+  if (!shape->IsValidScale(jolt_scale)) {
+    Vec3 fixed = shape->MakeScaleValid(jolt_scale);
+    LOG_WARN(
+        "Collider on entity {} cannot take scale ({}, {}, {}); using "
+        "({}, {}, {}) instead",
+        static_cast<uint32_t>(entity), scale.x, scale.y, scale.z,
+        fixed.GetX(), fixed.GetY(), fixed.GetZ());
+    jolt_scale = fixed;
+  }
+
+  auto result = ScaledShapeSettings(shape, jolt_scale).Create();
+  if (result.HasError()) {
+    return shape;
+  }
+  return result.Get();
+}
+
+// The collider as authored, before the entity's transform scale is applied.
+// Scaling happens once in CreateShapeForEntity rather than per collider type,
+// which is how a box and a mesh ended up disagreeing about whether scale
+// counted at all.
+static RefConst<Shape> BuildUnscaledShape(entt::registry& registry,
+                                          entt::entity entity);
+
 JPH::Shape* PhysicsWorld::CreateShapeForEntity(entt::entity entity) const {
   auto& registry = scene_->GetRegistry();
 
+  RefConst<Shape> shape = BuildUnscaledShape(registry, entity);
+  if (!shape) {
+    return nullptr;
+  }
+
+  if (registry.any_of<TransformComponent>(entity)) {
+    shape = ApplyEntityScale(
+        shape, registry.get<TransformComponent>(entity).GetScale(), entity);
+  }
+
+  Shape* out = const_cast<Shape*>(shape.GetPtr());
+  out->AddRef();
+  return out;
+}
+
+static RefConst<Shape> BuildUnscaledShape(entt::registry& registry,
+                                          entt::entity entity) {
   if (registry.any_of<BoxColliderComponent>(entity)) {
     auto& box = registry.get<BoxColliderComponent>(entity);
     auto result = BoxShapeSettings(ToJolt(box.half_extents)).Create();
     if (result.HasError()) {
-      return nullptr;
+      return {};
     }
-    // AddRef since we return a raw pointer that the caller will manage
-    Shape* shape = const_cast<Shape*>(result.Get().GetPtr());
-    shape->AddRef();
-    return shape;
+    return result.Get();
   }
 
   if (registry.any_of<SphereColliderComponent>(entity)) {
     auto& sphere = registry.get<SphereColliderComponent>(entity);
     auto result = SphereShapeSettings(sphere.radius).Create();
     if (result.HasError()) {
-      return nullptr;
+      return {};
     }
-    Shape* shape = const_cast<Shape*>(result.Get().GetPtr());
-    shape->AddRef();
-    return shape;
+    return result.Get();
   }
 
   if (registry.any_of<CapsuleColliderComponent>(entity)) {
@@ -316,7 +364,7 @@ JPH::Shape* PhysicsWorld::CreateShapeForEntity(entt::entity entity) const {
     {
       auto result = CapsuleShapeSettings(half_height, cap.radius).Create();
       if (result.HasError()) {
-        return nullptr;
+        return {};
       }
       base_shape = result.Get();
     }
@@ -329,11 +377,9 @@ JPH::Shape* PhysicsWorld::CreateShapeForEntity(entt::entity entity) const {
               base_shape)
               .Create();
       if (result.HasError()) {
-        return nullptr;
+        return {};
       }
-      Shape* shape = const_cast<Shape*>(result.Get().GetPtr());
-      shape->AddRef();
-      return shape;
+      return result.Get();
     }
     if (cap.axis == CapsuleAxis::Z) {
       auto result =
@@ -342,17 +388,13 @@ JPH::Shape* PhysicsWorld::CreateShapeForEntity(entt::entity entity) const {
               base_shape)
               .Create();
       if (result.HasError()) {
-        return nullptr;
+        return {};
       }
-      Shape* shape = const_cast<Shape*>(result.Get().GetPtr());
-      shape->AddRef();
-      return shape;
+      return result.Get();
     }
 
     // Y axis - use directly
-    Shape* shape = const_cast<Shape*>(base_shape.GetPtr());
-    shape->AddRef();
-    return shape;
+    return base_shape;
   }
 
   if (registry.any_of<MeshColliderComponent>(entity)) {
@@ -382,35 +424,18 @@ JPH::Shape* PhysicsWorld::CreateShapeForEntity(entt::entity entity) const {
           "MeshCollider on entity {}: no collider asset and no model to "
           "fall back on",
           static_cast<uint32_t>(entity));
-      return nullptr;
+      return {};
     }
 
     // Retrieve the pre-built Jolt shape from the asset
-    RefConst<Shape> mesh_shape(
+    return RefConst<Shape>(
         static_cast<const Shape*>(baked->cached_shape.get()));
-
-    // Apply entity scale
-    if (registry.any_of<TransformComponent>(entity)) {
-      glm::vec3 scale = registry.get<TransformComponent>(entity).GetScale();
-      if (scale != glm::vec3(1.0f)) {
-        auto scaled_result =
-            ScaledShapeSettings(mesh_shape, Vec3(scale.x, scale.y, scale.z))
-                .Create();
-        if (!scaled_result.HasError()) {
-          mesh_shape = scaled_result.Get();
-        }
-      }
-    }
-
-    Shape* shape = const_cast<Shape*>(mesh_shape.GetPtr());
-    shape->AddRef();
-    return shape;
   }
 
   if (registry.any_of<HeightfieldColliderComponent>(entity)) {
     auto& hf = registry.get<HeightfieldColliderComponent>(entity);
     if (hf.width < 2 || hf.length < 2 || hf.height_data.empty()) {
-      return nullptr;
+      return {};
     }
 
     HeightFieldShapeSettings settings(
@@ -419,14 +444,12 @@ JPH::Shape* PhysicsWorld::CreateShapeForEntity(entt::entity entity) const {
 
     auto result = settings.Create();
     if (result.HasError()) {
-      return nullptr;
+      return {};
     }
-    Shape* shape = const_cast<Shape*>(result.Get().GetPtr());
-    shape->AddRef();
-    return shape;
+    return result.Get();
   }
 
-  return nullptr;
+  return {};
 }
 
 void PhysicsWorld::CreateBody(entt::entity entity) {
@@ -772,16 +795,20 @@ bool PhysicsWorld::BuildConstraint(entt::entity entity) {
   // Anchors are authored in each entity's local space, so convert with the
   // current transforms. Doing it here rather than at author time keeps the
   // values independent of where the bodies happen to be at load.
+  //
+  // Scale counts, the same as it does for the collider: an anchor at (0.5, 0,
+  // 0) on a unit cube sits on the face whatever the cube is scaled to.
   auto& tc_a = registry.get<TransformComponent>(entity);
-  glm::vec3 world_a =
-      tc_a.GetPosition() +
-      glm::quat(glm::radians(tc_a.GetRotation())) * constraint.anchor_a;
+  glm::vec3 world_a = tc_a.GetPosition() +
+                      glm::quat(glm::radians(tc_a.GetRotation())) *
+                          (tc_a.GetScale() * constraint.anchor_a);
 
   glm::vec3 world_b = constraint.anchor_b;
   if (!to_world) {
     auto& tc_b = registry.get<TransformComponent>(target_entity);
     world_b = tc_b.GetPosition() +
-              glm::quat(glm::radians(tc_b.GetRotation())) * constraint.anchor_b;
+              glm::quat(glm::radians(tc_b.GetRotation())) *
+                  (tc_b.GetScale() * constraint.anchor_b);
   }
 
   glm::quat rot_a = glm::quat(glm::radians(tc_a.GetRotation()));
