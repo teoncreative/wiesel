@@ -70,6 +70,27 @@ class IBehavior {
 
   virtual void SetEnabled(bool enabled);
 
+  // Physics callbacks.
+  // Enter and Exit fire once per pair, Stay once per frame in between.
+  virtual void OnCollisionEnter(Entity other) {}
+  virtual void OnCollisionStay(Entity other) {}
+  virtual void OnCollisionExit(Entity other) {}
+
+  // The same collision, with where it happened and how hard. Fires alongside
+  // OnCollisionEnter rather than instead of it, so a behavior that only cares
+  // about who it hit can ignore this one.
+  //
+  // `normal` points away from the other entity, so it is the direction this
+  // one was pushed. `impulse` is in kg m/s and is estimated before the
+  // contact is solved: accurate for two bodies, low when several pile up.
+  virtual void OnCollisionEnterContact(Entity other, const glm::vec3& point,
+                                       const glm::vec3& normal,
+                                       float impulse) {}
+
+  virtual void OnTriggerEnter(Entity other) {}
+  virtual void OnTriggerStay(Entity other) {}
+  virtual void OnTriggerExit(Entity other) {}
+
   // Pointer events (requires InteractableComponent on the entity)
   virtual bool OnPointerClick(float x, float y) { return false; }
 

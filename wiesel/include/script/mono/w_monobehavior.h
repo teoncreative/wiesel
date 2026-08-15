@@ -43,6 +43,16 @@ class MonoBehavior : public IBehavior {
   void SetPendingFields(nlohmann::json fields);
   void ApplyPendingFields();
 
+  void OnCollisionEnter(Entity other) override;
+  void OnCollisionStay(Entity other) override;
+  void OnCollisionExit(Entity other) override;
+  void OnCollisionEnterContact(Entity other, const glm::vec3& point,
+                               const glm::vec3& normal,
+                               float impulse) override;
+  void OnTriggerEnter(Entity other) override;
+  void OnTriggerStay(Entity other) override;
+  void OnTriggerExit(Entity other) override;
+
   bool OnPointerClick(float x, float y) override;
 
   bool OnPointerDown(float x, float y) override;

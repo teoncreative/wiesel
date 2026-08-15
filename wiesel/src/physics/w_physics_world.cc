@@ -1228,22 +1228,24 @@ void PhysicsWorld::DetectContacts() {
     return static_cast<entt::entity>(static_cast<uint32_t>(user_data));
   };
 
-  // Helper to invoke callbacks on all MonoBehaviors of an entity
+  // Invoke a callback on every behavior of an entity, native and scripted
+  // alike. The callbacks are declared on IBehavior and MonoBehavior forwards
+  // them into C#, so this needs no knowledge of which kind it is holding.
   auto invoke = [&](entt::entity entity, entt::entity other,
-                    void (ScriptInstance::*method)(entt::entity)) {
+                    void (IBehavior::*method)(Entity)) {
     if (!registry.valid(entity)) {
       return;
     }
     if (!registry.any_of<BehaviorsComponent>(entity)) {
       return;
     }
+    Entity other_entity(other, scene_);
     auto& behaviors = registry.get<BehaviorsComponent>(entity);
     for (auto& [name, behavior] : behaviors.behaviors_) {
-      auto* mono = dynamic_cast<MonoBehavior*>(behavior);
-      if (!mono || !mono->script_instance()) {
+      if (!behavior || !behavior->IsEnabled()) {
         continue;
       }
-      (mono->script_instance()->*method)(other);
+      (behavior->*method)(other_entity);
     }
   };
 
@@ -1318,23 +1320,22 @@ void PhysicsWorld::DetectContacts() {
     if (!registry.any_of<BehaviorsComponent>(entity)) {
       return;
     }
+    Entity other_entity(other, scene_);
     auto& behaviors = registry.get<BehaviorsComponent>(entity);
     for (auto& [name, behavior] : behaviors.behaviors_) {
-      auto* mono = dynamic_cast<MonoBehavior*>(behavior);
-      if (!mono || !mono->script_instance()) {
+      if (!behavior || !behavior->IsEnabled()) {
         continue;
       }
-      mono->script_instance()->OnCollisionEnterContact(other, info.point,
-                                                       info.normal,
-                                                       info.impulse);
+      behavior->OnCollisionEnterContact(other_entity, info.point, info.normal,
+                                        info.impulse);
     }
   };
 
   // Dispatch solid callbacks
   for (auto& pair : current_solid) {
     if (!prev_solid_contacts_.contains(pair)) {
-      invoke(pair.a, pair.b, &ScriptInstance::OnCollisionEnter);
-      invoke(pair.b, pair.a, &ScriptInstance::OnCollisionEnter);
+      invoke(pair.a, pair.b, &IBehavior::OnCollisionEnter);
+      invoke(pair.b, pair.a, &IBehavior::OnCollisionEnter);
 
       auto info_it = contact_info.find(pair);
       const ContactInfo info =
@@ -1349,34 +1350,34 @@ void PhysicsWorld::DetectContacts() {
   }
   for (auto& pair : current_solid) {
     if (prev_solid_contacts_.contains(pair)) {
-      invoke(pair.a, pair.b, &ScriptInstance::OnCollisionStay);
-      invoke(pair.b, pair.a, &ScriptInstance::OnCollisionStay);
+      invoke(pair.a, pair.b, &IBehavior::OnCollisionStay);
+      invoke(pair.b, pair.a, &IBehavior::OnCollisionStay);
     }
   }
   for (auto& pair : prev_solid_contacts_) {
     if (!current_solid.contains(pair)) {
-      invoke(pair.a, pair.b, &ScriptInstance::OnCollisionExit);
-      invoke(pair.b, pair.a, &ScriptInstance::OnCollisionExit);
+      invoke(pair.a, pair.b, &IBehavior::OnCollisionExit);
+      invoke(pair.b, pair.a, &IBehavior::OnCollisionExit);
     }
   }
 
   // Dispatch trigger callbacks
   for (auto& pair : current_trigger) {
     if (!prev_trigger_contacts_.contains(pair)) {
-      invoke(pair.a, pair.b, &ScriptInstance::OnTriggerEnter);
-      invoke(pair.b, pair.a, &ScriptInstance::OnTriggerEnter);
+      invoke(pair.a, pair.b, &IBehavior::OnTriggerEnter);
+      invoke(pair.b, pair.a, &IBehavior::OnTriggerEnter);
     }
   }
   for (auto& pair : current_trigger) {
     if (prev_trigger_contacts_.contains(pair)) {
-      invoke(pair.a, pair.b, &ScriptInstance::OnTriggerStay);
-      invoke(pair.b, pair.a, &ScriptInstance::OnTriggerStay);
+      invoke(pair.a, pair.b, &IBehavior::OnTriggerStay);
+      invoke(pair.b, pair.a, &IBehavior::OnTriggerStay);
     }
   }
   for (auto& pair : prev_trigger_contacts_) {
     if (!current_trigger.contains(pair)) {
-      invoke(pair.a, pair.b, &ScriptInstance::OnTriggerExit);
-      invoke(pair.b, pair.a, &ScriptInstance::OnTriggerExit);
+      invoke(pair.a, pair.b, &IBehavior::OnTriggerExit);
+      invoke(pair.b, pair.a, &IBehavior::OnTriggerExit);
     }
   }
 

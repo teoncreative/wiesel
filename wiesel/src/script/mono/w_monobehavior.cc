@@ -294,6 +294,55 @@ void MonoBehavior::OnClientRpc(const std::string& rpc_name,
   InvokeRpcMethod(script_instance_.get(), it->second, args_json, scene_);
 }
 
+// Physics callbacks forward straight through to the script instance, which
+// resolves the matching C# method. A behavior with no script instance, or a
+// script that never overrode the method, costs a null check.
+void MonoBehavior::OnCollisionEnter(Entity other) {
+  if (script_instance_) {
+    script_instance_->OnCollisionEnter(other.handle());
+  }
+}
+
+void MonoBehavior::OnCollisionStay(Entity other) {
+  if (script_instance_) {
+    script_instance_->OnCollisionStay(other.handle());
+  }
+}
+
+void MonoBehavior::OnCollisionExit(Entity other) {
+  if (script_instance_) {
+    script_instance_->OnCollisionExit(other.handle());
+  }
+}
+
+void MonoBehavior::OnCollisionEnterContact(Entity other,
+                                           const glm::vec3& point,
+                                           const glm::vec3& normal,
+                                           float impulse) {
+  if (script_instance_) {
+    script_instance_->OnCollisionEnterContact(other.handle(), point, normal,
+                                              impulse);
+  }
+}
+
+void MonoBehavior::OnTriggerEnter(Entity other) {
+  if (script_instance_) {
+    script_instance_->OnTriggerEnter(other.handle());
+  }
+}
+
+void MonoBehavior::OnTriggerStay(Entity other) {
+  if (script_instance_) {
+    script_instance_->OnTriggerStay(other.handle());
+  }
+}
+
+void MonoBehavior::OnTriggerExit(Entity other) {
+  if (script_instance_) {
+    script_instance_->OnTriggerExit(other.handle());
+  }
+}
+
 void MonoBehavior::OnSyncVarChanged(const std::string& var_name) {
   if (!script_instance_) {
     return;
