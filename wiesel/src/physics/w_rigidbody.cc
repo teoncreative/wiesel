@@ -173,7 +173,7 @@ void RigidBodyComponent::SetMassRuntime(float v) {
     JPH::BodyLockWrite lock(system->GetBodyLockInterface(),
                             GetBodyID(body_id_raw));
     if (lock.Succeeded() && lock.GetBody().GetMotionProperties()) {
-      lock.GetBody().GetMotionProperties()->SetInverseMass(1.0f / v);
+      lock.GetBody().GetMotionProperties()->ScaleToMass(v);
     }
   }
 }
