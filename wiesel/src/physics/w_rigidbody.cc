@@ -173,6 +173,9 @@ void RigidBodyComponent::SetMassRuntime(float v) {
     JPH::BodyLockWrite lock(system->GetBodyLockInterface(),
                             GetBodyID(body_id_raw));
     if (lock.Succeeded() && lock.GetBody().GetMotionProperties()) {
+      // ScaleToMass because inertia is derived from mass and setting one
+      // without the other leaves a heavy body spinning like a light one.
+      // Jolt's own header says as much.
       lock.GetBody().GetMotionProperties()->ScaleToMass(v);
     }
   }
