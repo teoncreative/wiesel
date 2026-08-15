@@ -1021,6 +1021,12 @@ void PhysicsWorld::DetectContacts() {
       invoke_contact(pair.b, pair.a, flipped);
     }
   }
+  for (auto& pair : current_solid) {
+    if (prev_solid_contacts_.contains(pair)) {
+      invoke(pair.a, pair.b, &ScriptInstance::OnCollisionStay);
+      invoke(pair.b, pair.a, &ScriptInstance::OnCollisionStay);
+    }
+  }
   for (auto& pair : prev_solid_contacts_) {
     if (!current_solid.contains(pair)) {
       invoke(pair.a, pair.b, &ScriptInstance::OnCollisionExit);
@@ -1033,6 +1039,12 @@ void PhysicsWorld::DetectContacts() {
     if (!prev_trigger_contacts_.contains(pair)) {
       invoke(pair.a, pair.b, &ScriptInstance::OnTriggerEnter);
       invoke(pair.b, pair.a, &ScriptInstance::OnTriggerEnter);
+    }
+  }
+  for (auto& pair : current_trigger) {
+    if (prev_trigger_contacts_.contains(pair)) {
+      invoke(pair.a, pair.b, &ScriptInstance::OnTriggerStay);
+      invoke(pair.b, pair.a, &ScriptInstance::OnTriggerStay);
     }
   }
   for (auto& pair : prev_trigger_contacts_) {

@@ -67,7 +67,7 @@ namespace WieselEngine
         {
         }
 
-        /// <summary>Called every physics step while this entity's trigger overlaps another.</summary>
+        /// <summary>Called once per frame while this entity's trigger overlaps another, between the enter and exit calls.</summary>
         public virtual void OnTriggerStay(Entity other)
         {
         }
@@ -101,7 +101,7 @@ namespace WieselEngine
         {
         }
 
-        /// <summary>Called every physics step while this entity is in contact with another.</summary>
+        /// <summary>Called once per frame while this entity is in contact with another, between the enter and exit calls.</summary>
         public virtual void OnCollisionStay(Entity other)
         {
         }
