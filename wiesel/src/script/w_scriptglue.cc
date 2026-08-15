@@ -3330,9 +3330,11 @@ void Internals_Network_SendClientRpc(uint64_t scene_ptr, uint64_t entity_id,
   mono_free(name);
 }
 
+void Internals_Network_SetPredictionBlend(float v) {
   Engine::network().set_prediction_blend(v);
 }
 
+void Internals_Network_SetPredictionSnapDistance(float v) {
   Engine::network().set_prediction_snap_distance(v);
 }
 
@@ -4023,6 +4025,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(NetworkSceneManager_LoadSceneWithLoading);
   WIESEL_ADD_INTERNAL_CALL(Network_SendServerRpc);
   WIESEL_ADD_INTERNAL_CALL(Network_SendClientRpc);
+  WIESEL_ADD_INTERNAL_CALL(Network_SetPredictionBlend);
+  WIESEL_ADD_INTERNAL_CALL(Network_SetPredictionSnapDistance);
   WIESEL_ADD_INTERNAL_CALL(Network_SetSyncVar);
   WIESEL_ADD_INTERNAL_CALL(Network_GetSyncVar);
   WIESEL_ADD_INTERNAL_CALL(Files_ReadText);

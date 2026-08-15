@@ -1121,7 +1121,9 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Network_SendClientRpc(ulong scenePtr, ulong entityId, string rpcName, object[] args, int channel, bool reliable, bool ordered);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Network_SetPredictionBlend(float value);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Network_SetPredictionSnapDistance(float value);
 
         // Network Scene Manager
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

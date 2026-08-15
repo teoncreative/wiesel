@@ -58,6 +58,25 @@ namespace WieselEngine
             set { Internals.Network_SetTickRate(value); }
         }
 
+        /// <summary>How fast a predicted entity is walked toward the authoritative pose, per second.</summary>
+        /// <remarks>
+        /// This is the knob that decides how a host authoritative load feels to
+        /// the client dragging it. Too slow and the weight the host is
+        /// simulating never reaches the player; too fast and a laggy connection
+        /// reads as rubber banding. It is a feel value, so it belongs in the
+        /// game's data file rather than in code.
+        /// </remarks>
+        public static float PredictionBlend
+        {
+            set { Internals.Network_SetPredictionBlend(value); }
+        }
+
+        /// <summary>Position error past which a prediction snaps instead of blending.</summary>
+        public static float PredictionSnapDistance
+        {
+            set { Internals.Network_SetPredictionSnapDistance(value); }
+        }
+
         public static ulong LocalSessionId
         {
             get { return Internals.Network_GetLocalSessionId(); }
