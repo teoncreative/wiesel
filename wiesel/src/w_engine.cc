@@ -41,6 +41,7 @@
 #include "ui/w_font.h"
 #include "ui/w_ui_document.h"
 #include "ui/w_ui_manager.h"
+#include "util/w_crash_handler.h"
 #include "util/w_dialogs.h"
 #include <urkern/platform.h>
 #include <urkern/thread_pool.h>
@@ -287,6 +288,13 @@ void Engine::InitEngine(const EngineProperties& props) {
   audio_manager_->Init();
   script_manager_ = std::make_unique<ScriptManager>();
   script_manager_->Init({.enable_debugger = true});
+
+  // After Mono, deliberately. Mono installs its own signal handlers during
+  // init and the last one installed runs first, so installing here means the
+  // report is written before Mono's handler prints the managed stack.
+  if (!properties_.user_data_path.empty()) {
+    CrashHandler::Install(properties_.user_data_path / "crashes");
+  }
 #ifdef WIESEL_DISCORD_RPC
   discord_rpc_ = std::make_unique<DiscordRPC>();
 #endif
@@ -435,6 +443,11 @@ void Engine::CleanupWindow() {
 }
 
 void Engine::CleanupEngine() {
+  // Before the scripting runtime goes away, since our handler chains into the
+  // one Mono installed and that stops being a sensible thing to call once Mono
+  // has shut down.
+  CrashHandler::Uninstall();
+
   // Shut down thread pool first (waits for pending tasks)
   thread_pool_ = nullptr;
 #ifdef WIESEL_DISCORD_RPC

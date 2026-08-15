@@ -180,6 +180,14 @@ if (NOT APPLE AND NOT MSVC)
     target_link_options(wiesel PRIVATE -pthread)
 endif()
 
+# Export symbols into the dynamic symbol table so crash reports name functions
+# instead of listing bare offsets. Without this backtrace_symbols_fd has
+# nothing to resolve against and the report only helps if you still have the
+# exact binary. PUBLIC because it has to reach the executable that links us.
+if (NOT MSVC)
+    target_link_options(wiesel PUBLIC -rdynamic)
+endif()
+
 ## LIBRARIES
 
 target_include_directories(wiesel PUBLIC ${LIBS_DIR}/tracy/public)
