@@ -1240,12 +1240,17 @@ bool ScriptManager::LoadAppDll(const std::string& dll_path) {
 
     // Discover RPC methods ([ServerRpc] and [ClientRpc] attributes)
     {
+      // The attributes live in Core, not in the game assembly that uses them.
+      // Looking them up in the app image returns null, and a null attribute
+      // class matches nothing, so every RPC went undiscovered and every call
+      // to one silently did nothing.
       MonoClass* server_rpc_attr = mono_class_from_name(
-          mono_assembly_get_image(app_assembly_), "WieselEngine",
-          "ServerRpcAttribute");
+          core_assembly_image_, "WieselEngine", "ServerRpcAttribute");
       MonoClass* client_rpc_attr = mono_class_from_name(
-          mono_assembly_get_image(app_assembly_), "WieselEngine",
-          "ClientRpcAttribute");
+          core_assembly_image_, "WieselEngine", "ClientRpcAttribute");
+      if (!server_rpc_attr || !client_rpc_attr) {
+        LOG_ERROR("RPC attributes not found in Core; RPCs will not work");
+      }
 
       void* method_iter = nullptr;
       MonoMethod* method;
