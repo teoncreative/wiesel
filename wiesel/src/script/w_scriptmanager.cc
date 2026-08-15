@@ -67,19 +67,75 @@ static std::string GetMonoStringProperty(MonoObject* obj,
   return out;
 }
 
+// Read a public object-valued property, for walking InnerException.
+static MonoObject* GetMonoObjectProperty(MonoObject* obj,
+                                         const char* prop_name) {
+  if (!obj) {
+    return nullptr;
+  }
+  MonoClass* klass = mono_object_get_class(obj);
+  MonoProperty* prop = mono_class_get_property_from_name(klass, prop_name);
+  if (!prop) {
+    return nullptr;
+  }
+  MonoObject* exc = nullptr;
+  MonoObject* value = mono_property_get_value(prop, obj, nullptr, &exc);
+  if (exc) {
+    return nullptr;
+  }
+  return value;
+}
+
+// Type name plus message, then the same again for each InnerException.
+//
+// Without the chain, the most common script failure reads as "The type
+// initializer for 'X' threw an exception" and nothing else, which names the
+// victim rather than the cause. The cause is always one level down.
+static std::string DescribeException(MonoObject* exception) {
+  constexpr int kMaxDepth = 5;
+  std::string out;
+
+  MonoObject* current = exception;
+  for (int depth = 0; current && depth < kMaxDepth; depth++) {
+    MonoClass* klass = mono_object_get_class(current);
+    const char* type_name = klass ? mono_class_get_name(klass) : nullptr;
+    std::string message = GetMonoStringProperty(current, "Message");
+    if (message.empty()) {
+      MonoString* exc_str = mono_object_to_string(current, nullptr);
+      if (exc_str) {
+        char* cstr = mono_string_to_utf8(exc_str);
+        message = cstr ? cstr : "";
+        mono_free(cstr);
+      }
+    }
+
+    if (!out.empty()) {
+      out += "\n  caused by: ";
+    }
+    if (type_name) {
+      out += std::string(type_name) + ": ";
+    }
+    out += message;
+
+    current = GetMonoObjectProperty(current, "InnerException");
+  }
+
+  return out;
+}
+
 MonoObject* InvokeSafe(MonoMethod* method, MonoObject* obj, void** args,
                        bool* had_exception) {
   MonoObject* exception = nullptr;
   MonoObject* result = mono_runtime_invoke(method, obj, args, &exception);
   if (exception) {
-    std::string message = GetMonoStringProperty(exception, "Message");
+    std::string message = DescribeException(exception);
     std::string trace = GetMonoStringProperty(exception, "StackTrace");
-    if (message.empty()) {
-      MonoString* exc_str = mono_object_to_string(exception, nullptr);
-      if (exc_str) {
-        char* cstr = mono_string_to_utf8(exc_str);
-        message = cstr ? cstr : "";
-        mono_free(cstr);
+    // The outer frame of a type initializer failure carries no trace of its
+    // own, so fall through to the exception that actually threw.
+    if (trace.empty()) {
+      MonoObject* inner = GetMonoObjectProperty(exception, "InnerException");
+      if (inner) {
+        trace = GetMonoStringProperty(inner, "StackTrace");
       }
     }
     DeveloperConsole::Get().LogError(

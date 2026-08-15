@@ -130,10 +130,6 @@ void DeveloperConsole::Execute(const std::string& command_line) {
 
 void DeveloperConsole::Log(ConsoleLogLevel level, const std::string& message,
                            std::string stack_trace) {
-  {
-    std::lock_guard lock(mutex_);
-    log_.push_back({level, message, std::move(stack_trace)});
-  }
   switch (level) {
     case ConsoleLogLevel::UserInput:
       LOG_INFO("> {}", message);
@@ -148,6 +144,17 @@ void DeveloperConsole::Log(ConsoleLogLevel level, const std::string& message,
       LOG_ERROR("{}", message);
       break;
   }
+
+  // The trace used to reach the editor console and nowhere else, which meant a
+  // script exception in a headless run or a shipped build lost its stack. The
+  // log is the only place a player's crash leaves anything behind, so it goes
+  // there too.
+  if (!stack_trace.empty()) {
+    LOG_ERROR("{}", stack_trace);
+  }
+
+  std::lock_guard lock(mutex_);
+  log_.push_back({level, message, std::move(stack_trace)});
 }
 
 void DeveloperConsole::Clear() {
