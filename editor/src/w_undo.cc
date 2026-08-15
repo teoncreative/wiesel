@@ -193,7 +193,7 @@ void EntityCreateCommand::CaptureState() {
 
   Entity parent = entity.GetParent();
   if (parent) {
-    parent_uuid_ = entity.GetUUID();
+    parent_uuid_ = parent.GetUUID();
   }
 }
 
@@ -264,6 +264,12 @@ void EntityDeleteCommand::Undo() {
     return;
   }
   Entity root = Prefab::DeserializeEntityTree(*s, subtree_json_);
+  // The entity comes back as a new handle, so the reference this command was
+  // built with no longer names it. Without refreshing it, a redo looks for an
+  // entity that is not there, deletes nothing, and the undo after that
+  // deserializes a second copy: stepping back and forth duplicates the
+  // entity every round trip.
+  ref_ = root.ToRef();
   if (!parent_uuid_.IsNil()) {
     entt::entity parent = s->FindEntityByUUID(parent_uuid_);
     if (parent != entt::null) {
