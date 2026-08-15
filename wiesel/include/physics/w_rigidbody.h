@@ -17,6 +17,19 @@ namespace wiesel {
 
 enum class RigidBodyType : uint8_t { Static = 0, Kinematic = 1, Dynamic = 2 };
 
+// How carefully a body is checked for collisions when moving fast. Maps to
+// Jolt's EMotionQuality. Ignored on static bodies, which never move.
+enum class MotionQuality : uint8_t {
+  // Step the body discretely. Cheapest, and the default. A body moving far
+  // enough in one step passes straight through thin geometry.
+  Discrete = 0,
+  // Sweep the shape from start to destination each step, so a fast body cannot
+  // tunnel through thin geometry. A long thin body spinning fast can still
+  // tunnel. Costs more, and the body appears to slow down on impact because
+  // time is taken from it at the point of first contact.
+  LinearCast = 1,
+};
+
 struct RigidBodyComponent : public IComponent {
   RigidBodyComponent() = default;
   RigidBodyComponent(const RigidBodyComponent&) = default;
@@ -27,6 +40,7 @@ struct RigidBodyComponent : public IComponent {
   float restitution = 0.0f;
   float linear_damping = 0.0f;
   float angular_damping = 0.05f;
+  MotionQuality motion_quality = MotionQuality::Discrete;
   bool lock_position_x = false;
   bool lock_position_y = false;
   bool lock_position_z = false;
@@ -65,6 +79,7 @@ struct RigidBodyComponent : public IComponent {
   void SetLinearDampingRuntime(float v);
   void SetAngularDampingRuntime(float v);
   void SetMassRuntime(float v);
+  void SetMotionQualityRuntime(MotionQuality v);
 };
 
 }  // namespace wiesel

@@ -421,6 +421,7 @@ class ScriptManager {
   MonoClass* transform_component_class_ = nullptr;
   MonoClass* box_collider_class_ = nullptr;
   MonoClass* sphere_collider_class_ = nullptr;
+  MonoClass* capsule_collider_class_ = nullptr;
   MonoClass* rigidbody_class_ = nullptr;
   MonoClass* rect_transform_class_ = nullptr;
   MonoClass* canvas_component_class_ = nullptr;

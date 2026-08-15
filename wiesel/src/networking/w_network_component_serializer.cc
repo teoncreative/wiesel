@@ -209,6 +209,7 @@ void InitializeNetworkComponentSerializers() {
             flags.set(4, rb.lock_rotation_y);
             flags.set(5, rb.lock_rotation_z);
             flags.set(6, rb.HasBody());
+            flags.set(7, rb.motion_quality == MotionQuality::LinearCast);
             buf.WriteBitset(flags);
 
             if (rb.HasBody()) {
@@ -234,6 +235,8 @@ void InitializeNetworkComponentSerializers() {
             rb.lock_rotation_x = flags.test(3);
             rb.lock_rotation_y = flags.test(4);
             rb.lock_rotation_z = flags.test(5);
+            rb.motion_quality = flags.test(7) ? MotionQuality::LinearCast
+                                             : MotionQuality::Discrete;
 
             if (flags.test(6)) {
               glm::vec3 linear_vel = ReadVec3(buf);

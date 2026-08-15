@@ -160,6 +160,18 @@ void RigidBodyComponent::SetAngularDampingRuntime(float v) {
   }
 }
 
+void RigidBodyComponent::SetMotionQualityRuntime(MotionQuality v) {
+  motion_quality = v;
+  if (HasBody()) {
+    // A no-op on static bodies, which have no motion properties to set.
+    GetBodyInterface(physics_system_ptr)
+        .SetMotionQuality(GetBodyID(body_id_raw),
+                          v == MotionQuality::LinearCast
+                              ? JPH::EMotionQuality::LinearCast
+                              : JPH::EMotionQuality::Discrete);
+  }
+}
+
 void RigidBodyComponent::SetMassRuntime(float v) {
   mass = v;
   if (HasBody() && v > 0.0f) {

@@ -812,6 +812,28 @@ void RenderComponentImGui(RigidBodyComponent& component, Entity entity) {
                       });
       }
     }
+    if (component.type != RigidBodyType::Static) {
+      const char* qualities[] = {"Discrete", "Linear Cast"};
+      int quality_idx = (int)component.motion_quality;
+      if (ImGui::Combo(PrefixLabel("Motion Quality").c_str(), &quality_idx,
+                       qualities, 2)) {
+        component.SetMotionQualityRuntime((MotionQuality)quality_idx);
+      }
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip(
+            "Linear Cast sweeps the shape each step so a fast body cannot "
+            "tunnel through thin geometry. Costs more than Discrete.");
+      }
+      if (s_command_stack) {
+        static editor::UndoTracker<int> tracker;
+        tracker.Track(*s_command_stack, "Change Motion Quality",
+                      (int)component.motion_quality,
+                      [entity](const int& v) mutable {
+                        entity.GetComponent<RigidBodyComponent>()
+                            .SetMotionQualityRuntime((MotionQuality)v);
+                      });
+      }
+    }
     ImGui::Text("Freeze Position");
     ImGui::SameLine();
     ImGui::Checkbox("X##fp", &component.lock_position_x);

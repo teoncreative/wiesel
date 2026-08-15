@@ -470,6 +470,8 @@ void PhysicsWorld::CreateBody(entt::entity entity) {
   bool force_static = registry.any_of<HeightfieldColliderComponent>(entity) ||
                       registry.any_of<MeshColliderComponent>(entity);
 
+  EMotionQuality motion_quality_val = EMotionQuality::Discrete;
+
   if (!force_static && registry.any_of<RigidBodyComponent>(entity)) {
     auto& rb = registry.get<RigidBodyComponent>(entity);
     rb_type = rb.type;
@@ -478,6 +480,9 @@ void PhysicsWorld::CreateBody(entt::entity entity) {
     restitution_val = rb.restitution;
     linear_damping_val = rb.linear_damping;
     angular_damping_val = rb.angular_damping;
+    motion_quality_val = rb.motion_quality == MotionQuality::LinearCast
+                             ? EMotionQuality::LinearCast
+                             : EMotionQuality::Discrete;
   }
 
   // Jolt motion type
@@ -512,6 +517,7 @@ void PhysicsWorld::CreateBody(entt::entity entity) {
   body_settings.mRestitution = restitution_val;
   body_settings.mLinearDamping = linear_damping_val;
   body_settings.mAngularDamping = angular_damping_val;
+  body_settings.mMotionQuality = motion_quality_val;
   body_settings.mAllowSleeping = false;
 
   // Mass override for dynamic bodies

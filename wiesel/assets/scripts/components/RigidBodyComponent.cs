@@ -7,6 +7,16 @@ namespace WieselEngine
         Dynamic = 2
     }
 
+    public enum MotionQuality
+    {
+        // Cheapest, and the default. A body moving far enough in one step
+        // passes straight through thin geometry.
+        Discrete = 0,
+        // Sweeps the shape from start to destination each step, so a fast body
+        // cannot tunnel. A long thin body spinning fast can still tunnel.
+        LinearCast = 1
+    }
+
     public class RigidBodyComponent : Component
     {
 
@@ -78,6 +88,15 @@ namespace WieselEngine
             set { Internals.RigidBody_SetAngularDamping(entity.ScenePtr, entity.Id, value); }
         }
 
+        // Continuous collision detection. Has no effect on Static bodies.
+        // Applies to the live body immediately, so it is safe to switch at
+        // runtime, for example only while an object is falling fast.
+        public MotionQuality MotionQuality
+        {
+            get { return (MotionQuality)Internals.RigidBody_GetMotionQuality(entity.ScenePtr, entity.Id); }
+            set { Internals.RigidBody_SetMotionQuality(entity.ScenePtr, entity.Id, (int)value); }
+        }
+
         public void AddForce(Vector3f force)
         {
             Internals.RigidBody_AddForce(entity.ScenePtr, entity.Id, force.X, force.Y, force.Z);
@@ -86,6 +105,26 @@ namespace WieselEngine
         public void AddImpulse(Vector3f impulse)
         {
             Internals.RigidBody_AddImpulse(entity.ScenePtr, entity.Id, impulse.X, impulse.Y, impulse.Z);
+        }
+
+        // Apply a force at a world-space point. Off-center points also produce
+        // torque, which is what makes a body tip or spin when pushed at an edge.
+        public void AddForceAtPosition(Vector3f force, Vector3f position)
+        {
+            Internals.RigidBody_AddForceAtPosition(entity.ScenePtr, entity.Id,
+                force.X, force.Y, force.Z, position.X, position.Y, position.Z);
+        }
+
+        // Apply an instantaneous impulse at a world-space point.
+        public void AddImpulseAtPosition(Vector3f impulse, Vector3f position)
+        {
+            Internals.RigidBody_AddImpulseAtPosition(entity.ScenePtr, entity.Id,
+                impulse.X, impulse.Y, impulse.Z, position.X, position.Y, position.Z);
+        }
+
+        public void AddTorque(Vector3f torque)
+        {
+            Internals.RigidBody_AddTorque(entity.ScenePtr, entity.Id, torque.X, torque.Y, torque.Z);
         }
     }
 }

@@ -1594,6 +1594,70 @@ void Internals_SphereCollider_SetIsTrigger(Scene* scene, entt::entity entity,
   scene->GetComponent<SphereColliderComponent>(entity).is_trigger = v;
 }
 
+// --- CapsuleColliderComponent ---
+float Internals_CapsuleCollider_GetOffsetX(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<CapsuleColliderComponent>(entity).offset.x;
+}
+
+float Internals_CapsuleCollider_GetOffsetY(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<CapsuleColliderComponent>(entity).offset.y;
+}
+
+float Internals_CapsuleCollider_GetOffsetZ(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<CapsuleColliderComponent>(entity).offset.z;
+}
+
+void Internals_CapsuleCollider_SetOffsetX(Scene* scene, entt::entity entity,
+                                          float v) {
+  scene->GetComponent<CapsuleColliderComponent>(entity).offset.x = v;
+}
+
+void Internals_CapsuleCollider_SetOffsetY(Scene* scene, entt::entity entity,
+                                          float v) {
+  scene->GetComponent<CapsuleColliderComponent>(entity).offset.y = v;
+}
+
+void Internals_CapsuleCollider_SetOffsetZ(Scene* scene, entt::entity entity,
+                                          float v) {
+  scene->GetComponent<CapsuleColliderComponent>(entity).offset.z = v;
+}
+
+float Internals_CapsuleCollider_GetRadius(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<CapsuleColliderComponent>(entity).radius;
+}
+
+void Internals_CapsuleCollider_SetRadius(Scene* scene, entt::entity entity,
+                                         float v) {
+  scene->GetComponent<CapsuleColliderComponent>(entity).radius = v;
+}
+
+float Internals_CapsuleCollider_GetHeight(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<CapsuleColliderComponent>(entity).height;
+}
+
+void Internals_CapsuleCollider_SetHeight(Scene* scene, entt::entity entity,
+                                         float v) {
+  scene->GetComponent<CapsuleColliderComponent>(entity).height = v;
+}
+
+int32_t Internals_CapsuleCollider_GetAxis(Scene* scene, entt::entity entity) {
+  return (int32_t)scene->GetComponent<CapsuleColliderComponent>(entity).axis;
+}
+
+void Internals_CapsuleCollider_SetAxis(Scene* scene, entt::entity entity,
+                                       int32_t v) {
+  scene->GetComponent<CapsuleColliderComponent>(entity).axis = (CapsuleAxis)v;
+}
+
+bool Internals_CapsuleCollider_GetIsTrigger(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<CapsuleColliderComponent>(entity).is_trigger;
+}
+
+void Internals_CapsuleCollider_SetIsTrigger(Scene* scene, entt::entity entity,
+                                            bool v) {
+  scene->GetComponent<CapsuleColliderComponent>(entity).is_trigger = v;
+}
+
 // --- RigidBodyComponent ---
 // All runtime physics access goes through RigidBodyComponent C++ API,
 // which is the single source of truth for both C++ and C# callers.
@@ -1699,6 +1763,37 @@ void Internals_RigidBody_AddForce(Scene* scene, entt::entity entity, float x,
 void Internals_RigidBody_AddImpulse(Scene* scene, entt::entity entity, float x,
                                     float y, float z) {
   scene->GetComponent<RigidBodyComponent>(entity).AddImpulse({x, y, z});
+}
+
+void Internals_RigidBody_AddForceAtPosition(Scene* scene, entt::entity entity,
+                                            float x, float y, float z,
+                                            float px, float py, float pz) {
+  scene->GetComponent<RigidBodyComponent>(entity).AddForceAtPosition(
+      {x, y, z}, {px, py, pz});
+}
+
+void Internals_RigidBody_AddImpulseAtPosition(Scene* scene, entt::entity entity,
+                                              float x, float y, float z,
+                                              float px, float py, float pz) {
+  scene->GetComponent<RigidBodyComponent>(entity).AddImpulseAtPosition(
+      {x, y, z}, {px, py, pz});
+}
+
+void Internals_RigidBody_AddTorque(Scene* scene, entt::entity entity, float x,
+                                   float y, float z) {
+  scene->GetComponent<RigidBodyComponent>(entity).AddTorque({x, y, z});
+}
+
+int32_t Internals_RigidBody_GetMotionQuality(Scene* scene,
+                                             entt::entity entity) {
+  return (int32_t)scene->GetComponent<RigidBodyComponent>(entity)
+      .motion_quality;
+}
+
+void Internals_RigidBody_SetMotionQuality(Scene* scene, entt::entity entity,
+                                          int32_t v) {
+  scene->GetComponent<RigidBodyComponent>(entity).SetMotionQualityRuntime(
+      (MotionQuality)v);
 }
 
 // --- Physics queries (backed by PhysicsWorld) ---
@@ -2993,6 +3088,22 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(SphereCollider_SetRadius);
   WIESEL_ADD_INTERNAL_CALL(SphereCollider_GetIsTrigger);
   WIESEL_ADD_INTERNAL_CALL(SphereCollider_SetIsTrigger);
+
+  // CapsuleColliderComponent
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_GetOffsetX);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_GetOffsetY);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_GetOffsetZ);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_SetOffsetX);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_SetOffsetY);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_SetOffsetZ);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_GetRadius);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_SetRadius);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_GetHeight);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_SetHeight);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_GetAxis);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_SetAxis);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_GetIsTrigger);
+  WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_SetIsTrigger);
   // RigidBodyComponent
   WIESEL_ADD_INTERNAL_CALL(RigidBody_GetType);
   WIESEL_ADD_INTERNAL_CALL(RigidBody_SetType);
@@ -3016,6 +3127,11 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(RigidBody_SetAngularDamping);
   WIESEL_ADD_INTERNAL_CALL(RigidBody_AddForce);
   WIESEL_ADD_INTERNAL_CALL(RigidBody_AddImpulse);
+  WIESEL_ADD_INTERNAL_CALL(RigidBody_AddForceAtPosition);
+  WIESEL_ADD_INTERNAL_CALL(RigidBody_AddImpulseAtPosition);
+  WIESEL_ADD_INTERNAL_CALL(RigidBody_AddTorque);
+  WIESEL_ADD_INTERNAL_CALL(RigidBody_GetMotionQuality);
+  WIESEL_ADD_INTERNAL_CALL(RigidBody_SetMotionQuality);
   // Physics queries
   WIESEL_ADD_INTERNAL_CALL(Physics_Raycast);
   WIESEL_ADD_INTERNAL_CALL(Physics_OverlapBox);

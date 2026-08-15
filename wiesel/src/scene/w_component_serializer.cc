@@ -260,6 +260,7 @@ void InitializeComponentSerializers() {
         body["restitution"] = rb.restitution;
         body["linear_damping"] = rb.linear_damping;
         body["angular_damping"] = rb.angular_damping;
+        body["motion_quality"] = static_cast<int>(rb.motion_quality);
         body["lock_position_x"] = rb.lock_position_x;
         body["lock_position_y"] = rb.lock_position_y;
         body["lock_position_z"] = rb.lock_position_z;
@@ -277,6 +278,8 @@ void InitializeComponentSerializers() {
         rb.restitution = rbj.value("restitution", 0.0f);
         rb.linear_damping = rbj.value("linear_damping", 0.0f);
         rb.angular_damping = rbj.value("angular_damping", 0.05f);
+        rb.motion_quality =
+            static_cast<MotionQuality>(rbj.value("motion_quality", 0));
         rb.lock_position_x = rbj.value("lock_position_x", false);
         rb.lock_position_y = rbj.value("lock_position_y", false);
         rb.lock_position_z = rbj.value("lock_position_z", false);

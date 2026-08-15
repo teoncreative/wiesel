@@ -904,6 +904,8 @@ void ScriptManager::LoadCoreDll() {
       core_assembly_image_, "WieselEngine", "BoxColliderComponent");
   sphere_collider_class_ = mono_class_from_name(
       core_assembly_image_, "WieselEngine", "SphereColliderComponent");
+  capsule_collider_class_ = mono_class_from_name(
+      core_assembly_image_, "WieselEngine", "CapsuleColliderComponent");
   rigidbody_class_ = mono_class_from_name(core_assembly_image_, "WieselEngine",
                                           "RigidBodyComponent");
   rect_transform_class_ = mono_class_from_name(
@@ -1201,6 +1203,15 @@ void ScriptManager::RegisterComponents() {
       },
       [](Scene* scene, entt::entity entity) -> bool {
         return scene->HasComponent<SphereColliderComponent>(entity);
+      });
+
+  RegisterComponent<CapsuleColliderComponent>(
+      "CapsuleColliderComponent",
+      [this](Scene* scene, entt::entity entity) -> MonoObject* {
+        return CreateComponentWrapper(capsule_collider_class_, scene, entity);
+      },
+      [](Scene* scene, entt::entity entity) -> bool {
+        return scene->HasComponent<CapsuleColliderComponent>(entity);
       });
 
   RegisterComponent<RigidBodyComponent>(

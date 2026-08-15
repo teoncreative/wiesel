@@ -149,6 +149,36 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void SphereCollider_SetIsTrigger(ulong scenePtr, ulong entityId, bool value);
 
+        // CapsuleColliderComponent
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CapsuleCollider_GetOffsetX(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CapsuleCollider_GetOffsetY(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CapsuleCollider_GetOffsetZ(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CapsuleCollider_SetOffsetX(ulong scenePtr, ulong entityId, float x);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CapsuleCollider_SetOffsetY(ulong scenePtr, ulong entityId, float y);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CapsuleCollider_SetOffsetZ(ulong scenePtr, ulong entityId, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CapsuleCollider_GetRadius(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CapsuleCollider_SetRadius(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CapsuleCollider_GetHeight(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CapsuleCollider_SetHeight(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int CapsuleCollider_GetAxis(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CapsuleCollider_SetAxis(ulong scenePtr, ulong entityId, int value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool CapsuleCollider_GetIsTrigger(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CapsuleCollider_SetIsTrigger(ulong scenePtr, ulong entityId, bool value);
+
         // RigidBodyComponent
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern int RigidBody_GetType(ulong scenePtr, ulong entityId);
@@ -194,6 +224,16 @@ namespace WieselEngine
         public static extern void RigidBody_AddForce(ulong scenePtr, ulong entityId, float x, float y, float z);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void RigidBody_AddImpulse(ulong scenePtr, ulong entityId, float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void RigidBody_AddForceAtPosition(ulong scenePtr, ulong entityId, float x, float y, float z, float px, float py, float pz);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void RigidBody_AddImpulseAtPosition(ulong scenePtr, ulong entityId, float x, float y, float z, float px, float py, float pz);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void RigidBody_AddTorque(ulong scenePtr, ulong entityId, float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int RigidBody_GetMotionQuality(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void RigidBody_SetMotionQuality(ulong scenePtr, ulong entityId, int value);
 
         // Physics queries
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
