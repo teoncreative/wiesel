@@ -11,6 +11,8 @@
 
 #include "physics/w_rigidbody.h"
 
+#include "physics/w_jolt_convert.h"
+
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Body/BodyLock.h>
@@ -26,14 +28,6 @@ static JPH::BodyInterface& GetBodyInterface(void* sys) {
 
 static JPH::BodyID GetBodyID(uint32_t raw) {
   return JPH::BodyID(raw);
-}
-
-static JPH::Vec3 ToJolt(const glm::vec3& v) {
-  return JPH::Vec3(v.x, v.y, v.z);
-}
-
-static glm::vec3 ToGlm(JPH::Vec3 v) {
-  return glm::vec3(v.GetX(), v.GetY(), v.GetZ());
 }
 
 bool RigidBodyComponent::HasBody() const {

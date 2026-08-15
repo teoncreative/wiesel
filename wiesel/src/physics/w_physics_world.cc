@@ -37,6 +37,7 @@
 #include "asset/w_asset_manager.h"
 #include "behavior/w_behavior.h"
 #include "physics/w_collider.h"
+#include "physics/w_jolt_convert.h"
 #include "physics/w_jolt_layers.h"
 #include "physics/w_mesh_collider_asset.h"
 #include "physics/w_rigidbody.h"
@@ -66,23 +67,6 @@ static void InitJoltOnce() {
   JPH::Factory::sInstance = new JPH::Factory();
   JPH::RegisterTypes();
   s_jolt_initialized = true;
-}
-
-// Conversion helpers
-static JPH::Vec3 ToJolt(const glm::vec3& v) {
-  return JPH::Vec3(v.x, v.y, v.z);
-}
-
-static glm::vec3 ToGlm(JPH::Vec3 v) {
-  return glm::vec3(v.GetX(), v.GetY(), v.GetZ());
-}
-
-static JPH::Quat ToJoltQuat(const glm::quat& q) {
-  return JPH::Quat(q.x, q.y, q.z, q.w);
-}
-
-static glm::quat ToGlmQuat(JPH::Quat q) {
-  return glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ());
 }
 
 static bool IsRemoteNetworkEntity(entt::registry& registry,
