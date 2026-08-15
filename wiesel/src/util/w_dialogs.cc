@@ -20,8 +20,17 @@ namespace wiesel::dialogs {
 
 // todo workaround for this main-thread requirement on Apple platform
 // maybe move render things to another thread?
+// Headless never calls Init, because dialogs live with the window. Quitting
+// NFD without having initialized it aborts inside dbus rather than failing
+// quietly, so the pairing is tracked here rather than at the call site.
+static bool s_initialized = false;
+
 void Init() {
+  if (s_initialized) {
+    return;
+  }
   NFD_Init();
+  s_initialized = true;
 }
 
 void OpenFileDialog(std::vector<FilterEntry> filters,
@@ -79,7 +88,11 @@ void SelectFolderDialog(std::function<void(const std::string&)> fn) {
 }
 
 void Destroy() {
+  if (!s_initialized) {
+    return;
+  }
   NFD_Quit();
+  s_initialized = false;
 }
 
 }  // namespace wiesel::dialogs

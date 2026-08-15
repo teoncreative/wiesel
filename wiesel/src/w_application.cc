@@ -31,6 +31,13 @@ Application::Application(const WindowProperties&& window_props,
   is_running_ = true;
   is_minimized_ = false;
 
+  // Headless skips both, which is the whole point: no window to open and no
+  // Vulkan device to find. Everything below the renderer still initializes.
+  if (Engine::properties().headless) {
+    LOG_INFO("Headless mode: no window, no renderer");
+    return;
+  }
+
   Engine::InitWindow(std::move(window_props));
   window_ = Engine::window();
   window_->SetEventHandler(WIESEL_BIND_FN(Application::OnEvent));
@@ -99,15 +106,26 @@ void Application::Run() {
   PROFILE_THREAD("Application Thread");
   previous_frame_ = Time::GetTime();
 
-  std::shared_ptr<Renderer> renderer = Engine::renderer();
+  const EngineProperties& props = Engine::properties();
+  bool headless = props.headless;
+  // A fixed delta is what makes a headless run reproducible; wall-clock
+  // timing cannot promise the same sequence of physics steps twice.
+  bool use_fixed_delta = headless && props.fixed_delta > 0.0f;
+  uint64_t frames_run = 0;
+
+  std::shared_ptr<Renderer> renderer = headless ? nullptr : Engine::renderer();
   while (is_running_) {
     PROFILE_FRAME_MARK();
     float time = Time::GetTime();
     delta_time_ = time - previous_frame_;
     previous_frame_ = time;
 
+    if (use_fixed_delta) {
+      delta_time_ = props.fixed_delta;
+    }
+
     // Clamp delta to avoid physics/animation explosions after hibernation or debugger pause
-    if (delta_time_ > 0.25f) {
+    if (delta_time_ > 0.25f && !use_fixed_delta) {
       delta_time_ = 0.25f;
     }
 
@@ -141,7 +159,9 @@ void Application::Run() {
     // FPS cap: sleep to hit target frame time (idle or active).
     // Done before input polling so we don't add latency between
     // events arriving and the frame that processes them.
-    {
+    // Headless runs as fast as it can; there is no display to pace to and a
+    // test should not wait on a frame cap.
+    if (!headless) {
       float_t target_fps = is_idle_ ? idle_max_fps_ : max_fps_;
       if (target_fps > 0.0f) {
         float_t target_frame_time = 1.0f / target_fps;
@@ -160,16 +180,21 @@ void Application::Run() {
     // 3. Layer updates read IsMouseButtonDown/Up (pressed && !previous_pressed)
     // If Update() runs after OnUpdate(), the single-frame Down/Up signals are lost.
     Engine::input().Update();
-    window_->OnUpdate();
-    if (window_resized_) {
-      window_->GetWindowFramebufferSize(window_size_);
-      renderer->RecreateSwapChain();
-      window_resized_ = false;
+    if (!headless) {
+      window_->OnUpdate();
+      if (window_resized_) {
+        window_->GetWindowFramebufferSize(window_size_);
+        renderer->RecreateSwapChain();
+        window_resized_ = false;
+      }
     }
 
     Engine::audio().Update();
     Engine::network().Update();
-    Engine::cursor_manager().Update(delta_time_);
+    if (!headless) {
+      // Cursor state is a window concept.
+      Engine::cursor_manager().Update(delta_time_);
+    }
     ExecuteQueue();
     Engine::replication_manager().Update(delta_time_);
 
@@ -177,6 +202,15 @@ void Application::Run() {
     for (const auto& layer : layers_) {
       layer->OnUpdate(scaled_delta);
     }
+    if (headless) {
+      frames_run++;
+      if (props.max_frames > 0 && frames_run >= props.max_frames) {
+        LOG_INFO("Headless: ran {} frames, stopping", frames_run);
+        is_running_ = false;
+      }
+      continue;
+    }
+
     if (!is_minimized_) {
       renderer->BeginRender();
       renderer->stats_.frame_time_ms = delta_time_ * 1000.0f;

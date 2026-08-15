@@ -18,13 +18,15 @@ class CameraSystem : public ISystem {
  public:
   void Update(Scene& scene, float delta_time) override;
 
-  const char* GetName() const override { return "Camera"; }
+  WIESEL_NODISCARD const char* GetName() const override { return "Camera"; }
 
-  int GetPriority() const override { return 1200; }
+  WIESEL_NODISCARD int GetPriority() const override { return 1200; }
 
-  bool RunOnFirstUpdate() const override { return true; }
+  WIESEL_NODISCARD bool RunOnFirstUpdate() const override { return true; }
 
-  bool RunInEditor() const override { return true; }
+  WIESEL_NODISCARD bool RunInEditor() const override { return true; }
+
+  WIESEL_NODISCARD bool RunHeadless() const override { return false; }
 };
 
 }  // namespace wiesel

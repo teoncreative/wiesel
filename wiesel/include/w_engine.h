@@ -48,6 +48,21 @@ struct EngineProperties {
   std::filesystem::path game_info_path;  // runtime: gameinfo.wgame file
   std::filesystem::path user_data_path;
 
+  // Run with no window and no renderer, for automated tests and servers.
+  // Scripts, physics, audio and networking all still run.
+  bool headless = false;
+
+  // Headless only. Quit after this many frames; zero runs until something
+  // calls Application::Close(). A test harness sets this so a hang shows up
+  // as a wrong result rather than as a job that never returns.
+  uint64_t max_frames = 0;
+
+  // Headless only. Feed this delta to every frame instead of the wall clock.
+  // This is what makes a headless run reproducible: identical input produces
+  // an identical sequence of physics steps, which wall-clock timing cannot
+  // promise. Zero keeps wall-clock timing.
+  float fixed_delta = 0.0f;
+
   static EngineProperties Parse(int argc, char** argv);
 };
 

@@ -43,6 +43,17 @@ int main(int argc, char** argv) {
   urkern::EnableAnsiColors();
   DeveloperConsole::Init();
   EngineProperties properties = EngineProperties::Parse(argc, argv);
+
+  // The editor is ImGui all the way down and has no meaning without a
+  // renderer. Headless belongs to the runtime, which is the target built to
+  // run without one. Saying so beats dereferencing a null renderer.
+  if (properties.headless) {
+    LOG_ERROR(
+        "The editor cannot run headless. Use wiesel-runtime --headless "
+        "instead.");
+    return 1;
+  }
+
   properties.editor_enabled = true;
   Engine::InitEngine(properties);
   Engine::InitApplication();

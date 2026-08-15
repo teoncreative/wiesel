@@ -62,7 +62,13 @@ bool Internals_Input_GetKey(MonoString* str) {
   return value;
 }
 
+// Headless has no window and so no cursor. Scripts still run there, and a
+// game that captures the cursor on start should not be the reason a headless
+// test cannot run.
 void Internals_Input_SetCursorMode(uint16_t mode) {
+  if (!Engine::window()) {
+    return;
+  }
   auto cursor_mode = static_cast<CursorMode>(mode);
   Engine::window()->SetCursorMode(cursor_mode);
   if (cursor_mode == CursorModeRelative) {
@@ -73,6 +79,9 @@ void Internals_Input_SetCursorMode(uint16_t mode) {
 }
 
 uint16_t Internals_Input_GetCursorMode() {
+  if (!Engine::window()) {
+    return static_cast<uint16_t>(CursorModeNormal);
+  }
   uint16_t cursor_mode = Engine::window()->GetCursorMode();
   return cursor_mode;
 }

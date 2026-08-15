@@ -69,6 +69,14 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
                                      cxxopts::value<std::string>())(
       "enable-stdio", "Keep console window visible (runtime)",
       cxxopts::value<bool>()->default_value("false"))(
+      "headless", "Run with no window or renderer",
+      cxxopts::value<bool>()->default_value("false"))(
+      "frames", "Headless: quit after N frames (0 = run until closed)",
+      cxxopts::value<uint64_t>()->default_value("0"))(
+      "fixed-delta",
+      "Headless: seconds per frame instead of wall clock, for reproducible "
+      "runs (0 = wall clock)",
+      cxxopts::value<float>()->default_value("0"))(
       "h,help", "Print usage information");
 
   try {
@@ -83,6 +91,9 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
     // Parse flags
     config.editor_enabled = result["editor"].as<bool>();
     config.enable_stdio = result["enable-stdio"].as<bool>();
+    config.headless = result["headless"].as<bool>();
+    config.max_frames = result["frames"].as<uint64_t>();
+    config.fixed_delta = result["fixed-delta"].as<float>();
 
     // Parse optional paths
     if (result.count("engine-assets")) {
@@ -399,8 +410,11 @@ void Engine::CleanupAssets() {
 void Engine::CleanupRenderer() {
   cursor_manager_ = nullptr;
   ui_manager_ = nullptr;
-  renderer_->Cleanup();
-  renderer_ = nullptr;
+  // Null in headless, where the renderer was never created.
+  if (renderer_) {
+    renderer_->Cleanup();
+    renderer_ = nullptr;
+  }
 }
 
 void Engine::CleanupWindow() {

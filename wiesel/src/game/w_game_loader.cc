@@ -271,6 +271,10 @@ void GameLoader::ScanAssets() {
 }
 
 void GameLoader::ApplyRenderOptions(const GameInfo& info) {
+  // Headless has no renderer to configure.
+  if (!Engine::renderer()) {
+    return;
+  }
   auto& opts = info.render_options;
   auto& settings = Engine::renderer()->options();
   settings.ambient_color = opts.ambient_color;
@@ -297,6 +301,10 @@ void GameLoader::ApplyRenderOptions(const GameInfo& info) {
 }
 
 void GameLoader::CaptureRenderOptions(RenderOptionsSerialized& out_opts) {
+  // Headless has no renderer, so there is nothing to capture.
+  if (!Engine::renderer()) {
+    return;
+  }
   auto& settings = Engine::renderer()->options();
   out_opts.ambient_color = settings.ambient_color;
   out_opts.ambient_intensity = settings.ambient_intensity;
@@ -355,9 +363,11 @@ bool GameLoader::LoadStartScene(const GameInfo& info) {
     return false;
   }
 
-  for (auto entity : scene->GetAllEntitiesWith<CameraComponent>()) {
-    auto& cam = scene->GetComponent<CameraComponent>(entity);
-    Engine::renderer()->SetupCameraComponent(cam);
+  if (Engine::renderer()) {
+    for (auto entity : scene->GetAllEntitiesWith<CameraComponent>()) {
+      auto& cam = scene->GetComponent<CameraComponent>(entity);
+      Engine::renderer()->SetupCameraComponent(cam);
+    }
   }
 
   LOG_INFO("Loaded start scene: {}", meta->virtual_source_path);
@@ -384,26 +394,28 @@ bool GameLoader::LoadAll(const GameInfo& info,
 
   ScanAssets();
   Engine::script_manager().Reload();
-  // Set window title from game name
-  if (!info.name.empty()) {
-    Engine::window()->SetTitle(info.name);
-  }
 
-  // Set window icon
-  if (info.icon.IsValid()) {
-    const auto* meta = Engine::asset_manager().GetMetadata(info.icon);
-    if (meta) {
-      auto file = Engine::vfs()->Open(meta->virtual_source_path);
-      if (file) {
-        int w = 0;
-        int h = 0;
-        int channels = 0;
-        stbi_uc* pixels =
-            stbi_load_from_memory(file.Data(), static_cast<int>(file.Size()),
-                                  &w, &h, &channels, STBI_rgb_alpha);
-        if (pixels) {
-          Engine::window()->SetIcon(pixels, w, h);
-          stbi_image_free(pixels);
+  // Headless has no window to title or decorate.
+  if (Engine::window()) {
+    if (!info.name.empty()) {
+      Engine::window()->SetTitle(info.name);
+    }
+
+    if (info.icon.IsValid()) {
+      const auto* meta = Engine::asset_manager().GetMetadata(info.icon);
+      if (meta) {
+        auto file = Engine::vfs()->Open(meta->virtual_source_path);
+        if (file) {
+          int w = 0;
+          int h = 0;
+          int channels = 0;
+          stbi_uc* pixels =
+              stbi_load_from_memory(file.Data(), static_cast<int>(file.Size()),
+                                    &w, &h, &channels, STBI_rgb_alpha);
+          if (pixels) {
+            Engine::window()->SetIcon(pixels, w, h);
+            stbi_image_free(pixels);
+          }
         }
       }
     }

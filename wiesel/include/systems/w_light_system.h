@@ -18,13 +18,17 @@ class LightSystem : public ISystem {
  public:
   void Update(Scene& scene, float delta_time) override;
 
-  const char* GetName() const override { return "Light"; }
+  WIESEL_NODISCARD const char* GetName() const override { return "Light"; }
 
-  int GetPriority() const override { return 900; }
+  WIESEL_NODISCARD int GetPriority() const override { return 900; }
 
-  bool RunOnFirstUpdate() const override { return true; }
+  WIESEL_NODISCARD bool RunOnFirstUpdate() const override { return true; }
 
-  bool RunInEditor() const override { return true; }
+  WIESEL_NODISCARD bool RunInEditor() const override { return true; }
+
+  // Writes the renderer's light buffer, which does not exist without a
+  // renderer.
+  WIESEL_NODISCARD bool RunHeadless() const override { return false; }
 };
 
 }  // namespace wiesel

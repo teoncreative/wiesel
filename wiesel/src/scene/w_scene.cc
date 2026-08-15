@@ -318,8 +318,12 @@ void Scene::AddSystem(std::unique_ptr<ISystem> system) {
 
 void Scene::OnUpdate(float_t delta_time) {
   PROFILE_ZONE_SCOPED();
+  bool headless = Engine::properties().headless;
   for (auto& system : systems_) {
     if (first_update_ && !system->RunOnFirstUpdate()) {
+      continue;
+    }
+    if (headless && !system->RunHeadless()) {
       continue;
     }
     system->Update(*this, delta_time);
