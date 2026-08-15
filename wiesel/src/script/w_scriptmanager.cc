@@ -770,6 +770,24 @@ void ScriptManager::Init(const ScriptManagerProperties&& props) {
     mono_debug_init(MONO_DEBUG_FORMAT_MONO);
   }
 
+  // Parts of the class library P/Invoke into a shim called "System.Native",
+  // which Mono provides as libmono-native. The mapping normally comes from
+  // mono/etc/mono/config, so without it a dev run that has no bundled mono
+  // directory loses whole corners of the BCL. The one that bites first is
+  // float.ToString, which makes it impossible to print a number.
+  //
+  // Registered here rather than left to the config file so it holds in both
+  // cases.
+  static const char* const kNativeShims[] = {
+      "System.Native",
+      "System.Security.Cryptography.Native.OpenSsl",
+      "System.Net.Security.Native",
+      "System.Globalization.Native",
+  };
+  for (const char* shim : kNativeShims) {
+    mono_dllmap_insert(nullptr, shim, nullptr, "libmono-native", nullptr);
+  }
+
   root_domain_ = mono_jit_init("WieselJITRuntime");
 }
 
