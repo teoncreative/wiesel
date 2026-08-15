@@ -568,7 +568,17 @@ void PhysicsWorld::CreateBody(entt::entity entity) {
   body_interface.SetUserData(
       body_id, static_cast<uint64>(static_cast<uint32_t>(entity)));
 
-  bodies_[entity] = {body_id.GetIndexAndSequenceNumber(), is_trigger};
+  BodyData& data = bodies_[entity];
+  data.body_id_raw = body_id.GetIndexAndSequenceNumber();
+  data.is_sensor = is_trigger;
+  // Seed interpolation from the spawn pose so the first frame blends between
+  // two copies of it rather than from the origin.
+  data.prev_position = tc.GetPosition();
+  data.curr_position = tc.GetPosition();
+  data.prev_rotation = q;
+  data.curr_rotation = q;
+  data.written_position = tc.GetPosition();
+  data.written_rotation = tc.GetRotation();
 
   // Register one-way platform
   if (is_one_way) {
@@ -661,9 +671,57 @@ void PhysicsWorld::EnsureBodiesExist() {
   }
 }
 
-void PhysicsWorld::StepSimulation(float delta_time) {
-  PROFILE_ZONE_SCOPED_N("Physics::StepSimulation")
-  physics_system_->Update(delta_time, 1, temp_allocator_, job_system_);
+void PhysicsWorld::SetFixedTimeStep(float step) {
+  // A zero or negative step would never drain the accumulator.
+  if (step < 0.0001f) {
+    LOG_WARN("Ignoring fixed time step {}, must be at least 0.0001", step);
+    return;
+  }
+  fixed_time_step_ = step;
+}
+
+void PhysicsWorld::SetMaxStepsPerFrame(int steps) {
+  if (steps < 1) {
+    LOG_WARN("Ignoring max steps per frame {}, must be at least 1", steps);
+    return;
+  }
+  max_steps_per_frame_ = steps;
+}
+
+void PhysicsWorld::Update(float delta_time) {
+  PROFILE_ZONE_SCOPED_N("Physics::Update")
+
+  // Game code only runs once per frame, so its transform changes are pushed
+  // once, before stepping, rather than repeated for every substep.
+  SyncTransformsFromECS();
+
+  accumulator_ += delta_time;
+
+  int steps = 0;
+  while (accumulator_ >= fixed_time_step_ && steps < max_steps_per_frame_) {
+    StepOnce();
+    accumulator_ -= fixed_time_step_;
+    steps++;
+  }
+
+  // Hit the cap: drop the backlog instead of carrying it into the next frame,
+  // where it would ask for even more steps.
+  if (accumulator_ >= fixed_time_step_) {
+    accumulator_ = 0.0f;
+  }
+
+  interpolation_alpha_ = accumulator_ / fixed_time_step_;
+  InterpolateTransformsToECS();
+
+  // Once per frame rather than per substep, so a script never sees the same
+  // collision reported twice in one frame.
+  DetectContacts();
+}
+
+void PhysicsWorld::StepOnce() {
+  PROFILE_ZONE_SCOPED_N("Physics::StepOnce")
+  physics_system_->Update(fixed_time_step_, 1, temp_allocator_, job_system_);
+  CaptureBodyPoses();
 }
 
 void PhysicsWorld::SyncTransformsFromECS() {
@@ -678,12 +736,16 @@ void PhysicsWorld::SyncTransformsFromECS() {
 
     BodyID body_id(data.body_id_raw);
 
-    // For dynamic bodies, only sync if the transform was changed by game code
+    // For dynamic bodies, only sync if game code moved the entity. The dirty
+    // flag cannot answer that: interpolation writes to the transform every
+    // frame, so it is always set. Comparing against the pose we last wrote
+    // does answer it, since anything else that differs came from elsewhere.
     if (!data.is_sensor && registry.any_of<RigidBodyComponent>(entity)) {
       auto& rb = registry.get<RigidBodyComponent>(entity);
       if (rb.type == RigidBodyType::Dynamic) {
         auto& tc = registry.get<TransformComponent>(entity);
-        if (!tc.IsChanged()) {
+        if (tc.GetPosition() == data.written_position &&
+            tc.GetRotation() == data.written_rotation) {
           continue;
         }
       }
@@ -698,13 +760,56 @@ void PhysicsWorld::SyncTransformsFromECS() {
         body_id,
         RVec3(tc.GetPosition().x, tc.GetPosition().y, tc.GetPosition().z),
         ToJoltQuat(q), activation);
+
+    // Collapse the interpolation state onto the new pose. Without this the
+    // next frame would blend from wherever the body used to be, so a teleport
+    // would be rendered as a fast slide across the gap.
+    data.prev_position = tc.GetPosition();
+    data.curr_position = tc.GetPosition();
+    data.prev_rotation = q;
+    data.curr_rotation = q;
+    data.written_position = tc.GetPosition();
+    data.written_rotation = tc.GetRotation();
   }
 }
 
-void PhysicsWorld::SyncTransformsToECS() {
-  PROFILE_ZONE_SCOPED_N("Physics::SyncToECS");
+void PhysicsWorld::CaptureBodyPoses() {
+  PROFILE_ZONE_SCOPED_N("Physics::CaptureBodyPoses");
   auto& registry = scene_->GetRegistry();
   BodyInterface& body_interface = physics_system_->GetBodyInterface();
+
+  for (auto& [entity, data] : bodies_) {
+    if (data.is_sensor) {
+      continue;
+    }
+    if (!registry.valid(entity)) {
+      continue;
+    }
+    if (!registry.any_of<RigidBodyComponent>(entity)) {
+      continue;
+    }
+    if (registry.get<RigidBodyComponent>(entity).type !=
+        RigidBodyType::Dynamic) {
+      continue;
+    }
+
+    BodyID body_id(data.body_id_raw);
+    RVec3 pos;
+    Quat rot;
+    body_interface.GetPositionAndRotation(body_id, pos, rot);
+
+    data.prev_position = data.curr_position;
+    data.prev_rotation = data.curr_rotation;
+    data.curr_position = glm::vec3(static_cast<float>(pos.GetX()),
+                                   static_cast<float>(pos.GetY()),
+                                   static_cast<float>(pos.GetZ()));
+    data.curr_rotation = ToGlmQuat(rot);
+  }
+}
+
+void PhysicsWorld::InterpolateTransformsToECS() {
+  PROFILE_ZONE_SCOPED_N("Physics::InterpolateToECS");
+  auto& registry = scene_->GetRegistry();
 
   for (auto& [entity, data] : bodies_) {
     if (data.is_sensor) {
@@ -722,23 +827,26 @@ void PhysicsWorld::SyncTransformsToECS() {
       continue;
     }
 
-    BodyID body_id(data.body_id_raw);
-    RVec3 pos;
-    Quat rot;
-    body_interface.GetPositionAndRotation(body_id, pos, rot);
-
     auto& tc = registry.get<TransformComponent>(entity);
-    tc.SetPosition(glm::vec3(static_cast<float>(pos.GetX()),
-                             static_cast<float>(pos.GetY()),
-                             static_cast<float>(pos.GetZ())));
+    tc.SetPosition(glm::mix(data.prev_position, data.curr_position,
+                            interpolation_alpha_));
 
     bool skip_rotation =
         rb.lock_rotation_x && rb.lock_rotation_y && rb.lock_rotation_z;
     if (!skip_rotation) {
-      glm::quat glm_q = ToGlmQuat(rot);
-      tc.SetRotation(glm::degrees(glm::eulerAngles(glm_q)));
+      // Slerp the quaternions rather than lerping euler angles, which would
+      // take the wrong path across the 180 degree wrap.
+      glm::quat blended =
+          glm::slerp(data.prev_rotation, data.curr_rotation,
+                     interpolation_alpha_);
+      tc.SetRotation(glm::degrees(glm::eulerAngles(blended)));
     }
     tc.MarkChanged();
+
+    // Record exactly what landed in the ECS, so next frame can tell our own
+    // write apart from one made by game code.
+    data.written_position = tc.GetPosition();
+    data.written_rotation = tc.GetRotation();
   }
 }
 

@@ -83,13 +83,32 @@ class PhysicsWorld {
   // Rebuild a body whose properties changed (type, mass, etc.)
   void RecreateBodyIfNeeded(entt::entity entity);
 
-  // Simulation
-  void StepSimulation(float delta_time);
-  void SyncTransformsFromECS();  // ECS -> Jolt (kinematic + sensor)
-  void SyncTransformsToECS();    // Jolt -> ECS (dynamic)
+  // Simulation for one frame. Pushes transform changes made by game code into
+  // Jolt, runs as many fixed steps as the accumulated time allows, writes
+  // interpolated transforms back to the ECS, then dispatches contacts.
+  void Update(float delta_time);
 
-  // Contact detection - processes buffered contacts, dispatches callbacks
-  void DetectContacts();
+  // Physics runs on a fixed step so that constraint solving is stable and
+  // reproducible; rendering interpolates between the last two steps. Raising
+  // the rate costs CPU but makes constraint chains (ropes, joints) behave.
+  // Default is 60 Hz.
+  void SetFixedTimeStep(float step);
+  WIESEL_GETTER_FN float GetFixedTimeStep() const { return fixed_time_step_; }
+
+  // Upper bound on fixed steps per frame. Without it, a frame that takes
+  // longer than the time it simulates makes the next frame longer still. On
+  // hitting the cap the leftover time is dropped, so simulation runs slower
+  // than wall clock rather than spiralling. Default is 8.
+  void SetMaxStepsPerFrame(int steps);
+  WIESEL_GETTER_FN int GetMaxStepsPerFrame() const {
+    return max_steps_per_frame_;
+  }
+
+  // How far the render transform sits between the previous fixed step and the
+  // current one, in 0..1.
+  WIESEL_GETTER_FN float GetInterpolationAlpha() const {
+    return interpolation_alpha_;
+  }
 
   // Queries
   bool Raycast(const glm::vec3& from, const glm::vec3& to, RaycastHit& hit,
@@ -110,6 +129,12 @@ class PhysicsWorld {
   glm::vec3 GetColliderOffset(entt::entity entity) const;
   JPH::Shape* CreateShapeForEntity(entt::entity entity) const;
 
+  void SyncTransformsFromECS();  // ECS -> Jolt, for game-code driven changes
+  void StepOnce();               // one fixed step, then record the new pose
+  void CaptureBodyPoses();       // Jolt -> prev/current interpolation state
+  void InterpolateTransformsToECS();  // prev/current -> ECS, using the alpha
+  void DetectContacts();  // drain buffered contacts, dispatch callbacks
+
   Scene* scene_;
 
   // Jolt core
@@ -125,9 +150,29 @@ class PhysicsWorld {
   struct BodyData {
     uint32_t body_id_raw = ~0u;
     bool is_sensor = false;
+
+    // Poses from the last two fixed steps. Rendering shows a blend of the two
+    // rather than the raw simulation pose, which is what keeps motion smooth
+    // when the fixed step and the frame rate disagree.
+    glm::vec3 prev_position{0.0f};
+    glm::quat prev_rotation{1.0f, 0.0f, 0.0f, 0.0f};
+    glm::vec3 curr_position{0.0f};
+    glm::quat curr_rotation{1.0f, 0.0f, 0.0f, 0.0f};
+
+    // The last transform this class wrote into the ECS. Game code moving a
+    // body is detected by the ECS transform no longer matching this, which the
+    // generic dirty flag cannot tell us because interpolation dirties the
+    // transform every frame by design.
+    glm::vec3 written_position{0.0f};
+    glm::vec3 written_rotation{0.0f};
   };
 
   std::unordered_map<entt::entity, BodyData> bodies_;
+
+  float fixed_time_step_ = 1.0f / 60.0f;
+  int max_steps_per_frame_ = 8;
+  float accumulator_ = 0.0f;
+  float interpolation_alpha_ = 0.0f;
 
   // Contact tracking
   std::set<ContactPair> prev_solid_contacts_;

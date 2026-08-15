@@ -22,11 +22,7 @@ void PhysicsBodySystem::Update(Scene& scene, float delta_time) {
 
 void PhysicsSimulationSystem::Update(Scene& scene, float delta_time) {
   PROFILE_ZONE_SCOPED_N("PhysicsSimulationSystem::Update");
-  PhysicsWorld& physics = scene.GetPhysicsWorld();
-  physics.SyncTransformsFromECS();
-  physics.StepSimulation(delta_time);
-  physics.SyncTransformsToECS();
-  physics.DetectContacts();
+  scene.GetPhysicsWorld().Update(delta_time);
 }
 
 }  // namespace wiesel

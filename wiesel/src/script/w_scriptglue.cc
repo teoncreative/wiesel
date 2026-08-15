@@ -1854,6 +1854,22 @@ MonoArray* Internals_Physics_OverlapSphere(Scene* scene, float cx, float cy,
   return arr;
 }
 
+float Internals_Physics_GetFixedTimeStep(Scene* scene) {
+  return scene->GetPhysicsWorld().GetFixedTimeStep();
+}
+
+void Internals_Physics_SetFixedTimeStep(Scene* scene, float step) {
+  scene->GetPhysicsWorld().SetFixedTimeStep(step);
+}
+
+int32_t Internals_Physics_GetMaxStepsPerFrame(Scene* scene) {
+  return scene->GetPhysicsWorld().GetMaxStepsPerFrame();
+}
+
+void Internals_Physics_SetMaxStepsPerFrame(Scene* scene, int32_t steps) {
+  scene->GetPhysicsWorld().SetMaxStepsPerFrame(steps);
+}
+
 MonoObject* CreateVector3fWithValues(float x, float y, float z) {
   MonoObject* obj = mono_object_new(Engine::script_manager().app_domain(),
                                     Engine::script_manager().vector3f_class());
@@ -3136,6 +3152,10 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Physics_Raycast);
   WIESEL_ADD_INTERNAL_CALL(Physics_OverlapBox);
   WIESEL_ADD_INTERNAL_CALL(Physics_OverlapSphere);
+  WIESEL_ADD_INTERNAL_CALL(Physics_GetFixedTimeStep);
+  WIESEL_ADD_INTERNAL_CALL(Physics_SetFixedTimeStep);
+  WIESEL_ADD_INTERNAL_CALL(Physics_GetMaxStepsPerFrame);
+  WIESEL_ADD_INTERNAL_CALL(Physics_SetMaxStepsPerFrame);
   // RectangleTransformComponent
   WIESEL_ADD_INTERNAL_CALL(RectTransform_GetPositionX);
   WIESEL_ADD_INTERNAL_CALL(RectTransform_GetPositionY);

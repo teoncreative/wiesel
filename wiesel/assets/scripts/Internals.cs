@@ -249,6 +249,14 @@ namespace WieselEngine
         public static extern ulong[] Physics_OverlapBox(ulong scenePtr, float cx, float cy, float cz, float hx, float hy, float hz);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern ulong[] Physics_OverlapSphere(ulong scenePtr, float cx, float cy, float cz, float radius);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Physics_GetFixedTimeStep(ulong scenePtr);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Physics_SetFixedTimeStep(ulong scenePtr, float step);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Physics_GetMaxStepsPerFrame(ulong scenePtr);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Physics_SetMaxStepsPerFrame(ulong scenePtr, int steps);
 
         // RectangleTransformComponent
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

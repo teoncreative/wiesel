@@ -42,6 +42,53 @@ namespace WieselEngine
             return OverlapSphereInternal(scene.Ptr, center, radius);
         }
 
+        // Physics runs on a fixed step, independent of frame rate, and
+        // rendering interpolates between the last two steps. Constraint chains
+        // (ropes, joints) need a high rate to stay stable: 1/90 or 1/120 costs
+        // CPU but behaves far better than the 1/60 default.
+        public static float GetFixedTimeStep(Entity source)
+        {
+            return Internals.Physics_GetFixedTimeStep(source.ScenePtr);
+        }
+
+        public static float GetFixedTimeStep(Scene scene)
+        {
+            return Internals.Physics_GetFixedTimeStep(scene.Ptr);
+        }
+
+        public static void SetFixedTimeStep(Entity source, float step)
+        {
+            Internals.Physics_SetFixedTimeStep(source.ScenePtr, step);
+        }
+
+        public static void SetFixedTimeStep(Scene scene, float step)
+        {
+            Internals.Physics_SetFixedTimeStep(scene.Ptr, step);
+        }
+
+        // Upper bound on fixed steps run in a single frame. On hitting it the
+        // leftover time is dropped, so a stall makes physics run slow rather
+        // than making the next frame even longer.
+        public static int GetMaxStepsPerFrame(Entity source)
+        {
+            return Internals.Physics_GetMaxStepsPerFrame(source.ScenePtr);
+        }
+
+        public static int GetMaxStepsPerFrame(Scene scene)
+        {
+            return Internals.Physics_GetMaxStepsPerFrame(scene.Ptr);
+        }
+
+        public static void SetMaxStepsPerFrame(Entity source, int steps)
+        {
+            Internals.Physics_SetMaxStepsPerFrame(source.ScenePtr, steps);
+        }
+
+        public static void SetMaxStepsPerFrame(Scene scene, int steps)
+        {
+            Internals.Physics_SetMaxStepsPerFrame(scene.Ptr, steps);
+        }
+
         private static bool RaycastInternal(ulong scenePtr, Vector3f origin, Vector3f direction, float maxDistance, out RaycastHit hit, ulong ignoreEntity)
         {
             hit = new RaycastHit();
