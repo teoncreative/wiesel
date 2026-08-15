@@ -460,9 +460,11 @@ void PhysicsWorld::CreateBody(entt::entity entity) {
 
   auto& registry = scene_->GetRegistry();
 
-  if (IsRemoteNetworkEntity(registry, entity)) {
-    return;
-  }
+  // A remote entity is simulated by whoever owns it, so this machine never
+  // integrates it. It still gets a body, as a kinematic proxy driven by the
+  // interpolated snapshots, because otherwise a client predicting its own
+  // character would walk straight through every object the host owns.
+  bool is_remote = IsRemoteNetworkEntity(registry, entity);
 
   // Create the collision shape
   Shape* raw_shape = CreateShapeForEntity(entity);
@@ -543,6 +545,11 @@ void PhysicsWorld::CreateBody(entt::entity entity) {
     motion_quality_val = rb.motion_quality == MotionQuality::LinearCast
                              ? EMotionQuality::LinearCast
                              : EMotionQuality::Discrete;
+  }
+
+  // Whatever it is on its owner, here it is something the snapshots move.
+  if (is_remote && !force_static) {
+    rb_type = RigidBodyType::Kinematic;
   }
 
   // Jolt motion type
@@ -764,6 +771,14 @@ static JPH::SpringSettings MakeSpringSettings(
 bool PhysicsWorld::BuildConstraint(entt::entity entity) {
   auto& registry = scene_->GetRegistry();
   auto& constraint = registry.get<ConstraintComponent>(entity);
+
+  // A remote entity's constraints belong to whoever simulates it. Building a
+  // local copy would have the solver fighting the snapshots that drive the
+  // kinematic proxy, which shows up as a rope that jitters on clients and
+  // nowhere else.
+  if (IsRemoteNetworkEntity(registry, entity)) {
+    return false;
+  }
 
   // This entity's own body has to exist first.
   auto own_it = bodies_.find(entity);
