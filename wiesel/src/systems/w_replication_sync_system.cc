@@ -13,6 +13,7 @@
 
 #include "networking/w_network.h"
 #include "networking/w_network_component_serializer.h"
+#include "networking/w_replication_manager.h"
 #include "networking/w_replication_types.h"
 #include "scene/w_entity.h"
 #include "scene/w_scene.h"
@@ -31,7 +32,14 @@ void ReplicationSyncSystem::Update(Scene& scene, float delta_time) {
 
   for (auto ent : view) {
     auto& net_id = view.get<NetworkIdentityComponent>(ent);
-    if (net_id.pending_spawn || net_id.net_id == 0 || net_id.is_remote) {
+    if (net_id.pending_spawn || net_id.net_id == 0) {
+      continue;
+    }
+    // Simulating an entity is not the same as owning the truth about it. A
+    // client predicting its own character simulates it locally, but the host
+    // is authoritative, and a client that sent its transform anyway would be
+    // overruling the very corrections it is supposed to be receiving.
+    if (!ReplicationManager::IsLocallyAuthoritative(net_id)) {
       continue;
     }
 

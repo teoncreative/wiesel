@@ -35,6 +35,11 @@ class ReplicationManager {
 
   void QueueFullSyncForSession(uint64_t session_id);
 
+  // True when this machine decides the truth for an entity, as opposed to
+  // merely simulating it. A client predicting its own character simulates it
+  // without being authoritative, which is the case that separates the two.
+  static bool IsLocallyAuthoritative(const NetworkIdentityComponent& net_id);
+
  private:
   // Process all incoming commands from the network
   void ProcessIncomingCommands();
@@ -51,10 +56,7 @@ class ReplicationManager {
   // Owning client: walk a predicted entity toward the authoritative pose.
   void ApplyPredictionCorrections(float delta_time);
 
-  // True when this machine decides the truth for an entity, as opposed to
-  // merely simulating it. A client predicting its own character simulates it
-  // without being authoritative, which is the case that separates the two.
-  static bool IsLocallyAuthoritative(const NetworkIdentityComponent& net_id);
+
 
   // Send all networked entities to a late joiner
   void SendFullStateToSession(uint64_t session_id);
