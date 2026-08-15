@@ -1019,6 +1019,14 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetTextureQuality(int value);
 
+        // Files
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string Files_ReadText(string virtualPath);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Files_Exists(string virtualPath);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern long Files_GetModifiedTime(string virtualPath);
+
         // Cursor
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Cursor_SetState(string state);

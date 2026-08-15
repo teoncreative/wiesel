@@ -10,6 +10,7 @@
 
 #include "script/w_scriptglue.h"
 #include "util/w_logger.h"
+#include "util/w_vfs.h"
 #include "w_engine.h"
 
 #include <imgui.h>
@@ -3389,6 +3390,59 @@ MonoString* Internals_Cursor_GetState() {
   return mono_string_new(mono_domain_get(), state.c_str());
 }
 
+// -- Files --
+//
+// Reads go through the VFS rather than System.IO so a game works the same
+// from a loose assets directory and from a packed .wpak, where a filesystem
+// path does not exist at all.
+
+MonoString* Internals_Files_ReadText(MonoString* path) {
+  char* cstr = mono_string_to_utf8(path);
+  std::string virtual_path = cstr;
+  mono_free(cstr);
+
+  VirtualFileSystem& vfs = *Engine::vfs();
+  if (!vfs.FileExists(virtual_path)) {
+    return nullptr;
+  }
+  VfsFile file = vfs.Open(virtual_path);
+  std::vector<char> chars = file.AsChars();
+  std::string content(chars.begin(), chars.end());
+  return mono_string_new(Engine::script_manager().app_domain(),
+                         content.c_str());
+}
+
+bool Internals_Files_Exists(MonoString* path) {
+  char* cstr = mono_string_to_utf8(path);
+  std::string virtual_path = cstr;
+  mono_free(cstr);
+  return Engine::vfs()->FileExists(virtual_path);
+}
+
+// Seconds since the epoch, or 0 when there is no file behind the path. A
+// packed mount has no physical path, so hot reload built on this switches
+// itself off in a shipped build rather than needing a separate flag.
+int64_t Internals_Files_GetModifiedTime(MonoString* path) {
+  char* cstr = mono_string_to_utf8(path);
+  std::string virtual_path = cstr;
+  mono_free(cstr);
+
+  std::optional<std::filesystem::path> physical =
+      Engine::vfs()->GetPhysicalPath(virtual_path);
+  if (!physical) {
+    return 0;
+  }
+  std::error_code ec;
+  std::filesystem::file_time_type time =
+      std::filesystem::last_write_time(*physical, ec);
+  if (ec) {
+    return 0;
+  }
+  return std::chrono::duration_cast<std::chrono::seconds>(
+             time.time_since_epoch())
+      .count();
+}
+
 void RegisterScriptGlue() {
   PROFILE_ZONE_SCOPED_N("RegisterScriptGlue");
   WIESEL_ADD_INTERNAL_CALL(Input_GetAxis);
@@ -3934,6 +3988,9 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Network_SendClientRpc);
   WIESEL_ADD_INTERNAL_CALL(Network_SetSyncVar);
   WIESEL_ADD_INTERNAL_CALL(Network_GetSyncVar);
+  WIESEL_ADD_INTERNAL_CALL(Files_ReadText);
+  WIESEL_ADD_INTERNAL_CALL(Files_Exists);
+  WIESEL_ADD_INTERNAL_CALL(Files_GetModifiedTime);
 }
 
 }  // namespace wiesel
