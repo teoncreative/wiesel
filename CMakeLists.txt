@@ -66,6 +66,9 @@ add_subdirectory(wiesel)
 add_subdirectory(editor)
 add_subdirectory(runtime)
 
+enable_testing()
+add_subdirectory(tests)
+
 
 ##### EDITOR BUNDLE #####
 set(BUNDLE_DIR ${CMAKE_BINARY_DIR}/bundle)
