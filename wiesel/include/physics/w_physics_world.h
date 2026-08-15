@@ -90,6 +90,14 @@ class PhysicsWorld {
   void EnsureConstraintsExist();
   void DestroyConstraint(entt::entity entity);
 
+  // Solver iterations per step. Long constraint chains need more than the
+  // default: error propagates one link per iteration, so a twenty segment rope
+  // solved with two position steps hangs visibly longer than its own length no
+  // matter how stiff each link is on its own.
+  void SetSolverIterations(int velocity_steps, int position_steps);
+  int GetVelocitySteps() const { return velocity_steps_; }
+  int GetPositionSteps() const { return position_steps_; }
+
   // Simulation for one frame. Pushes transform changes made by game code into
   // Jolt, runs as many fixed steps as the accumulated time allows, writes
   // interpolated transforms back to the ECS, then dispatches contacts.
@@ -188,6 +196,10 @@ class PhysicsWorld {
   };
 
   std::unordered_map<entt::entity, ConstraintData> constraints_;
+
+  // Jolt's own defaults.
+  int velocity_steps_ = 10;
+  int position_steps_ = 2;
 
   float fixed_time_step_ = 1.0f / 60.0f;
   int max_steps_per_frame_ = 8;

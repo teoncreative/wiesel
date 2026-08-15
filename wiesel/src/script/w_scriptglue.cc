@@ -2221,6 +2221,19 @@ void Internals_Physics_SetMaxStepsPerFrame(Scene* scene, int32_t steps) {
   scene->GetPhysicsWorld().SetMaxStepsPerFrame(steps);
 }
 
+void Internals_Physics_SetSolverIterations(Scene* scene, int32_t velocity_steps,
+                                           int32_t position_steps) {
+  scene->GetPhysicsWorld().SetSolverIterations(velocity_steps, position_steps);
+}
+
+int32_t Internals_Physics_GetVelocitySteps(Scene* scene) {
+  return scene->GetPhysicsWorld().GetVelocitySteps();
+}
+
+int32_t Internals_Physics_GetPositionSteps(Scene* scene) {
+  return scene->GetPhysicsWorld().GetPositionSteps();
+}
+
 MonoObject* CreateVector3fWithValues(float x, float y, float z) {
   MonoObject* obj = mono_object_new(Engine::script_manager().app_domain(),
                                     Engine::script_manager().vector3f_class());
@@ -3623,6 +3636,9 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Physics_SetFixedTimeStep);
   WIESEL_ADD_INTERNAL_CALL(Physics_GetMaxStepsPerFrame);
   WIESEL_ADD_INTERNAL_CALL(Physics_SetMaxStepsPerFrame);
+  WIESEL_ADD_INTERNAL_CALL(Physics_SetSolverIterations);
+  WIESEL_ADD_INTERNAL_CALL(Physics_GetVelocitySteps);
+  WIESEL_ADD_INTERNAL_CALL(Physics_GetPositionSteps);
   // RectangleTransformComponent
   WIESEL_ADD_INTERNAL_CALL(RectTransform_GetPositionX);
   WIESEL_ADD_INTERNAL_CALL(RectTransform_GetPositionY);

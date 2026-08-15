@@ -379,6 +379,12 @@ namespace WieselEngine
         public static extern int Physics_GetMaxStepsPerFrame(ulong scenePtr);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Physics_SetMaxStepsPerFrame(ulong scenePtr, int steps);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Physics_SetSolverIterations(ulong scenePtr, int velocitySteps, int positionSteps);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Physics_GetVelocitySteps(ulong scenePtr);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Physics_GetPositionSteps(ulong scenePtr);
 
         // RectangleTransformComponent
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

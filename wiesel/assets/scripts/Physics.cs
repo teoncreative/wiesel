@@ -89,6 +89,34 @@ namespace WieselEngine
             Internals.Physics_SetMaxStepsPerFrame(scene.Ptr, steps);
         }
 
+        /// <summary>Solver iterations per fixed step. Jolt's defaults are 10 and 2.</summary>
+        /// <remarks>
+        /// Long constraint chains need more than the default. Solver error
+        /// travels one link per iteration, so a twenty segment rope solved with
+        /// two position steps hangs about twice its own length no matter how
+        /// stiff each individual link is. Raising position steps is what fixes
+        /// that; the gain flattens out somewhere past sixteen.
+        /// </remarks>
+        public static void SetSolverIterations(Entity source, int velocitySteps, int positionSteps)
+        {
+            Internals.Physics_SetSolverIterations(source.ScenePtr, velocitySteps, positionSteps);
+        }
+
+        public static void SetSolverIterations(Scene scene, int velocitySteps, int positionSteps)
+        {
+            Internals.Physics_SetSolverIterations(scene.Ptr, velocitySteps, positionSteps);
+        }
+
+        public static int GetVelocitySteps(Entity source)
+        {
+            return Internals.Physics_GetVelocitySteps(source.ScenePtr);
+        }
+
+        public static int GetPositionSteps(Entity source)
+        {
+            return Internals.Physics_GetPositionSteps(source.ScenePtr);
+        }
+
         private static bool RaycastInternal(ulong scenePtr, Vector3f origin, Vector3f direction, float maxDistance, out RaycastHit hit, ulong ignoreEntity)
         {
             hit = new RaycastHit();

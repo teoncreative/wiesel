@@ -37,6 +37,7 @@
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Collision/Shape/ScaledShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
@@ -961,6 +962,17 @@ void ConstraintComponent::SetDistanceRuntime(float min, float max) {
     std::swap(min, max);
   }
   static_cast<JPH::DistanceConstraint*>(constraint_ptr)->SetDistance(min, max);
+}
+
+void PhysicsWorld::SetSolverIterations(int velocity_steps,
+                                       int position_steps) {
+  velocity_steps_ = std::max(1, velocity_steps);
+  position_steps_ = std::max(0, position_steps);
+
+  JPH::PhysicsSettings settings = physics_system_->GetPhysicsSettings();
+  settings.mNumVelocitySteps = static_cast<uint>(velocity_steps_);
+  settings.mNumPositionSteps = static_cast<uint>(position_steps_);
+  physics_system_->SetPhysicsSettings(settings);
 }
 
 void PhysicsWorld::EnsureConstraintsExist() {
