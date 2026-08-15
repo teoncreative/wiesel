@@ -1117,9 +1117,11 @@ namespace WieselEngine
 
         // Network RPCs
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Network_SendServerRpc(ulong scenePtr, ulong entityId, string rpcName, object[] args);
+        public static extern void Network_SendServerRpc(ulong scenePtr, ulong entityId, string rpcName, object[] args, int channel, bool reliable, bool ordered);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Network_SendClientRpc(ulong scenePtr, ulong entityId, string rpcName, object[] args);
+        public static extern void Network_SendClientRpc(ulong scenePtr, ulong entityId, string rpcName, object[] args, int channel, bool reliable, bool ordered);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
 
         // Network Scene Manager
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

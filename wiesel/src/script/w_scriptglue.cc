@@ -3295,22 +3295,45 @@ static std::shared_ptr<znet::Buffer> SerializeRpcArgs(MonoArray* args) {
   return buf;
 }
 
+// Delivery policy comes from the [ServerRpc] attribute on the C# side, which
+// is where a per-tick RPC gets to say it should not be retransmitted.
+static NetworkSendOptions RpcOptions(int32_t channel, bool reliable,
+                                     bool ordered) {
+  NetworkSendOptions options;
+  options.channel = static_cast<uint8_t>(channel);
+  options.reliable = reliable;
+  options.ordered = ordered;
+  return options;
+}
+
 void Internals_Network_SendServerRpc(uint64_t scene_ptr, uint64_t entity_id,
-                                     MonoString* rpc_name, MonoArray* args) {
+                                     MonoString* rpc_name, MonoArray* args,
+                                     int32_t channel, bool reliable,
+                                     bool ordered) {
   GET_NET_IDENTITY_OR_RETURN(scene_ptr, entity_id, );
   char* name = mono_string_to_utf8(rpc_name);
   Engine::network().SendServerRpc(net_identity.net_id, name,
-                                  SerializeRpcArgs(args));
+                                  SerializeRpcArgs(args),
+                                  RpcOptions(channel, reliable, ordered));
   mono_free(name);
 }
 
 void Internals_Network_SendClientRpc(uint64_t scene_ptr, uint64_t entity_id,
-                                     MonoString* rpc_name, MonoArray* args) {
+                                     MonoString* rpc_name, MonoArray* args,
+                                     int32_t channel, bool reliable,
+                                     bool ordered) {
   GET_NET_IDENTITY_OR_RETURN(scene_ptr, entity_id, );
   char* name = mono_string_to_utf8(rpc_name);
   Engine::network().SendClientRpc(net_identity.net_id, name,
-                                  SerializeRpcArgs(args));
+                                  SerializeRpcArgs(args),
+                                  RpcOptions(channel, reliable, ordered));
   mono_free(name);
+}
+
+  Engine::network().set_prediction_blend(v);
+}
+
+  Engine::network().set_prediction_snap_distance(v);
 }
 
 void Internals_Network_SetSyncVar(uint64_t scene_ptr, uint64_t entity_id,

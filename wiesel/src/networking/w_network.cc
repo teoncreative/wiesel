@@ -427,26 +427,28 @@ void NetworkManager::ForEachSession(
 
 void NetworkManager::SendServerRpc(uint32_t net_id,
                                    const std::string& rpc_name,
-                                   std::shared_ptr<znet::Buffer> args) {
+                                   std::shared_ptr<znet::Buffer> args,
+                                   NetworkSendOptions options) {
   auto packet = std::make_shared<RpcPacket>();
   packet->net_id = net_id;
   packet->direction = RpcDirection::kToServer;
   packet->rpc_name = rpc_name;
   packet->args_data = std::move(args);
 
-  SendToServer(packet, kNetworkSendRpc);
+  SendToServer(packet, options);
 }
 
 void NetworkManager::SendClientRpc(uint32_t net_id,
                                    const std::string& rpc_name,
-                                   std::shared_ptr<znet::Buffer> args) {
+                                   std::shared_ptr<znet::Buffer> args,
+                                   NetworkSendOptions options) {
   auto packet = std::make_shared<RpcPacket>();
   packet->net_id = net_id;
   packet->direction = RpcDirection::kToClients;
   packet->rpc_name = rpc_name;
   packet->args_data = std::move(args);
 
-  Broadcast(packet, kNetworkSendRpc);
+  Broadcast(packet, options);
 }
 
 void NetworkManager::OnClientConnected(NetworkEventCallback callback) {

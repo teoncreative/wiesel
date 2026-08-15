@@ -201,15 +201,23 @@ namespace WieselEngine
         }
 
         /// <summary>Call an RPC on the server. The server's OnServerRpc will be invoked.</summary>
+        /// <remarks>
+        /// Delivery follows the [ServerRpc] attribute on the named method, so a
+        /// per-tick RPC can be unreliable without the call site saying so.
+        /// </remarks>
         public void SendServerRpc(string rpcName, params object[] args)
         {
-            Internals.Network_SendServerRpc(Entity.ScenePtr, Entity.Id, rpcName, args);
+            RpcPolicy policy = RpcPolicy.For(GetType(), rpcName, true);
+            Internals.Network_SendServerRpc(Entity.ScenePtr, Entity.Id, rpcName, args,
+                                            policy.Channel, policy.Reliable, policy.Ordered);
         }
 
         /// <summary>Call an RPC on all clients. Each client's OnClientRpc will be invoked.</summary>
         public void SendClientRpc(string rpcName, params object[] args)
         {
-            Internals.Network_SendClientRpc(Entity.ScenePtr, Entity.Id, rpcName, args);
+            RpcPolicy policy = RpcPolicy.For(GetType(), rpcName, false);
+            Internals.Network_SendClientRpc(Entity.ScenePtr, Entity.Id, rpcName, args,
+                                            policy.Channel, policy.Reliable, policy.Ordered);
         }
 
         // -- Component access --

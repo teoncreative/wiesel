@@ -157,10 +157,15 @@ class NetworkManager {
       const;
 
   // RPCs (entity-scoped)
+  // The options come from the RPC's own declaration on the scripting side, so
+  // a call sent every tick can opt out of retransmission without every call
+  // site having to know about channels.
   void SendServerRpc(uint32_t net_id, const std::string& rpc_name,
-                     std::shared_ptr<znet::Buffer> args = nullptr);
+                     std::shared_ptr<znet::Buffer> args = nullptr,
+                     NetworkSendOptions options = kNetworkSendRpc);
   void SendClientRpc(uint32_t net_id, const std::string& rpc_name,
-                     std::shared_ptr<znet::Buffer> args = nullptr);
+                     std::shared_ptr<znet::Buffer> args = nullptr,
+                     NetworkSendOptions options = kNetworkSendRpc);
 
   void SetTickRate(int ticks_per_second);
   WIESEL_GETTER_FN int tick_rate() const;
