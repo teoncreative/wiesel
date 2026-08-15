@@ -233,3 +233,40 @@ WIESEL_TEST(ConstraintAnchorTakesTransformScale) {
   float radius = glm::length(position - glm::vec3(2.0f, 5.0f, 0.0f));
   EXPECT_NEAR(radius, 2.0f, 0.15f);
 }
+
+// Step 2 of the slice: several people on one object. Each grabber owns its own
+// constraint, which is what the one-constraint-per-entity rule forces and what
+// makes four players on a crate possible at all.
+WIESEL_TEST(TwoHandsShareOneObject) {
+  Scene scene;
+  SetUpScene(scene);
+  MakeFloor(scene);
+
+  Entity box = MakeBox(scene, {0.0f, 1.0f, 0.0f}, 0.5f, 400.0f);
+  Entity left = MakeHand(scene, {-1.5f, 1.0f, 1.0f});
+  Entity right = MakeHand(scene, {1.5f, 1.0f, 1.0f});
+  StepN(scene, 5);
+
+  // Opposite corners of the trailing face, so the pulls are symmetric.
+  Grab(left, box, {-0.5f, 0.0f, -0.5f});
+  Grab(right, box, {0.5f, 0.0f, -0.5f});
+  StepN(scene, 5);
+
+  float start_z = box.GetComponent<TransformComponent>().GetPosition().z;
+
+  TransformComponent& left_transform = left.GetComponent<TransformComponent>();
+  TransformComponent& right_transform = right.GetComponent<TransformComponent>();
+  for (int i = 0; i < 300; i++) {
+    glm::vec3 step(0.0f, 0.0f, 0.02f);
+    left_transform.SetPosition(left_transform.GetPosition() + step);
+    right_transform.SetPosition(right_transform.GetPosition() + step);
+    StepN(scene, 1);
+  }
+
+  TransformComponent& transform = box.GetComponent<TransformComponent>();
+  EXPECT_GT(transform.GetPosition().z - start_z, 1.0f);
+  // Pulled evenly from both sides, so it should track forward rather than
+  // slewing off to one hand.
+  EXPECT_LT(std::fabs(transform.GetPosition().x), 0.5f);
+  EXPECT_LT(std::fabs(transform.GetRotation().y), 15.0f);
+}
