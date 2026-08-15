@@ -45,6 +45,12 @@ static std::shared_ptr<Model> WrapMesh(std::vector<Vertex3D>& vertices,
   mesh->mat->SetRoughness(0.5f);
   mesh->mat->SetMetallic(0.0f);
   mesh->mat->SetSpecular(0.5f);
+  // Without this the bounds keep their empty default, where min is +max float
+  // and max is -max float. Transforming that gives a nonsense box, and frustum
+  // culling then rejects the mesh from some camera angles and not others: the
+  // object is simply there, and then gone when you move. Only the file model
+  // loader used to compute these, so it hit every built-in primitive.
+  mesh->ComputeBounds();
   mesh->Allocate();
 
   auto model = std::make_shared<Model>();
