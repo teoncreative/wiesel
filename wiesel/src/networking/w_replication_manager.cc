@@ -532,6 +532,7 @@ std::shared_ptr<EntitySpawnPacket> ReplicationManager::BuildSpawnPacket(
   packet->uuid_hi = id_comp.Id.hi();
   packet->uuid_lo = id_comp.Id.lo();
   packet->entity_name = tag_comp.name;
+  packet->tags = tag_comp.tags;
   packet->authority = static_cast<uint8_t>(net_id.authority);
   packet->owner_session_id = net_id.owner_session_id;
   packet->scene_name = entity.GetScene()->GetName();
@@ -584,6 +585,7 @@ void ReplicationManager::SpawnEntityFromPacket(
 
   urkern::UUID uuid(uuid_bytes);
   Entity entity = target_scene->CreateEntityWithUUID(uuid, packet->entity_name);
+  entity.GetComponent<TagComponent>().tags = packet->tags;
 
   auto& net_id = entity.AddComponent<NetworkIdentityComponent>();
   net_id.net_id = packet->net_id;

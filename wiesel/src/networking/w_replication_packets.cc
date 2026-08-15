@@ -26,6 +26,10 @@ std::shared_ptr<znet::Buffer> EntitySpawnPacketSerializer::SerializeTyped(
   buffer->WriteInt<uint64_t>(packet->uuid_hi);
   buffer->WriteInt<uint64_t>(packet->uuid_lo);
   buffer->WriteString(packet->entity_name);
+  buffer->WriteInt<uint16_t>(static_cast<uint16_t>(packet->tags.size()));
+  for (const std::string& tag : packet->tags) {
+    buffer->WriteString(tag);
+  }
   buffer->WriteInt<uint8_t>(packet->authority);
   buffer->WriteInt<uint64_t>(packet->owner_session_id);
   buffer->WriteString(packet->scene_name);
@@ -52,6 +56,11 @@ EntitySpawnPacketSerializer::DeserializeTyped(
   packet->uuid_hi = buffer->ReadInt<uint64_t>();
   packet->uuid_lo = buffer->ReadInt<uint64_t>();
   packet->entity_name = buffer->ReadString();
+  uint16_t tag_count = buffer->ReadInt<uint16_t>();
+  packet->tags.reserve(tag_count);
+  for (uint16_t i = 0; i < tag_count; i++) {
+    packet->tags.push_back(buffer->ReadString());
+  }
   packet->authority = buffer->ReadInt<uint8_t>();
   packet->owner_session_id = buffer->ReadInt<uint64_t>();
   packet->scene_name = buffer->ReadString();

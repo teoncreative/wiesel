@@ -39,6 +39,11 @@ class EntitySpawnPacket : public znet::Packet {
   uint64_t uuid_hi = 0;
   uint64_t uuid_lo = 0;
   std::string entity_name;
+  // Game tags travel with the spawn. Without them an entity arrives on a
+  // client with the right name and components but no tags, so every HasTag
+  // check silently answers no and anything keyed on a tag stops working
+  // there and nowhere else.
+  std::vector<std::string> tags;
   uint8_t authority = 0;
   uint64_t owner_session_id = 0;
   std::string scene_name;
