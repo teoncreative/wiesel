@@ -584,10 +584,22 @@ void ReplicationManager::SpawnEntityFromPacket(
   }
 
   urkern::UUID uuid(uuid_bytes);
-  Entity entity = target_scene->CreateEntityWithUUID(uuid, packet->entity_name);
+
+  // An entity placed in the scene file exists on every machine that loads the
+  // scene, with the same UUID, so the spawn packet for it has to adopt the
+  // copy that is already here. Creating a second one leaves the client with
+  // two crates: the one it loaded and the one the host sent, one of them
+  // simulated locally and drifting.
+  entt::entity existing = target_scene->FindEntityByUUID(uuid);
+  Entity entity = existing != entt::null
+                      ? Entity(existing, target_scene)
+                      : target_scene->CreateEntityWithUUID(
+                            uuid, packet->entity_name);
   entity.GetComponent<TagComponent>().tags = packet->tags;
 
-  auto& net_id = entity.AddComponent<NetworkIdentityComponent>();
+  auto& net_id = entity.HasComponent<NetworkIdentityComponent>()
+                     ? entity.GetComponent<NetworkIdentityComponent>()
+                     : entity.AddComponent<NetworkIdentityComponent>();
   net_id.net_id = packet->net_id;
   net_id.authority = static_cast<NetworkAuthority>(packet->authority);
   net_id.owner_session_id = packet->owner_session_id;
