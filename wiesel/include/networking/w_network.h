@@ -166,6 +166,17 @@ class NetworkManager {
   WIESEL_GETTER_FN int tick_rate() const;
   WIESEL_GETTER_FN float tick_interval() const;
 
+  // How fast a predicted entity is walked toward the authoritative pose, per
+  // second, and the error past which it snaps instead. Both are feel values:
+  // too slow and the host's weight never reaches the player, too fast and a
+  // laggy connection reads as rubber banding.
+  WIESEL_GETTER_FN float prediction_blend() const { return prediction_blend_; }
+  WIESEL_GETTER_FN float prediction_snap_distance() const {
+    return prediction_snap_distance_;
+  }
+  void set_prediction_blend(float v) { prediction_blend_ = v; }
+  void set_prediction_snap_distance(float v) { prediction_snap_distance_ = v; }
+
   // C++ callback registration
   using NetworkEventCallback = std::function<void(uint64_t)>;
   using NetworkSimpleCallback = std::function<void()>;
@@ -183,6 +194,8 @@ class NetworkManager {
   void Update();
 
  private:
+  float prediction_blend_ = 8.0f;
+  float prediction_snap_distance_ = 2.0f;
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };

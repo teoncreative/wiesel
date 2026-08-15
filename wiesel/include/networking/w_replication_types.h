@@ -46,6 +46,15 @@ struct NetworkIdentityComponent : public IComponent {
   float interp_elapsed = 0.0f;
   bool has_snapshots = false;
 
+  // Prediction correction, for an entity this machine simulates but is not
+  // authoritative over: the owning client's own character under a host
+  // authoritative model. The authoritative pose is kept here and blended in
+  // over a few frames rather than snapped to, so a heavy load on the host
+  // pulls the predicted character back instead of teleporting it.
+  glm::vec3 correction_position{0.0f};
+  glm::vec3 correction_rotation{0.0f};
+  bool has_correction = false;
+
   // Synced variables (stored as JSON for type-agnostic serialization)
   std::unordered_map<std::string, nlohmann::json> sync_vars;
   std::unordered_map<std::string, nlohmann::json> sync_vars_last_sent;

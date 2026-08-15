@@ -44,6 +44,7 @@ void ReplicationManager::Update(float delta_time) {
 
   SendOwnedEntityState(delta_time);
   InterpolateRemoteEntities(delta_time);
+  ApplyPredictionCorrections(delta_time);
 }
 
 void ReplicationManager::ProcessIncomingCommands() {
@@ -149,8 +150,30 @@ void ReplicationManager::ProcessIncomingCommands() {
 
           auto& net_id = entity.GetComponent<NetworkIdentityComponent>();
 
-          // Only apply state for entities we don't own
+          // An entity this machine simulates but does not own the truth of is
+          // a prediction: the owning client's own character while the host is
+          // authoritative. Its state arrives as a correction to blend toward
+          // rather than a snapshot to interpolate between, because the local
+          // simulation is still running and must not be overwritten outright.
           if (!net_id.is_remote) {
+            if (!IsLocallyAuthoritative(net_id) &&
+                entity.HasComponent<TransformComponent>()) {
+              auto& tc = entity.GetComponent<TransformComponent>();
+              glm::vec3 predicted_position = tc.GetPosition();
+              glm::vec3 predicted_rotation = tc.GetRotation();
+
+              NetworkComponentSerializerRegistry::DeserializeAll(
+                  entity, *update.component_data);
+
+              net_id.correction_position = tc.GetPosition();
+              net_id.correction_rotation = tc.GetRotation();
+              net_id.has_correction = true;
+
+              // Put the prediction back; the blend in ApplyPredictionCorrections
+              // walks it toward the authoritative pose.
+              tc.SetPosition(predicted_position);
+              tc.SetRotation(predicted_rotation);
+            }
             continue;
           }
 
@@ -449,6 +472,60 @@ void ReplicationManager::SendOwnedEntityState(float delta_time) {
       network.Broadcast(state_packet, kNetworkSendState);
     } else {
       network.SendToServer(state_packet, kNetworkSendState);
+    }
+  }
+}
+
+bool ReplicationManager::IsLocallyAuthoritative(
+    const NetworkIdentityComponent& net_id) {
+  auto& network = Engine::network();
+  if (network.role() == NetworkRole::kNone) {
+    return true;
+  }
+  if (net_id.authority == NetworkAuthority::kServer) {
+    return network.is_server();
+  }
+  // Client authority: the owning session decides, and on a listen server that
+  // is session zero.
+  if (network.is_server() && !network.is_client()) {
+    return net_id.owner_session_id == 0;
+  }
+  return net_id.owner_session_id == network.local_session_id();
+}
+
+void ReplicationManager::ApplyPredictionCorrections(float delta_time) {
+  float blend = Engine::network().prediction_blend();
+  float snap_distance = Engine::network().prediction_snap_distance();
+
+  for (auto& scene_ptr : Engine::scene_manager().GetLoadedScenes()) {
+    auto& registry = scene_ptr->GetRegistry();
+    auto view = registry.view<NetworkIdentityComponent, TransformComponent>();
+
+    for (entt::entity ent : view) {
+      auto& net_id = view.get<NetworkIdentityComponent>(ent);
+      if (!net_id.has_correction) {
+        continue;
+      }
+
+      auto& tc = view.get<TransformComponent>(ent);
+      glm::vec3 error = net_id.correction_position - tc.GetPosition();
+
+      // A large error is a divergence the blend would take too long to close,
+      // so it snaps. Small ones are the ordinary pull of a load the host is
+      // simulating and this machine is not, and those get walked in.
+      if (glm::length(error) > snap_distance) {
+        tc.SetPosition(net_id.correction_position);
+        tc.SetRotation(net_id.correction_rotation);
+        net_id.has_correction = false;
+        continue;
+      }
+
+      float t = std::min(blend * delta_time, 1.0f);
+      tc.SetPosition(tc.GetPosition() + error * t);
+
+      if (glm::length(error) < 0.001f) {
+        net_id.has_correction = false;
+      }
     }
   }
 }
