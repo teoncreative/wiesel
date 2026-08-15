@@ -848,7 +848,6 @@ void ScriptManager::Reload() {
   PROFILE_ZONE_SCOPED_N("ScriptManager::Reload");
   auto core_sources = CollectCsFiles("engine://scripts");
   auto app_sources = CollectCsFiles("app://");
-  auto link_libs = CollectLinkLibs("App.dll");
   bool debug = enable_debugger_;
 
   // Compile Core if needed
@@ -872,7 +871,11 @@ void ScriptManager::Reload() {
     DotNetProject app("App");
     app.SetOutputPath(kAppDllPath);
     app.SetSources(app_sources);
-    app.SetReferences(link_libs);
+    // Scanned after Core was built, not before. Listing the references up
+    // front misses a Core.dll that this call just produced, so the first run
+    // of a fresh checkout failed with every engine type unresolved and the
+    // second run succeeded.
+    app.SetReferences(CollectLinkLibs("App.dll"));
     last_compile_result_ = app.Build(debug);
     if (!last_compile_result_.success) {
       DeveloperConsole::Get().LogError("App compilation failed",
