@@ -615,7 +615,9 @@ void EditorLayer::ProcessDeferredActions() {
       LoadProjectFromPath(path);
       break;
     case DeferredAction::CloseProject:
-      // Save before closing
+      // Stop first, so what gets saved is the authored scene rather than
+      // whatever the simulation had moved.
+      StopPlayingAndRestore();
       if (active_project_) {
         SaveScene();
         SaveProject();
@@ -1125,6 +1127,7 @@ void EditorLayer::RegisterPaletteCommands() {
       .category = "File",
       .icon = ICON_LC_SAVE,
       .action = [this] { SaveSceneAs(); },
+      .enabled = [this] { return editor_state_ == EditorState::Edit; },
   });
   // Edit
   command_palette_.Register({

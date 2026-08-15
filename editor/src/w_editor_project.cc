@@ -137,6 +137,9 @@ void EditorLayer::NewScene() {
     return;
   }
 
+  // Leave play mode first, so the auto-save below captures the authored scene
+  // rather than whatever the simulation had moved.
+  StopPlayingAndRestore();
   AutoSave();
 
   Engine::vfs()->CreateDirectory("app://scenes");
@@ -157,6 +160,7 @@ void EditorLayer::NewScene() {
 }
 
 void EditorLayer::OpenScene(const std::string& vfs_path) {
+  StopPlayingAndRestore();
   AutoSave();
   command_stack_.Clear();
 
@@ -179,6 +183,10 @@ void EditorLayer::OpenScene(const std::string& vfs_path) {
 }
 
 void EditorLayer::SaveScene() {
+  if (!CanSaveScene()) {
+    return;
+  }
+
   if (current_scene_path_.empty()) {
     SaveSceneAs();
     return;
@@ -215,6 +223,10 @@ void EditorLayer::SaveScene() {
 }
 
 void EditorLayer::SaveSceneAs() {
+  if (!CanSaveScene()) {
+    return;
+  }
+
   file_picker_.OpenSave("Save Scene As", ".wscene",
                         [this](const std::string& vfs_path) {
                           current_scene_path_ = vfs_path;
@@ -262,7 +274,40 @@ void EditorLayer::UpdateWindowTitle() {
   Engine::window()->SetTitle(title);
 }
 
+bool EditorLayer::CanSaveScene() {
+  // Play mode mutates the scene in place: physics has moved every dynamic
+  // body, scripts have spawned and destroyed entities, and transforms hold
+  // interpolated render poses rather than authored ones. RestoreSnapshot
+  // throws all of that away on stop, so writing it to disk would overwrite
+  // the authored scene with simulation output.
+  //
+  // Checked here rather than only at the call sites, because every menu item,
+  // palette entry and shortcut would otherwise have to remember, and one of
+  // them did not.
+  if (editor_state_ != EditorState::Edit) {
+    DCON_LOG_ERROR(
+        "Cannot save while playing. Stop play mode first; the running scene "
+        "is simulation state and is discarded on stop.");
+    return false;
+  }
+  return true;
+}
+
+void EditorLayer::StopPlayingAndRestore() {
+  if (editor_state_ == EditorState::Edit) {
+    return;
+  }
+  editor_state_ = EditorState::Edit;
+  RestoreSnapshot();
+}
+
 void EditorLayer::AutoSave() {
+  // Same rule as an explicit save: never write simulation state to disk. The
+  // timed call site already runs only in edit mode, but NewScene and
+  // OpenScene also auto-save on the way out and can be reached while playing.
+  if (!CanSaveScene()) {
+    return;
+  }
   if (!scene_dirty_ || current_scene_path_.empty()) {
     return;
   }
@@ -505,6 +550,9 @@ void EditorLayer::ExportGame() {
   if (!active_project_) {
     return;
   }
+
+  // Exporting mid-play would ship whatever the simulation had moved.
+  StopPlayingAndRestore();
 
   // Save current scene first
   if (!current_scene_path_.empty()) {

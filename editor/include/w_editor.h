@@ -115,6 +115,17 @@ class EditorLayer : public Layer {
   void SaveScene();
   void SaveSceneAs();
 
+  // False, with a console error, when the scene must not be written to disk.
+  // Play mode mutates the scene in place and that state is discarded on stop,
+  // so persisting it would overwrite the authored scene with simulation
+  // output.
+  bool CanSaveScene();
+
+  // Leaves play mode and puts the authored scene back. Safe to call when
+  // already in edit mode. Anything that saves or exports has to do this
+  // first, or it captures simulation state.
+  void StopPlayingAndRestore();
+
   // Instantiate a model asset into the current scene with undo support.
   void InstantiateModelAsset(AssetHandle handle);
   void ClearScene();
