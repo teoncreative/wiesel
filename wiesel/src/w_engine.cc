@@ -238,6 +238,18 @@ std::unique_ptr<DiscordRPC> Engine::discord_rpc_;
 
 void Engine::InitEngine(const EngineProperties& props) {
   properties_ = props;
+
+  // Opened before anything else logs, so the file captures the whole startup.
+  // A release build on Windows sends stdout to NUL, which makes this the only
+  // record of what happened on a player's machine.
+  if (!props.user_data_path.empty()) {
+    std::filesystem::path log_path = props.user_data_path / "logs" /
+                                     "wiesel.log";
+    if (Logger::OpenFile(log_path)) {
+      LOG_INFO("Logging to {}", log_path.string());
+    }
+  }
+
   LOG_INFO("Current work directory: {}",
            std::filesystem::current_path().string());
   LOG_INFO(" - engine_assets_path: {}", props.engine_assets_path.string());
@@ -447,6 +459,12 @@ void Engine::CleanupEngine() {
     game_config_ = nullptr;
   }
   input_manager_ = nullptr;
+
+  // Last, so anything shutting down above still reaches the file. A clean
+  // exit ends with this line; its absence in a log is itself the signal that
+  // the process died rather than quit.
+  LOG_INFO("Engine shut down cleanly");
+  Logger::CloseFile();
 }
 
 void Engine::CleanupApplication() {

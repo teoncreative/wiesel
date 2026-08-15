@@ -55,37 +55,69 @@ WIESEL_FUNC_SIG
 #define LOG_LEVEL LOG_LEVEL_INFO
 #endif
 
-#define PRINTFN(fmsg, func, ...) \
-  std::print(fmsg, func, std::format(__VA_ARGS__))
+// We might want to replace this with a library instead perhaps
+
+enum class LogLevel { Debug = 0, Info = 1, Warn = 2, Error = 3 };
+
+// Writes to a file as well as the console.
+//
+// This matters more than it looks: a release build on Windows reopens stdout
+// and stderr on NUL unless --enable-stdio is passed, so without a file sink
+// every log line on the ship platform goes nowhere, including the crash dump
+// Mono prints when it catches a fatal signal. A player reporting "it crashed"
+// leaves nothing behind to read.
+class Logger {
+ public:
+  // Starts writing to `path`, creating parent directories. Any earlier file is
+  // closed. Lines logged before this are console-only; there is nowhere to put
+  // them yet.
+  static bool OpenFile(const std::filesystem::path& path);
+
+  // Flushes and closes. Safe to call when no file is open.
+  static void CloseFile();
+
+  // Pushes buffered lines to disk. Called automatically after every warning
+  // and error, on the assumption that whatever follows them may be a crash.
+  static void Flush();
+
+  static bool HasFile();
+
+  // Mirrors console output into the file too. On by default; turning it off
+  // is for tests that want a quiet run.
+  static void SetConsoleEnabled(bool enabled);
+};
+
+namespace detail {
+
+// One place that formats and fans out, rather than four macros each carrying
+// their own copy of the escape codes.
+void LogLine(LogLevel level, const char* func, std::string_view message);
+
+}  // namespace detail
+
+#define WIESEL_LOG(level, ...) \
+  ::wiesel::detail::LogLine(level, WIESEL_FUNC_SIG, std::format(__VA_ARGS__))
 
 #if LOG_LEVEL <= LOG_LEVEL_DEBUG
-#define LOG_DEBUG(...)                                             \
-  PRINTFN("\x1b[44m[debug]\x1b[0m \x1b[35m{}: \x1b[0m{}\x1b[0m\n", \
-          WIESEL_FUNC_SIG, __VA_ARGS__)
+#define LOG_DEBUG(...) WIESEL_LOG(::wiesel::LogLevel::Debug, __VA_ARGS__)
 #else
 #define LOG_DEBUG(...)
 #endif
 
 #if LOG_LEVEL <= LOG_LEVEL_INFO
-#define LOG_INFO(...)                                              \
-  PRINTFN("\x1b[42m[info ]\x1b[0m \x1b[35m{}: \x1b[0m{}\x1b[0m\n", \
-          WIESEL_FUNC_SIG, __VA_ARGS__)
+#define LOG_INFO(...) WIESEL_LOG(::wiesel::LogLevel::Info, __VA_ARGS__)
 #else
 #define LOG_INFO(...)
 #endif
 
 #if LOG_LEVEL <= LOG_LEVEL_WARN
-#define LOG_WARN(...)                                               \
-  PRINTFN("\x1b[41m[warn ]\x1b[0m \x1b[35m{}: \x1b[31m{}\x1b[0m\n", \
-          WIESEL_FUNC_SIG, __VA_ARGS__)
+#define LOG_WARN(...) WIESEL_LOG(::wiesel::LogLevel::Warn, __VA_ARGS__)
 #else
 #define LOG_WARN(...)
 #endif
 
 #if LOG_LEVEL <= LOG_LEVEL_ERROR
-#define LOG_ERROR(...)                                              \
-  PRINTFN("\x1b[41m[error]\x1b[0m \x1b[35m{}: \x1b[31m{}\x1b[0m\n", \
-          WIESEL_FUNC_SIG, __VA_ARGS__)
+#define LOG_ERROR(...) WIESEL_LOG(::wiesel::LogLevel::Error, __VA_ARGS__)
 #else
 #define LOG_ERROR(...)
 #endif
