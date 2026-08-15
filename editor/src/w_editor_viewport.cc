@@ -421,7 +421,15 @@ void EditorLayer::RenderSceneViewportPanel() {
         Entity selected_entity = selected_entity_.Resolve();
 
         // ImGuizmo (uses editor camera matrices, disabled during right-click camera)
+        // Whether a gizmo was set up this frame. ImGuizmo's IsUsing and IsOver
+        // report on the state left by the last Manipulate call, and none of
+        // that happens while nothing is selected: SetRect is never called, so
+        // the rect it hit tests against is whatever it was, and on a freshly
+        // opened editor that is zero. Asking it anyway is how clicking to
+        // select stopped working until something was already selected.
+        bool gizmo_active = false;
         if (selected_entity && !scene_right_active) {
+          gizmo_active = true;
           glm::mat4 view = editor_camera_.view_matrix;
           glm::mat4 proj = editor_camera_.projection;
           proj[1][1] *= -1;
@@ -551,8 +559,10 @@ void EditorLayer::RenderSceneViewportPanel() {
         }  // end static_cast<bool>(selected_entity_)
 
         // Entity picking: click on Scene panel to select (only when not right-clicking)
+        bool gizmo_blocking =
+            gizmo_active && (ImGuizmo::IsUsing() || ImGuizmo::IsOver());
         if (!scene_right_active && ImGui::IsMouseClicked(0) && scene_hovered &&
-            !ImGuizmo::IsUsing() && !ImGuizmo::IsOver()) {
+            !gizmo_blocking) {
           ImVec2 mouse = ImGui::GetIO().MousePos;
           float rel_x = mouse.x - image_min.x;
           float rel_y = mouse.y - image_min.y;
