@@ -896,15 +896,7 @@ void EditorLayer::RenderUndoHistoryPanel() {
         std::string label =
             std::to_string(i + 1) + ". " + history[i]->GetDescription();
         if (ImGui::Selectable(label.c_str(), is_current)) {
-          if (i < current) {
-            while (command_stack_.GetCurrentIndex() > i) {
-              command_stack_.Undo();
-            }
-          } else if (i > current) {
-            while (command_stack_.GetCurrentIndex() < i) {
-              command_stack_.Redo();
-            }
-          }
+          command_stack_.JumpTo(i);
           scene_dirty_ = true;
         }
 
@@ -916,9 +908,7 @@ void EditorLayer::RenderUndoHistoryPanel() {
       // Initial state at the bottom
       bool is_initial = (current < 0);
       if (ImGui::Selectable("-- Initial State --", is_initial)) {
-        while (command_stack_.CanUndo()) {
-          command_stack_.Undo();
-        }
+        command_stack_.JumpTo(-1);
         scene_dirty_ = true;
       }
     }

@@ -52,6 +52,13 @@ class CommandStack {
   void Undo();
   void Redo();
 
+  // Queue enough undos or redos to land on `index`, where -1 means before the
+  // first command. Counted here rather than at the call site: Undo and Redo
+  // defer their work to Flush, so the current index does not move while a
+  // caller is looping on it, and a loop that waits for it to move never ends
+  // while allocating a pending entry every iteration.
+  void JumpTo(int index);
+
   // Process all pending operations. Call once between frames.
   void Flush();
 

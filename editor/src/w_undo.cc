@@ -10,6 +10,8 @@
 
 #include "w_undo.h"
 
+#include <algorithm>
+
 #include "scene/w_component_serializer.h"
 #include "scene/w_entity.h"
 #include "scene/w_prefab.h"
@@ -29,6 +31,17 @@ void CommandStack::Undo() {
 
 void CommandStack::Redo() {
   pending_.push_back({PendingAction::Redo, nullptr});
+}
+
+void CommandStack::JumpTo(int index) {
+  int last = static_cast<int>(history_.size()) - 1;
+  int target = std::clamp(index, -1, last);
+  for (int step = current_; step > target; --step) {
+    Undo();
+  }
+  for (int step = current_; step < target; ++step) {
+    Redo();
+  }
 }
 
 void CommandStack::Flush() {
