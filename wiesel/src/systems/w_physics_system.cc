@@ -17,7 +17,10 @@ namespace wiesel {
 
 void PhysicsBodySystem::Update(Scene& scene, float delta_time) {
   PROFILE_ZONE_SCOPED_N("PhysicsBodySystem::Update");
-  scene.GetPhysicsWorld().EnsureBodiesExist();
+  PhysicsWorld& physics = scene.GetPhysicsWorld();
+  physics.EnsureBodiesExist();
+  // After bodies, since a constraint needs both of its bodies to exist.
+  physics.EnsureConstraintsExist();
 }
 
 void PhysicsSimulationSystem::Update(Scene& scene, float delta_time) {

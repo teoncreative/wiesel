@@ -44,6 +44,7 @@
 #include "systems/w_camera_system.h"
 #include "systems/w_canvas_system.h"
 #include "systems/w_light_system.h"
+#include "systems/w_character_controller_system.h"
 #include "systems/w_physics_system.h"
 #include "systems/w_replication_sync_system.h"
 #include "systems/w_skinned_mesh_system.h"
@@ -67,6 +68,7 @@ Scene::Scene() {
   AddSystem<BehaviorSystem>();
   AddSystem<AgentSystem>();
   AddSystem<AudioSourceSystem>();
+  AddSystem<CharacterControllerSystem>();
   AddSystem<PhysicsSimulationSystem>();
   AddSystem<ReplicationSyncSystem>();
   AddSystem<TransformSystem>();

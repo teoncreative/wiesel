@@ -18,6 +18,8 @@
 #include "mono_wrappers.h"
 #include "networking/w_replication_types.h"
 #include "physics/w_collider.h"
+#include "physics/w_character_controller.h"
+#include "physics/w_constraint.h"
 #include "physics/w_physics_world.h"
 #include "physics/w_rigidbody.h"
 #include "rendering/w_mesh.h"
@@ -940,6 +942,10 @@ void ScriptManager::LoadCoreDll() {
       core_assembly_image_, "WieselEngine", "SphereColliderComponent");
   capsule_collider_class_ = mono_class_from_name(
       core_assembly_image_, "WieselEngine", "CapsuleColliderComponent");
+  constraint_class_ = mono_class_from_name(
+      core_assembly_image_, "WieselEngine", "ConstraintComponent");
+  character_controller_class_ = mono_class_from_name(
+      core_assembly_image_, "WieselEngine", "CharacterControllerComponent");
   rigidbody_class_ = mono_class_from_name(core_assembly_image_, "WieselEngine",
                                           "RigidBodyComponent");
   rect_transform_class_ = mono_class_from_name(
@@ -1251,6 +1257,25 @@ void ScriptManager::RegisterComponents() {
       },
       [](Scene* scene, entt::entity entity) -> bool {
         return scene->HasComponent<CapsuleColliderComponent>(entity);
+      });
+
+  RegisterComponent<CharacterControllerComponent>(
+      "CharacterControllerComponent",
+      [this](Scene* scene, entt::entity entity) -> MonoObject* {
+        return CreateComponentWrapper(character_controller_class_, scene,
+                                      entity);
+      },
+      [](Scene* scene, entt::entity entity) -> bool {
+        return scene->HasComponent<CharacterControllerComponent>(entity);
+      });
+
+  RegisterComponent<ConstraintComponent>(
+      "ConstraintComponent",
+      [this](Scene* scene, entt::entity entity) -> MonoObject* {
+        return CreateComponentWrapper(constraint_class_, scene, entity);
+      },
+      [](Scene* scene, entt::entity entity) -> bool {
+        return scene->HasComponent<ConstraintComponent>(entity);
       });
 
   RegisterComponent<RigidBodyComponent>(

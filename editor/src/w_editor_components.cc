@@ -11,6 +11,7 @@
 
 #include "w_editor_components.h"
 
+#include "w_editor.h"  // HierarchyDragPayload, for the constraint target drop
 #include "ui/w_ui_field.h"
 #include "ui/w_ui_section.h"
 #include "util/imgui/imgui_lucide.h"
@@ -30,6 +31,8 @@
 #include "mono_wrappers.h"
 #include "networking/w_replication_types.h"
 #include "physics/w_collider.h"
+#include "physics/w_character_controller.h"
+#include "physics/w_constraint.h"
 #include "physics/w_mesh_collider_asset.h"
 #include "physics/w_rigidbody.h"
 #include "rendering/w_mesh.h"
@@ -722,6 +725,191 @@ void RenderAddComponentImGui_UIDocumentComponent(Entity entity) {
       !entity.HasComponent<UIDocumentComponent>()) {
     entity.AddComponent<UIDocumentComponent>();
     entity.AddComponent<RectangleTransformComponent>();
+  }
+}
+
+void RenderComponentImGui(CharacterControllerComponent& component,
+                          Entity entity) {
+  bool visible = true;
+  if (editor::ui::section::ClosableTreeNode("Character Controller", &visible)) {
+    if (!entity.HasComponent<RigidBodyComponent>()) {
+      ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f),
+                         "Needs a Dynamic Rigid Body to do anything.");
+    }
+
+    ImGui::DragFloat(PrefixLabel("Max Speed").c_str(), &component.max_speed,
+                     0.1f, 0.0f, 100.0f);
+    ImGui::DragFloat(PrefixLabel("Acceleration").c_str(),
+                     &component.acceleration, 1.0f, 0.0f, 1000.0f);
+    ImGui::DragFloat(PrefixLabel("Air Acceleration").c_str(),
+                     &component.air_acceleration, 1.0f, 0.0f, 1000.0f);
+    ImGui::DragFloat(PrefixLabel("Jump Speed").c_str(), &component.jump_speed,
+                     0.1f, 0.0f, 100.0f);
+
+    ImGui::DragFloat(PrefixLabel("Upright Stiffness").c_str(),
+                     &component.upright_stiffness, 1.0f, 0.0f, 1000.0f);
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip(
+          "Torque spring keeping the capsule vertical. Zero disables it, "
+          "which is what you want if the rigid body locks X and Z rotation "
+          "instead.");
+    }
+    ImGui::DragFloat(PrefixLabel("Upright Damping").c_str(),
+                     &component.upright_damping, 0.1f, 0.0f, 100.0f);
+
+    ImGui::DragFloat(PrefixLabel("Ground Check").c_str(),
+                     &component.ground_check_distance, 0.01f, 0.01f, 5.0f);
+    ImGui::DragFloat(PrefixLabel("Max Slope").c_str(),
+                     &component.max_slope_degrees, 1.0f, 0.0f, 89.0f);
+    ImGui::Checkbox(PrefixLabel("Inherit Platform Velocity").c_str(),
+                    &component.inherit_platform_velocity);
+
+    ImGui::Separator();
+    ImGui::TextDisabled("Grounded: %s", component.grounded ? "yes" : "no");
+
+    ImGui::TreePop();
+  }
+  if (!visible) {
+    entity.RemoveComponent<CharacterControllerComponent>();
+    visible = true;
+  }
+}
+
+void RenderAddComponentImGui_CharacterControllerComponent(Entity entity) {
+  if (ImGui::MenuItem("Character Controller") &&
+      !entity.HasComponent<CharacterControllerComponent>()) {
+    entity.AddComponent<CharacterControllerComponent>();
+  }
+}
+
+void RenderComponentImGui(ConstraintComponent& component, Entity entity) {
+  bool visible = true;
+  if (editor::ui::section::ClosableTreeNode("Constraint", &visible)) {
+    const char* types[] = {"Fixed", "Point", "Distance", "Hinge", "Slider"};
+    int type_idx = (int)component.type;
+    if (ImGui::Combo(PrefixLabel("Type").c_str(), &type_idx, types, 5)) {
+      component.type = (ConstraintType)type_idx;
+      component.needs_rebuild = true;
+    }
+
+    // The target is stored as a UUID so it survives saving; show the name.
+    std::string target_name = "<World>";
+    entt::entity target = entity.GetScene()->FindEntityByUUID(component.target);
+    if (target != entt::null) {
+      target_name =
+          entity.GetScene()->GetComponent<TagComponent>(target).name;
+    }
+    ImGui::Text("Target");
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", target_name.c_str());
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip(
+          "Drag an entity from the hierarchy onto this row to retarget. "
+          "No target constrains to the world instead.");
+    }
+    if (ImGui::BeginDragDropTarget()) {
+      const ImGuiPayload* payload =
+          ImGui::AcceptDragDropPayload("SceneHierarchy Entity");
+      if (payload && payload->DataSize == sizeof(editor::HierarchyDragPayload)) {
+        auto* drag = static_cast<const editor::HierarchyDragPayload*>(payload->Data);
+        Entity dropped = drag->entity_ref.Resolve();
+        // Constraining a body to itself would be meaningless.
+        if (dropped && dropped != entity) {
+          component.target = dropped.GetComponent<IdComponent>().Id;
+          component.needs_rebuild = true;
+        }
+      }
+      ImGui::EndDragDropTarget();
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Clear##constraint_target")) {
+      component.target = urkern::UUID();
+      component.needs_rebuild = true;
+    }
+
+    if (ImGui::DragFloat3(PrefixLabel("Anchor A").c_str(),
+                          &component.anchor_a.x, 0.01f)) {
+      component.needs_rebuild = true;
+    }
+    if (ImGui::DragFloat3(PrefixLabel("Anchor B").c_str(),
+                          &component.anchor_b.x, 0.01f)) {
+      component.needs_rebuild = true;
+    }
+
+    if (component.type == ConstraintType::Distance) {
+      if (ImGui::DragFloat(PrefixLabel("Min Distance").c_str(),
+                           &component.min_distance, 0.01f, -1.0f, 1000.0f)) {
+        component.needs_rebuild = true;
+      }
+      if (ImGui::DragFloat(PrefixLabel("Max Distance").c_str(),
+                           &component.max_distance, 0.01f, -1.0f, 1000.0f)) {
+        component.needs_rebuild = true;
+      }
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Negative means the distance the anchors start at.");
+      }
+    }
+
+    if (component.type == ConstraintType::Hinge ||
+        component.type == ConstraintType::Slider) {
+      if (ImGui::DragFloat3(PrefixLabel("Axis").c_str(), &component.axis.x,
+                            0.01f)) {
+        component.needs_rebuild = true;
+      }
+      if (ImGui::DragFloat(PrefixLabel("Limit Min").c_str(),
+                           &component.limit_min, 0.1f)) {
+        component.needs_rebuild = true;
+      }
+      if (ImGui::DragFloat(PrefixLabel("Limit Max").c_str(),
+                           &component.limit_max, 0.1f)) {
+        component.needs_rebuild = true;
+      }
+    }
+
+    if (component.type != ConstraintType::Fixed &&
+        component.type != ConstraintType::Point) {
+      if (ImGui::DragFloat(PrefixLabel("Spring Frequency").c_str(),
+                           &component.spring_frequency, 0.1f, 0.0f, 120.0f)) {
+        component.needs_rebuild = true;
+      }
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip(
+            "Oscillation rate in Hz. Zero keeps the limit hard; above zero "
+            "the constraint behaves as a spring.");
+      }
+      if (ImGui::DragFloat(PrefixLabel("Spring Damping").c_str(),
+                           &component.spring_damping, 0.01f, 0.0f, 10.0f)) {
+        component.needs_rebuild = true;
+      }
+    }
+
+    ImGui::DragFloat(PrefixLabel("Break Force").c_str(), &component.break_force,
+                     1.0f, 0.0f, 1000000.0f);
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("Newtons. Zero never breaks.");
+    }
+    ImGui::Checkbox(PrefixLabel("Enabled").c_str(), &component.enabled);
+
+    if (component.broken) {
+      ImGui::TextDisabled("Broken");
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Reset##constraint_broken")) {
+        component.broken = false;
+        component.needs_rebuild = true;
+      }
+    }
+    ImGui::TreePop();
+  }
+  if (!visible) {
+    entity.RemoveComponent<ConstraintComponent>();
+    visible = true;
+  }
+}
+
+void RenderAddComponentImGui_ConstraintComponent(Entity entity) {
+  if (ImGui::MenuItem("Constraint") &&
+      !entity.HasComponent<ConstraintComponent>()) {
+    entity.AddComponent<ConstraintComponent>();
   }
 }
 
@@ -2090,6 +2278,14 @@ void InitializeEditorComponents() {
       "Rigid Body", "Physics", RenderComponentImGui,
       RenderAddComponentImGui_RigidBodyComponent, nullptr,
       ICON_LC_WEIGHT, 40);
+  ComponentUiRegistry::Register<CharacterControllerComponent>(
+      "Character Controller", "Physics", RenderComponentImGui,
+      RenderAddComponentImGui_CharacterControllerComponent, nullptr,
+      ICON_LC_PERSON_STANDING, 42);
+  ComponentUiRegistry::Register<ConstraintComponent>(
+      "Constraint", "Physics", RenderComponentImGui,
+      RenderAddComponentImGui_ConstraintComponent, nullptr,
+      ICON_LC_LINK, 41);
   ComponentUiRegistry::Register<UIDocumentComponent>(
       "UI Document", "UI", RenderComponentImGui,
       RenderAddComponentImGui_UIDocumentComponent, nullptr,

@@ -22,6 +22,7 @@ class PhysicsSystem;
 class TempAllocator;
 class JobSystem;
 class Shape;
+class Constraint;
 }  // namespace JPH
 
 namespace wiesel {
@@ -83,6 +84,12 @@ class PhysicsWorld {
   // Rebuild a body whose properties changed (type, mass, etc.)
   void RecreateBodyIfNeeded(entt::entity entity);
 
+  // Constraint lifecycle. Builds constraints whose bodies now both exist,
+  // rebuilds ones whose settings or bodies changed, and drops ones whose
+  // bodies went away.
+  void EnsureConstraintsExist();
+  void DestroyConstraint(entt::entity entity);
+
   // Simulation for one frame. Pushes transform changes made by game code into
   // Jolt, runs as many fixed steps as the accumulated time allows, writes
   // interpolated transforms back to the ECS, then dispatches contacts.
@@ -131,6 +138,8 @@ class PhysicsWorld {
 
   void SyncTransformsFromECS();  // ECS -> Jolt, for game-code driven changes
   void StepOnce();               // one fixed step, then record the new pose
+  bool BuildConstraint(entt::entity entity);
+  void BreakOverloadedConstraints();  // drop any past their break force
   void CaptureBodyPoses();       // Jolt -> prev/current interpolation state
   void InterpolateTransformsToECS();  // prev/current -> ECS, using the alpha
   void DetectContacts();  // drain buffered contacts, dispatch callbacks
@@ -168,6 +177,17 @@ class PhysicsWorld {
   };
 
   std::unordered_map<entt::entity, BodyData> bodies_;
+
+  // Entity -> its constraint. The body IDs it was built against are kept so
+  // that a body recreated underneath it can be noticed, since a Jolt
+  // constraint holds pointers that do not survive that.
+  struct ConstraintData {
+    JPH::Constraint* constraint = nullptr;
+    uint32_t body_a_raw = ~0u;
+    uint32_t body_b_raw = ~0u;
+  };
+
+  std::unordered_map<entt::entity, ConstraintData> constraints_;
 
   float fixed_time_step_ = 1.0f / 60.0f;
   int max_steps_per_frame_ = 8;

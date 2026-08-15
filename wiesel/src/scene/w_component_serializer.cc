@@ -13,7 +13,9 @@
 // serialization used by both scene files and prefabs.
 //
 // JSON keys are stable API - do not rename without a version migration:
-//   Transform, Camera, LightDirect, LightPoint, RigidBody, BoxCollider,
+//   Transform, Camera, LightDirect, LightPoint, RigidBody, Constraint,
+//   CharacterController,
+//   BoxCollider,
 //   SphereCollider, CapsuleCollider, MeshCollider, UIDocument, Behaviors,
 //   RectangleTransform, Canvas, CanvasScaler,
 //   AudioSource, ReverbZone, Interactable,
@@ -29,6 +31,8 @@
 #include "mono_wrappers.h"
 #include "networking/w_replication_types.h"
 #include "physics/w_collider.h"
+#include "physics/w_character_controller.h"
+#include "physics/w_constraint.h"
 #include "script/w_script_field_registry.h"
 #include "physics/w_rigidbody.h"
 #include "rendering/w_mesh.h"
@@ -286,6 +290,94 @@ void InitializeComponentSerializers() {
         rb.lock_rotation_x = rbj.value("lock_rotation_x", false);
         rb.lock_rotation_y = rbj.value("lock_rotation_y", false);
         rb.lock_rotation_z = rbj.value("lock_rotation_z", false);
+      },
+  });
+
+  ComponentSerializerRegistry::Register({
+      "CharacterController",
+      // Has
+      [](Entity& entity) -> bool {
+        return entity.HasComponent<CharacterControllerComponent>();
+      },
+      // Serialize
+      [](Entity& entity) -> json {
+        auto& c = entity.GetComponent<CharacterControllerComponent>();
+        json out;
+        out["max_speed"] = c.max_speed;
+        out["acceleration"] = c.acceleration;
+        out["air_acceleration"] = c.air_acceleration;
+        out["jump_speed"] = c.jump_speed;
+        out["upright_stiffness"] = c.upright_stiffness;
+        out["upright_damping"] = c.upright_damping;
+        out["ground_check_distance"] = c.ground_check_distance;
+        out["max_slope_degrees"] = c.max_slope_degrees;
+        out["inherit_platform_velocity"] = c.inherit_platform_velocity;
+        return out;
+      },
+      // Deserialize
+      [](Entity& entity, const json& in, Scene* /*scene*/) {
+        auto& c = entity.AddComponent<CharacterControllerComponent>();
+        c.max_speed = in.value("max_speed", 5.0f);
+        c.acceleration = in.value("acceleration", 50.0f);
+        c.air_acceleration = in.value("air_acceleration", 10.0f);
+        c.jump_speed = in.value("jump_speed", 5.0f);
+        c.upright_stiffness = in.value("upright_stiffness", 150.0f);
+        c.upright_damping = in.value("upright_damping", 25.0f);
+        c.ground_check_distance = in.value("ground_check_distance", 0.25f);
+        c.max_slope_degrees = in.value("max_slope_degrees", 50.0f);
+        c.inherit_platform_velocity =
+            in.value("inherit_platform_velocity", true);
+      },
+  });
+
+  ComponentSerializerRegistry::Register({
+      "Constraint",
+      // Has
+      [](Entity& entity) -> bool {
+        return entity.HasComponent<ConstraintComponent>();
+      },
+      // Serialize
+      [](Entity& entity) -> json {
+        auto& c = entity.GetComponent<ConstraintComponent>();
+        json out;
+        out["type"] = static_cast<int>(c.type);
+        out["target"] = c.target.ToString();
+        out["anchor_a"] = SerializeUtil::Vec3(c.anchor_a);
+        out["anchor_b"] = SerializeUtil::Vec3(c.anchor_b);
+        out["min_distance"] = c.min_distance;
+        out["max_distance"] = c.max_distance;
+        out["axis"] = SerializeUtil::Vec3(c.axis);
+        out["limit_min"] = c.limit_min;
+        out["limit_max"] = c.limit_max;
+        out["spring_frequency"] = c.spring_frequency;
+        out["spring_damping"] = c.spring_damping;
+        out["break_force"] = c.break_force;
+        out["enabled"] = c.enabled;
+        return out;
+      },
+      // Deserialize
+      [](Entity& entity, const json& in, Scene* /*scene*/) {
+        auto& c = entity.AddComponent<ConstraintComponent>();
+        c.type = static_cast<ConstraintType>(in.value("type", 1));
+        if (in.contains("target")) {
+          c.target = urkern::UUID::FromString(
+              in.value("target", std::string{}));
+        }
+        c.anchor_a = SerializeUtil::Vec3(in.value("anchor_a", json::array()));
+        c.anchor_b = SerializeUtil::Vec3(in.value("anchor_b", json::array()));
+        c.min_distance = in.value("min_distance", -1.0f);
+        c.max_distance = in.value("max_distance", -1.0f);
+        c.axis = SerializeUtil::Vec3(in.value("axis", json::array()), {0.0f, 1.0f, 0.0f});
+        if (glm::length(c.axis) < 0.0001f) {
+          c.axis = glm::vec3(0.0f, 1.0f, 0.0f);
+        }
+        c.limit_min = in.value("limit_min", -180.0f);
+        c.limit_max = in.value("limit_max", 180.0f);
+        c.spring_frequency = in.value("spring_frequency", 0.0f);
+        c.spring_damping = in.value("spring_damping", 0.0f);
+        c.break_force = in.value("break_force", 0.0f);
+        c.enabled = in.value("enabled", true);
+        c.needs_rebuild = true;
       },
   });
 

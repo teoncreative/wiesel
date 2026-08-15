@@ -18,10 +18,16 @@
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Physics/Body/BodyLockMulti.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/EstimateCollisionResponse.h>
+#include <Jolt/Physics/Constraints/DistanceConstraint.h>
+#include <Jolt/Physics/Constraints/FixedConstraint.h>
+#include <Jolt/Physics/Constraints/HingeConstraint.h>
+#include <Jolt/Physics/Constraints/PointConstraint.h>
+#include <Jolt/Physics/Constraints/SliderConstraint.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -37,6 +43,7 @@
 #include "asset/w_asset_manager.h"
 #include "behavior/w_behavior.h"
 #include "physics/w_collider.h"
+#include "physics/w_constraint.h"
 #include "physics/w_jolt_convert.h"
 #include "physics/w_jolt_layers.h"
 #include "physics/w_mesh_collider_asset.h"
@@ -233,6 +240,14 @@ PhysicsWorld::PhysicsWorld(Scene* scene) : scene_(scene) {
 
 PhysicsWorld::~PhysicsWorld() {
   BodyInterface& body_interface = physics_system_->GetBodyInterface();
+
+  // Constraints reference bodies, so they go first.
+  for (auto& [entity, data] : constraints_) {
+    if (data.constraint) {
+      physics_system_->RemoveConstraint(data.constraint);
+    }
+  }
+  constraints_.clear();
 
   for (auto& [entity, data] : bodies_) {
     BodyID id(data.body_id_raw);
@@ -621,6 +636,26 @@ void PhysicsWorld::DestroyBody(entt::entity entity) {
     return;
   }
 
+  auto& registry = scene_->GetRegistry();
+
+  // Constraints hold pointers to their bodies, so every constraint touching
+  // this body has to go first. That includes ones owned by other entities
+  // that reference this one as their target.
+  uint32_t dying_body = it->second.body_id_raw;
+  DestroyConstraint(entity);
+  std::vector<entt::entity> referencing;
+  for (auto& [owner, data] : constraints_) {
+    if (data.body_a_raw == dying_body || data.body_b_raw == dying_body) {
+      referencing.push_back(owner);
+    }
+  }
+  for (entt::entity owner : referencing) {
+    DestroyConstraint(owner);
+    if (registry.valid(owner) && registry.any_of<ConstraintComponent>(owner)) {
+      registry.get<ConstraintComponent>(owner).needs_rebuild = true;
+    }
+  }
+
   BodyInterface& body_interface = physics_system_->GetBodyInterface();
   BodyID body_id(it->second.body_id_raw);
   contact_listener_->SetOneWay(it->second.body_id_raw, false);
@@ -637,7 +672,6 @@ void PhysicsWorld::DestroyBody(entt::entity entity) {
   });
 
   // Clear RigidBodyComponent handles
-  auto& registry = scene_->GetRegistry();
   if (registry.valid(entity) && registry.any_of<RigidBodyComponent>(entity)) {
     auto& rb = registry.get<RigidBodyComponent>(entity);
     rb.body_id_raw = ~0u;
@@ -692,6 +726,310 @@ void PhysicsWorld::EnsureBodiesExist() {
   }
 }
 
+// Turns a component's spring fields into Jolt settings. A frequency of zero
+// leaves the limit hard, which is Jolt's own default.
+static JPH::SpringSettings MakeSpringSettings(
+    const ConstraintComponent& constraint) {
+  JPH::SpringSettings settings;
+  settings.mMode = JPH::ESpringMode::FrequencyAndDamping;
+  settings.mFrequency = constraint.spring_frequency;
+  settings.mDamping = constraint.spring_damping;
+  return settings;
+}
+
+bool PhysicsWorld::BuildConstraint(entt::entity entity) {
+  auto& registry = scene_->GetRegistry();
+  auto& constraint = registry.get<ConstraintComponent>(entity);
+
+  // This entity's own body has to exist first.
+  auto own_it = bodies_.find(entity);
+  if (own_it == bodies_.end()) {
+    return false;
+  }
+
+  // A zero UUID means "constrain to the world" rather than to an entity,
+  // which is how one end of a rope gets pinned to a fixed point.
+  bool to_world = constraint.target.hi() == 0 && constraint.target.lo() == 0;
+
+  entt::entity target_entity = entt::null;
+  uint32_t target_body_raw = ~0u;
+  if (!to_world) {
+    target_entity = scene_->FindEntityByUUID(constraint.target);
+    if (target_entity == entt::null) {
+      // The target may simply not have spawned yet; stay pending.
+      return false;
+    }
+    auto target_it = bodies_.find(target_entity);
+    if (target_it == bodies_.end()) {
+      return false;
+    }
+    target_body_raw = target_it->second.body_id_raw;
+  }
+
+  const BodyLockInterfaceLocking& lock_interface =
+      physics_system_->GetBodyLockInterface();
+
+  // Anchors are authored in each entity's local space, so convert with the
+  // current transforms. Doing it here rather than at author time keeps the
+  // values independent of where the bodies happen to be at load.
+  auto& tc_a = registry.get<TransformComponent>(entity);
+  glm::vec3 world_a =
+      tc_a.GetPosition() +
+      glm::quat(glm::radians(tc_a.GetRotation())) * constraint.anchor_a;
+
+  glm::vec3 world_b = constraint.anchor_b;
+  if (!to_world) {
+    auto& tc_b = registry.get<TransformComponent>(target_entity);
+    world_b = tc_b.GetPosition() +
+              glm::quat(glm::radians(tc_b.GetRotation())) * constraint.anchor_b;
+  }
+
+  glm::quat rot_a = glm::quat(glm::radians(tc_a.GetRotation()));
+  glm::vec3 world_axis = glm::normalize(rot_a * constraint.axis);
+  if (!std::isfinite(world_axis.x) || glm::length(world_axis) < 0.5f) {
+    world_axis = glm::vec3(0.0f, 1.0f, 0.0f);
+  }
+
+  JPH::RVec3 point_a(world_a.x, world_a.y, world_a.z);
+  JPH::RVec3 point_b(world_b.x, world_b.y, world_b.z);
+  JPH::Vec3 jolt_axis(world_axis.x, world_axis.y, world_axis.z);
+  JPH::Vec3 normal_axis = jolt_axis.GetNormalizedPerpendicular();
+
+  std::unique_ptr<JPH::TwoBodyConstraintSettings> settings;
+  switch (constraint.type) {
+    case ConstraintType::Fixed: {
+      auto s = std::make_unique<JPH::FixedConstraintSettings>();
+      s->mSpace = JPH::EConstraintSpace::WorldSpace;
+      s->mPoint1 = point_a;
+      s->mPoint2 = point_b;
+      settings = std::move(s);
+      break;
+    }
+    case ConstraintType::Point: {
+      auto s = std::make_unique<JPH::PointConstraintSettings>();
+      s->mSpace = JPH::EConstraintSpace::WorldSpace;
+      s->mPoint1 = point_a;
+      s->mPoint2 = point_b;
+      settings = std::move(s);
+      break;
+    }
+    case ConstraintType::Distance: {
+      auto s = std::make_unique<JPH::DistanceConstraintSettings>();
+      s->mSpace = JPH::EConstraintSpace::WorldSpace;
+      s->mPoint1 = point_a;
+      s->mPoint2 = point_b;
+      s->mMinDistance = constraint.min_distance;
+      s->mMaxDistance = constraint.max_distance;
+      s->mLimitsSpringSettings = MakeSpringSettings(constraint);
+      settings = std::move(s);
+      break;
+    }
+    case ConstraintType::Hinge: {
+      auto s = std::make_unique<JPH::HingeConstraintSettings>();
+      s->mSpace = JPH::EConstraintSpace::WorldSpace;
+      s->mPoint1 = point_a;
+      s->mPoint2 = point_b;
+      s->mHingeAxis1 = jolt_axis;
+      s->mHingeAxis2 = jolt_axis;
+      s->mNormalAxis1 = normal_axis;
+      s->mNormalAxis2 = normal_axis;
+      s->mLimitsMin = glm::radians(std::clamp(constraint.limit_min, -180.0f,
+                                              0.0f));
+      s->mLimitsMax = glm::radians(std::clamp(constraint.limit_max, 0.0f,
+                                              180.0f));
+      s->mLimitsSpringSettings = MakeSpringSettings(constraint);
+      settings = std::move(s);
+      break;
+    }
+    case ConstraintType::Slider: {
+      auto s = std::make_unique<JPH::SliderConstraintSettings>();
+      s->mSpace = JPH::EConstraintSpace::WorldSpace;
+      s->mPoint1 = point_a;
+      s->mPoint2 = point_b;
+      s->mSliderAxis1 = jolt_axis;
+      s->mSliderAxis2 = jolt_axis;
+      s->mNormalAxis1 = normal_axis;
+      s->mNormalAxis2 = normal_axis;
+      s->mLimitsMin = constraint.limit_min;
+      s->mLimitsMax = constraint.limit_max;
+      s->mLimitsSpringSettings = MakeSpringSettings(constraint);
+      settings = std::move(s);
+      break;
+    }
+  }
+
+  if (!settings) {
+    return false;
+  }
+
+  // Both bodies have to be locked to construct the constraint. Taking two
+  // BodyLockWrites one inside the other trips Jolt's lock order check and can
+  // deadlock against another thread locking the same pair the other way round.
+  // BodyLockMultiWrite orders the ids for us, which is what it exists for.
+  JPH::Constraint* built = nullptr;
+  if (to_world) {
+    JPH::BodyLockWrite lock_a(lock_interface,
+                              BodyID(own_it->second.body_id_raw));
+    if (!lock_a.Succeeded()) {
+      return false;
+    }
+    built = settings->Create(lock_a.GetBody(), JPH::Body::sFixedToWorld);
+  } else {
+    const BodyID ids[2] = {BodyID(own_it->second.body_id_raw),
+                           BodyID(target_body_raw)};
+    JPH::BodyLockMultiWrite lock(lock_interface, ids, 2);
+    JPH::Body* body_a = lock.GetBody(0);
+    JPH::Body* body_b = lock.GetBody(1);
+    if (!body_a || !body_b) {
+      return false;
+    }
+    built = settings->Create(*body_a, *body_b);
+  }
+
+  if (!built) {
+    return false;
+  }
+
+  built->SetEnabled(constraint.enabled);
+  physics_system_->AddConstraint(built);
+
+  ConstraintData& data = constraints_[entity];
+  data.constraint = built;
+  data.body_a_raw = own_it->second.body_id_raw;
+  data.body_b_raw = target_body_raw;
+
+  constraint.needs_rebuild = false;
+  return true;
+}
+
+void PhysicsWorld::DestroyConstraint(entt::entity entity) {
+  auto it = constraints_.find(entity);
+  if (it == constraints_.end()) {
+    return;
+  }
+  if (it->second.constraint) {
+    physics_system_->RemoveConstraint(it->second.constraint);
+  }
+  constraints_.erase(it);
+}
+
+void PhysicsWorld::EnsureConstraintsExist() {
+  PROFILE_ZONE_SCOPED_N("Physics::EnsureConstraints");
+  auto& registry = scene_->GetRegistry();
+
+  // Drop constraints whose entity or component went away.
+  std::vector<entt::entity> stale;
+  for (auto& [entity, data] : constraints_) {
+    if (!registry.valid(entity) ||
+        !registry.any_of<ConstraintComponent>(entity)) {
+      stale.push_back(entity);
+      continue;
+    }
+    // A body recreated underneath the constraint invalidates it, because Jolt
+    // holds body pointers rather than IDs.
+    auto own_it = bodies_.find(entity);
+    if (own_it == bodies_.end() ||
+        own_it->second.body_id_raw != data.body_a_raw) {
+      stale.push_back(entity);
+      continue;
+    }
+    if (data.body_b_raw != ~0u) {
+      auto& constraint = registry.get<ConstraintComponent>(entity);
+      entt::entity target = scene_->FindEntityByUUID(constraint.target);
+      auto target_it = target == entt::null ? bodies_.end()
+                                            : bodies_.find(target);
+      if (target_it == bodies_.end() ||
+          target_it->second.body_id_raw != data.body_b_raw) {
+        stale.push_back(entity);
+      }
+    }
+  }
+  for (entt::entity entity : stale) {
+    DestroyConstraint(entity);
+    if (registry.valid(entity) &&
+        registry.any_of<ConstraintComponent>(entity)) {
+      registry.get<ConstraintComponent>(entity).needs_rebuild = true;
+    }
+  }
+
+  // Build or rebuild.
+  for (entt::entity entity : registry.view<ConstraintComponent>()) {
+    auto& constraint = registry.get<ConstraintComponent>(entity);
+    if (constraint.broken) {
+      continue;
+    }
+    bool exists = constraints_.contains(entity);
+    if (exists && !constraint.needs_rebuild) {
+      // Enable/disable is cheap enough to apply without a rebuild.
+      constraints_[entity].constraint->SetEnabled(constraint.enabled);
+      continue;
+    }
+    if (exists) {
+      DestroyConstraint(entity);
+    }
+    BuildConstraint(entity);
+  }
+}
+
+void PhysicsWorld::BreakOverloadedConstraints() {
+  PROFILE_ZONE_SCOPED_N("Physics::BreakConstraints");
+  auto& registry = scene_->GetRegistry();
+
+  std::vector<entt::entity> broken;
+  for (auto& [entity, data] : constraints_) {
+    if (!registry.valid(entity) ||
+        !registry.any_of<ConstraintComponent>(entity)) {
+      continue;
+    }
+    auto& constraint = registry.get<ConstraintComponent>(entity);
+    if (constraint.break_force <= 0.0f || !data.constraint) {
+      continue;
+    }
+
+    // Lambda is an accumulated impulse over the step, so convert to a force
+    // to compare against a threshold expressed in newtons.
+    float lambda = 0.0f;
+    switch (constraint.type) {
+      case ConstraintType::Fixed:
+        lambda = static_cast<JPH::FixedConstraint*>(data.constraint)
+                     ->GetTotalLambdaPosition()
+                     .Length();
+        break;
+      case ConstraintType::Point:
+        lambda = static_cast<JPH::PointConstraint*>(data.constraint)
+                     ->GetTotalLambdaPosition()
+                     .Length();
+        break;
+      case ConstraintType::Distance:
+        lambda = std::abs(static_cast<JPH::DistanceConstraint*>(data.constraint)
+                              ->GetTotalLambdaPosition());
+        break;
+      case ConstraintType::Hinge:
+        lambda = static_cast<JPH::HingeConstraint*>(data.constraint)
+                     ->GetTotalLambdaPosition()
+                     .Length();
+        break;
+      case ConstraintType::Slider:
+        lambda = static_cast<JPH::SliderConstraint*>(data.constraint)
+                     ->GetTotalLambdaPosition()
+                     .Length();
+        break;
+    }
+
+    float force = lambda / fixed_time_step_;
+    if (force > constraint.break_force) {
+      constraint.broken = true;
+      broken.push_back(entity);
+    }
+  }
+
+  for (entt::entity entity : broken) {
+    DestroyConstraint(entity);
+    LOG_DEBUG("Constraint on entity {} broke",
+              static_cast<uint32_t>(entity));
+  }
+}
+
 void PhysicsWorld::SetFixedTimeStep(float step) {
   // A zero or negative step would never drain the accumulator.
   if (step < 0.0001f) {
@@ -743,6 +1081,10 @@ void PhysicsWorld::StepOnce() {
   PROFILE_ZONE_SCOPED_N("Physics::StepOnce")
   physics_system_->Update(fixed_time_step_, 1, temp_allocator_, job_system_);
   CaptureBodyPoses();
+  // Checked per step rather than per frame: the lambdas are per-step values,
+  // and a constraint that survives to the end of the frame would otherwise
+  // hide a spike that happened inside it.
+  BreakOverloadedConstraints();
 }
 
 void PhysicsWorld::SyncTransformsFromECS() {

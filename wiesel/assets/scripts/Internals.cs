@@ -179,6 +179,128 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void CapsuleCollider_SetIsTrigger(ulong scenePtr, ulong entityId, bool value);
 
+        // CharacterControllerComponent
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_Move(ulong scenePtr, ulong entityId, float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_Jump(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool CharacterController_GetIsGrounded(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern ulong CharacterController_GetGroundEntity(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetGroundNormalX(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetGroundNormalY(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetGroundNormalZ(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetMaxSpeed(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_SetMaxSpeed(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetAcceleration(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_SetAcceleration(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetAirAcceleration(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_SetAirAcceleration(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetJumpSpeed(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_SetJumpSpeed(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetUprightStiffness(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_SetUprightStiffness(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetUprightDamping(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_SetUprightDamping(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetGroundCheckDistance(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_SetGroundCheckDistance(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float CharacterController_GetMaxSlopeDegrees(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_SetMaxSlopeDegrees(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool CharacterController_GetInheritPlatformVelocity(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void CharacterController_SetInheritPlatformVelocity(ulong scenePtr, ulong entityId, bool value);
+
+        // ConstraintComponent
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Constraint_GetType(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetType(ulong scenePtr, ulong entityId, int value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern ulong Constraint_GetTarget(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetTarget(ulong scenePtr, ulong entityId, ulong targetId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetAnchorA(ulong scenePtr, ulong entityId, float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetAnchorAX(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetAnchorAY(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetAnchorAZ(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetAnchorB(ulong scenePtr, ulong entityId, float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetAnchorBX(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetAnchorBY(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetAnchorBZ(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetAxis(ulong scenePtr, ulong entityId, float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetAxisX(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetAxisY(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetAxisZ(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetMinDistance(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetMinDistance(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetMaxDistance(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetMaxDistance(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetLimitMin(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetLimitMin(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetLimitMax(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetLimitMax(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetSpringFrequency(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetSpringFrequency(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetSpringDamping(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetSpringDamping(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Constraint_GetBreakForce(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetBreakForce(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Constraint_GetEnabled(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_SetEnabled(ulong scenePtr, ulong entityId, bool value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Constraint_GetIsBroken(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Constraint_Reset(ulong scenePtr, ulong entityId);
+
         // RigidBodyComponent
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern int RigidBody_GetType(ulong scenePtr, ulong entityId);

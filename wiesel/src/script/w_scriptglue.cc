@@ -21,6 +21,8 @@
 #include "networking/w_network_scene_manager.h"
 #include "networking/w_replication_types.h"
 #include "physics/w_collider.h"
+#include "physics/w_character_controller.h"
+#include "physics/w_constraint.h"
 #include "physics/w_physics_world.h"
 #include "physics/w_rigidbody.h"
 #include "rendering/w_mesh.h"
@@ -1658,6 +1660,347 @@ void Internals_CapsuleCollider_SetIsTrigger(Scene* scene, entt::entity entity,
   scene->GetComponent<CapsuleColliderComponent>(entity).is_trigger = v;
 }
 
+// --- CharacterControllerComponent ---
+// Input is set per frame and consumed by the system before the physics step.
+void Internals_CharacterController_Move(Scene* scene, entt::entity entity,
+                                        float x, float y, float z) {
+  scene->GetComponent<CharacterControllerComponent>(entity).move_input =
+      {x, y, z};
+}
+
+void Internals_CharacterController_Jump(Scene* scene, entt::entity entity) {
+  scene->GetComponent<CharacterControllerComponent>(entity).jump_requested =
+      true;
+}
+
+bool Internals_CharacterController_GetIsGrounded(Scene* scene,
+                                                 entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity).grounded;
+}
+
+uint64_t Internals_CharacterController_GetGroundEntity(Scene* scene,
+                                                       entt::entity entity) {
+  auto& c = scene->GetComponent<CharacterControllerComponent>(entity);
+  return static_cast<uint64_t>(c.ground_entity);
+}
+
+float Internals_CharacterController_GetGroundNormalX(Scene* scene,
+                                                     entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity)
+      .ground_normal.x;
+}
+
+float Internals_CharacterController_GetGroundNormalY(Scene* scene,
+                                                     entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity)
+      .ground_normal.y;
+}
+
+float Internals_CharacterController_GetGroundNormalZ(Scene* scene,
+                                                     entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity)
+      .ground_normal.z;
+}
+
+float Internals_CharacterController_GetMaxSpeed(Scene* scene,
+                                                entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity).max_speed;
+}
+
+void Internals_CharacterController_SetMaxSpeed(Scene* scene,
+                                               entt::entity entity, float v) {
+  scene->GetComponent<CharacterControllerComponent>(entity).max_speed = v;
+}
+
+float Internals_CharacterController_GetAcceleration(Scene* scene,
+                                                    entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity)
+      .acceleration;
+}
+
+void Internals_CharacterController_SetAcceleration(Scene* scene,
+                                                   entt::entity entity,
+                                                   float v) {
+  scene->GetComponent<CharacterControllerComponent>(entity).acceleration = v;
+}
+
+float Internals_CharacterController_GetAirAcceleration(Scene* scene,
+                                                       entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity)
+      .air_acceleration;
+}
+
+void Internals_CharacterController_SetAirAcceleration(Scene* scene,
+                                                      entt::entity entity,
+                                                      float v) {
+  scene->GetComponent<CharacterControllerComponent>(entity).air_acceleration =
+      v;
+}
+
+float Internals_CharacterController_GetJumpSpeed(Scene* scene,
+                                                 entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity).jump_speed;
+}
+
+void Internals_CharacterController_SetJumpSpeed(Scene* scene,
+                                                entt::entity entity, float v) {
+  scene->GetComponent<CharacterControllerComponent>(entity).jump_speed = v;
+}
+
+float Internals_CharacterController_GetUprightStiffness(Scene* scene,
+                                                        entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity)
+      .upright_stiffness;
+}
+
+void Internals_CharacterController_SetUprightStiffness(Scene* scene,
+                                                       entt::entity entity,
+                                                       float v) {
+  scene->GetComponent<CharacterControllerComponent>(entity)
+      .upright_stiffness = v;
+}
+
+float Internals_CharacterController_GetUprightDamping(Scene* scene,
+                                                      entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity)
+      .upright_damping;
+}
+
+void Internals_CharacterController_SetUprightDamping(Scene* scene,
+                                                     entt::entity entity,
+                                                     float v) {
+  scene->GetComponent<CharacterControllerComponent>(entity).upright_damping =
+      v;
+}
+
+float Internals_CharacterController_GetGroundCheckDistance(
+    Scene* scene, entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity)
+      .ground_check_distance;
+}
+
+void Internals_CharacterController_SetGroundCheckDistance(Scene* scene,
+                                                          entt::entity entity,
+                                                          float v) {
+  scene->GetComponent<CharacterControllerComponent>(entity)
+      .ground_check_distance = v;
+}
+
+float Internals_CharacterController_GetMaxSlopeDegrees(Scene* scene,
+                                                       entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity)
+      .max_slope_degrees;
+}
+
+void Internals_CharacterController_SetMaxSlopeDegrees(Scene* scene,
+                                                      entt::entity entity,
+                                                      float v) {
+  scene->GetComponent<CharacterControllerComponent>(entity)
+      .max_slope_degrees = v;
+}
+
+bool Internals_CharacterController_GetInheritPlatformVelocity(
+    Scene* scene, entt::entity entity) {
+  return scene->GetComponent<CharacterControllerComponent>(entity)
+      .inherit_platform_velocity;
+}
+
+void Internals_CharacterController_SetInheritPlatformVelocity(
+    Scene* scene, entt::entity entity, bool v) {
+  scene->GetComponent<CharacterControllerComponent>(entity)
+      .inherit_platform_velocity = v;
+}
+
+// --- ConstraintComponent ---
+// Most setters flag a rebuild: a Jolt constraint bakes its settings at
+// construction, so changing one means building a new constraint.
+int32_t Internals_Constraint_GetType(Scene* scene, entt::entity entity) {
+  return (int32_t)scene->GetComponent<ConstraintComponent>(entity).type;
+}
+
+void Internals_Constraint_SetType(Scene* scene, entt::entity entity,
+                                  int32_t v) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.type = (ConstraintType)v;
+  c.needs_rebuild = true;
+}
+
+// Target is addressed by UUID so it survives serialization; from C# it is
+// more natural to hand over the entity itself.
+void Internals_Constraint_SetTarget(Scene* scene, entt::entity entity,
+                                    uint64_t target_id) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  entt::entity target = static_cast<entt::entity>(target_id);
+  if (target == entt::null || !scene->HasEntity(target)) {
+    c.target = urkern::UUID();
+  } else {
+    c.target = scene->GetComponent<IdComponent>(target).Id;
+  }
+  c.needs_rebuild = true;
+}
+
+uint64_t Internals_Constraint_GetTarget(Scene* scene, entt::entity entity) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  entt::entity target = scene->FindEntityByUUID(c.target);
+  return static_cast<uint64_t>(target);
+}
+
+void Internals_Constraint_SetAnchorA(Scene* scene, entt::entity entity,
+                                     float x, float y, float z) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.anchor_a = {x, y, z};
+  c.needs_rebuild = true;
+}
+
+float Internals_Constraint_GetAnchorAX(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).anchor_a.x;
+}
+
+float Internals_Constraint_GetAnchorAY(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).anchor_a.y;
+}
+
+float Internals_Constraint_GetAnchorAZ(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).anchor_a.z;
+}
+
+void Internals_Constraint_SetAnchorB(Scene* scene, entt::entity entity,
+                                     float x, float y, float z) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.anchor_b = {x, y, z};
+  c.needs_rebuild = true;
+}
+
+float Internals_Constraint_GetAnchorBX(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).anchor_b.x;
+}
+
+float Internals_Constraint_GetAnchorBY(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).anchor_b.y;
+}
+
+float Internals_Constraint_GetAnchorBZ(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).anchor_b.z;
+}
+
+void Internals_Constraint_SetAxis(Scene* scene, entt::entity entity, float x,
+                                  float y, float z) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.axis = {x, y, z};
+  c.needs_rebuild = true;
+}
+
+float Internals_Constraint_GetAxisX(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).axis.x;
+}
+
+float Internals_Constraint_GetAxisY(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).axis.y;
+}
+
+float Internals_Constraint_GetAxisZ(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).axis.z;
+}
+
+float Internals_Constraint_GetMinDistance(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).min_distance;
+}
+
+void Internals_Constraint_SetMinDistance(Scene* scene, entt::entity entity,
+                                         float v) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.min_distance = v;
+  c.needs_rebuild = true;
+}
+
+float Internals_Constraint_GetMaxDistance(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).max_distance;
+}
+
+void Internals_Constraint_SetMaxDistance(Scene* scene, entt::entity entity,
+                                         float v) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.max_distance = v;
+  c.needs_rebuild = true;
+}
+
+float Internals_Constraint_GetLimitMin(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).limit_min;
+}
+
+void Internals_Constraint_SetLimitMin(Scene* scene, entt::entity entity,
+                                      float v) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.limit_min = v;
+  c.needs_rebuild = true;
+}
+
+float Internals_Constraint_GetLimitMax(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).limit_max;
+}
+
+void Internals_Constraint_SetLimitMax(Scene* scene, entt::entity entity,
+                                      float v) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.limit_max = v;
+  c.needs_rebuild = true;
+}
+
+float Internals_Constraint_GetSpringFrequency(Scene* scene,
+                                              entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).spring_frequency;
+}
+
+void Internals_Constraint_SetSpringFrequency(Scene* scene, entt::entity entity,
+                                             float v) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.spring_frequency = v;
+  c.needs_rebuild = true;
+}
+
+float Internals_Constraint_GetSpringDamping(Scene* scene,
+                                            entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).spring_damping;
+}
+
+void Internals_Constraint_SetSpringDamping(Scene* scene, entt::entity entity,
+                                           float v) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.spring_damping = v;
+  c.needs_rebuild = true;
+}
+
+float Internals_Constraint_GetBreakForce(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).break_force;
+}
+
+// Polled against, not baked in, so this one needs no rebuild.
+void Internals_Constraint_SetBreakForce(Scene* scene, entt::entity entity,
+                                        float v) {
+  scene->GetComponent<ConstraintComponent>(entity).break_force = v;
+}
+
+bool Internals_Constraint_GetEnabled(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).enabled;
+}
+
+// Applied to the live constraint without a rebuild.
+void Internals_Constraint_SetEnabled(Scene* scene, entt::entity entity,
+                                     bool v) {
+  scene->GetComponent<ConstraintComponent>(entity).enabled = v;
+}
+
+bool Internals_Constraint_GetIsBroken(Scene* scene, entt::entity entity) {
+  return scene->GetComponent<ConstraintComponent>(entity).broken;
+}
+
+// Clearing the broken latch lets the constraint be rebuilt next frame.
+void Internals_Constraint_Reset(Scene* scene, entt::entity entity) {
+  auto& c = scene->GetComponent<ConstraintComponent>(entity);
+  c.broken = false;
+  c.needs_rebuild = true;
+}
+
 // --- RigidBodyComponent ---
 // All runtime physics access goes through RigidBodyComponent C++ API,
 // which is the single source of truth for both C++ and C# callers.
@@ -3120,6 +3463,69 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_SetAxis);
   WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_GetIsTrigger);
   WIESEL_ADD_INTERNAL_CALL(CapsuleCollider_SetIsTrigger);
+  // CharacterControllerComponent
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_Move);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_Jump);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetIsGrounded);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetGroundEntity);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetGroundNormalX);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetGroundNormalY);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetGroundNormalZ);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetMaxSpeed);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_SetMaxSpeed);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetAcceleration);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_SetAcceleration);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetAirAcceleration);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_SetAirAcceleration);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetJumpSpeed);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_SetJumpSpeed);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetUprightStiffness);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_SetUprightStiffness);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetUprightDamping);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_SetUprightDamping);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetGroundCheckDistance);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_SetGroundCheckDistance);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetMaxSlopeDegrees);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_SetMaxSlopeDegrees);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_GetInheritPlatformVelocity);
+  WIESEL_ADD_INTERNAL_CALL(CharacterController_SetInheritPlatformVelocity);
+
+  // ConstraintComponent
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetType);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetType);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetTarget);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetTarget);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetAnchorA);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetAnchorAX);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetAnchorAY);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetAnchorAZ);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetAnchorB);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetAnchorBX);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetAnchorBY);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetAnchorBZ);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetAxis);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetAxisX);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetAxisY);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetAxisZ);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetMinDistance);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetMinDistance);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetMaxDistance);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetMaxDistance);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetLimitMin);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetLimitMin);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetLimitMax);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetLimitMax);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetSpringFrequency);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetSpringFrequency);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetSpringDamping);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetSpringDamping);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetBreakForce);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetBreakForce);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetEnabled);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_SetEnabled);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_GetIsBroken);
+  WIESEL_ADD_INTERNAL_CALL(Constraint_Reset);
+
   // RigidBodyComponent
   WIESEL_ADD_INTERNAL_CALL(RigidBody_GetType);
   WIESEL_ADD_INTERNAL_CALL(RigidBody_SetType);
