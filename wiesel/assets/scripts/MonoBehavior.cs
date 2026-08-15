@@ -84,6 +84,23 @@ namespace WieselEngine
         {
         }
 
+        /// <summary>
+        /// Called once when this entity first makes contact with another, with
+        /// where the contact happened and how hard it was.
+        ///
+        /// <para><paramref name="normal"/> points away from the other entity,
+        /// so it is the direction this one was pushed. <paramref name="impulse"/>
+        /// is in kg m/s and is an estimate made before the contact is solved:
+        /// accurate for two bodies hitting each other, less so when several
+        /// pile up in the same spot.</para>
+        ///
+        /// <para>This runs in addition to the one-argument overload, not
+        /// instead of it. Overriding both means both are called.</para>
+        /// </summary>
+        public virtual void OnCollisionEnter(Entity other, Vector3f point, Vector3f normal, float impulse)
+        {
+        }
+
         /// <summary>Called every physics step while this entity is in contact with another.</summary>
         public virtual void OnCollisionStay(Entity other)
         {

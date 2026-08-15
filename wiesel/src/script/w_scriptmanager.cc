@@ -329,6 +329,40 @@ void ScriptInstance::OnCollisionEnter(entt::entity other) {
              &errored_);
 }
 
+void ScriptInstance::OnCollisionEnterContact(entt::entity other,
+                                             const glm::vec3& point,
+                                             const glm::vec3& normal,
+                                             float impulse) {
+  if (errored_ || !script_data_->on_collision_enter_contact_method()) {
+    return;
+  }
+  ScriptManager& manager = Engine::script_manager();
+  mono_domain_set(manager.app_domain(), true);
+
+  MonoObject* entity_obj =
+      manager.CreateCSharpEntity(behavior_->scene(), other);
+
+  auto make_vector3f = [&manager](const glm::vec3& v) -> MonoObject* {
+    MonoObject* obj =
+        mono_object_new(manager.app_domain(), manager.vector3f_class());
+    float x = v.x;
+    float y = v.y;
+    float z = v.z;
+    void* ctor_args[3] = {&x, &y, &z};
+    MonoMethod* ctor =
+        mono_class_get_method_from_name(manager.vector3f_class(), ".ctor", 3);
+    mono_runtime_invoke(ctor, obj, ctor_args, nullptr);
+    return obj;
+  };
+
+  MonoObject* point_obj = make_vector3f(point);
+  MonoObject* normal_obj = make_vector3f(normal);
+
+  void* args[4] = {entity_obj, point_obj, normal_obj, &impulse};
+  InvokeSafe(script_data_->on_collision_enter_contact_method(), handle_, args,
+             &errored_);
+}
+
 void ScriptInstance::OnCollisionStay(entt::entity other) {
   if (errored_ || !script_data_->on_collision_stay_method()) {
     return;
@@ -1074,6 +1108,11 @@ bool ScriptManager::LoadAppDll(const std::string& dll_path) {
 
     // Store discovered NetworkVariable field names
     script_data->network_var_fields_ = std::move(net_var_fields);
+
+    // The contact-carrying OnCollisionEnter overload. Distinguished from the
+    // one-argument version by arity, which is how methods are resolved here.
+    script_data->on_collision_enter_contact_method_ =
+        mono_class_get_method_from_name(klass, "OnCollisionEnter", 4);
 
     // Discover network callback methods
     script_data->on_client_connected_method_ =

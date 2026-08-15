@@ -209,10 +209,14 @@ class ScriptData {
   MonoMethod* on_sync_var_changed_method() const {
     return on_sync_var_changed_method_;
   }
+  MonoMethod* on_collision_enter_contact_method() const {
+    return on_collision_enter_contact_method_;
+  }
 
  private:
   friend class ScriptManager;
   friend class ScriptInstance;
+  MonoMethod* on_collision_enter_contact_method_ = nullptr;
   MonoClass* mono_class_;
   MonoMethod* on_update_method_;
   MonoMethod* on_start_method_;
@@ -286,6 +290,10 @@ class ScriptInstance {
   void OnTriggerExit(entt::entity other);
 
   void OnCollisionEnter(entt::entity other);
+  // The four-argument overload, which also reports where the contact happened
+  // and how hard it was. Invoked alongside the one-argument version.
+  void OnCollisionEnterContact(entt::entity other, const glm::vec3& point,
+                               const glm::vec3& normal, float impulse);
   void OnCollisionStay(entt::entity other);
   void OnCollisionExit(entt::entity other);
 

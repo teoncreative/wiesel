@@ -21,6 +21,7 @@
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
+#include <Jolt/Physics/Collision/EstimateCollisionResponse.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -98,6 +99,14 @@ struct ContactEvent {
   uint32_t body_id_b;
   ContactEventType type;
   bool is_sensor;
+
+  // Only meaningful on Added. Jolt has not solved the contact yet at that
+  // point, so the impulse is an estimate; it is accurate for two bodies
+  // colliding and degrades when several pile up in the same spot, because the
+  // estimate does not know about the other contacts.
+  float impulse = 0.0f;
+  glm::vec3 point{0.0f};
+  glm::vec3 normal{0.0f};
 };
 
 class WieselContactListener : public JPH::ContactListener {
@@ -148,10 +157,38 @@ class WieselContactListener : public JPH::ContactListener {
                       const ContactManifold& inManifold,
                       ContactSettings& ioSettings) override {
     bool sensor = inBody1.IsSensor() || inBody2.IsSensor();
-    std::lock_guard<std::mutex> lock(mutex_);
-    events_.push_back({inBody1.GetID().GetIndexAndSequenceNumber(),
+
+    ContactEvent event{inBody1.GetID().GetIndexAndSequenceNumber(),
                        inBody2.GetID().GetIndexAndSequenceNumber(),
-                       ContactEventType::Added, sensor});
+                       ContactEventType::Added, sensor};
+
+    // Sensors never resolve a collision, so there is no impulse to estimate.
+    if (!sensor && inManifold.mRelativeContactPointsOn1.size() > 0) {
+      CollisionEstimationResult result;
+      EstimateCollisionResponse(inBody1, inBody2, inManifold, result,
+                                ioSettings.mCombinedFriction,
+                                ioSettings.mCombinedRestitution);
+
+      // The manifold can carry several points; the strongest one is what a
+      // damage threshold cares about.
+      float max_impulse = 0.0f;
+      for (const CollisionEstimationResult::Impulse& impulse :
+           result.mImpulses) {
+        max_impulse = std::max(max_impulse, impulse.mContactImpulse);
+      }
+      event.impulse = max_impulse;
+
+      RVec3 point = inManifold.GetWorldSpaceContactPointOn1(0);
+      event.point = glm::vec3(static_cast<float>(point.GetX()),
+                              static_cast<float>(point.GetY()),
+                              static_cast<float>(point.GetZ()));
+      event.normal = glm::vec3(inManifold.mWorldSpaceNormal.GetX(),
+                               inManifold.mWorldSpaceNormal.GetY(),
+                               inManifold.mWorldSpaceNormal.GetZ());
+    }
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    events_.push_back(event);
   }
 
   void OnContactPersisted(const Body& inBody1, const Body& inBody2,
@@ -890,6 +927,16 @@ void PhysicsWorld::DetectContacts() {
   std::set<ContactPair> current_solid = prev_solid_contacts_;
   std::set<ContactPair> current_trigger = prev_trigger_contacts_;
 
+  // Contact data for pairs that started touching this frame, so the Enter
+  // dispatch below can report it. Keyed by pair because dispatch works on the
+  // set difference rather than on the events themselves.
+  struct ContactInfo {
+    float impulse = 0.0f;
+    glm::vec3 point{0.0f};
+    glm::vec3 normal{0.0f};
+  };
+  std::map<ContactPair, ContactInfo> contact_info;
+
   for (auto& event : events) {
     entt::entity ea = body_id_to_entity(event.body_id_a);
     entt::entity eb = body_id_to_entity(event.body_id_b);
@@ -899,6 +946,20 @@ void PhysicsWorld::DetectContacts() {
 
     ContactPair pair(ea, eb);
     bool is_sensor = event.is_sensor;
+
+    // Several substeps can report the same pair in one frame. Keep the
+    // hardest hit, which is what a damage threshold should see.
+    if (event.type == ContactEventType::Added && !is_sensor) {
+      ContactInfo& info = contact_info[pair];
+      if (event.impulse >= info.impulse) {
+        info.impulse = event.impulse;
+        info.point = event.point;
+        // Jolt's normal points from its body 1 toward its body 2. ContactPair
+        // sorts its two entities, so that ordering does not survive; store the
+        // normal oriented from pair.a toward pair.b instead.
+        info.normal = (pair.a == ea) ? event.normal : -event.normal;
+      }
+    }
 
     // For removed events, check if the pair was in sensor or solid tracking
     if (event.type == ContactEventType::Removed) {
@@ -922,11 +983,42 @@ void PhysicsWorld::DetectContacts() {
     }
   }
 
+  // Invoke the contact-carrying overload on every MonoBehavior of an entity.
+  auto invoke_contact = [&](entt::entity entity, entt::entity other,
+                            const ContactInfo& info) {
+    if (!registry.valid(entity)) {
+      return;
+    }
+    if (!registry.any_of<BehaviorsComponent>(entity)) {
+      return;
+    }
+    auto& behaviors = registry.get<BehaviorsComponent>(entity);
+    for (auto& [name, behavior] : behaviors.behaviors_) {
+      auto* mono = dynamic_cast<MonoBehavior*>(behavior);
+      if (!mono || !mono->script_instance()) {
+        continue;
+      }
+      mono->script_instance()->OnCollisionEnterContact(other, info.point,
+                                                       info.normal,
+                                                       info.impulse);
+    }
+  };
+
   // Dispatch solid callbacks
   for (auto& pair : current_solid) {
     if (!prev_solid_contacts_.contains(pair)) {
       invoke(pair.a, pair.b, &ScriptInstance::OnCollisionEnter);
       invoke(pair.b, pair.a, &ScriptInstance::OnCollisionEnter);
+
+      auto info_it = contact_info.find(pair);
+      const ContactInfo info =
+          info_it != contact_info.end() ? info_it->second : ContactInfo{};
+      // The normal points from body a toward body b, so flip it for the
+      // second entity: each side sees the direction it was pushed.
+      ContactInfo flipped = info;
+      flipped.normal = -info.normal;
+      invoke_contact(pair.a, pair.b, info);
+      invoke_contact(pair.b, pair.a, flipped);
     }
   }
   for (auto& pair : prev_solid_contacts_) {
