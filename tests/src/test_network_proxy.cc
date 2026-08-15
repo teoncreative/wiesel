@@ -109,3 +109,43 @@ WIESEL_TEST(RemoteEntityBuildsNoConstraints) {
   EXPECT_TRUE(anchor.GetComponent<ConstraintComponent>().constraint_ptr ==
               nullptr);
 }
+
+// The bug this was written for: a proxy moved by snapshots every tick used to
+// be teleported with SetPositionAndRotation, so a dynamic body touching it was
+// deeply penetrated and then thrown. On a client that is a character standing
+// near replicated cargo, and it reads as the character flinging itself around.
+WIESEL_TEST(DynamicBodyRestsOnAMovingProxyWithoutBeingThrown) {
+  Scene scene;
+  SetUpScene(scene);
+  MakeFloor(scene);
+
+  Entity platform = MakeBox(scene, {0.0f, 1.0f, 0.0f}, 1.0f, 100.0f);
+  MakeRemote(platform);
+  auto& platform_body = platform.GetComponent<RigidBodyComponent>();
+  platform_body.type = RigidBodyType::Kinematic;
+
+  Entity rider = MakeBox(scene, {0.0f, 3.0f, 0.0f}, 0.5f, 10.0f);
+  StepN(scene, 200);
+
+  float resting_y = rider.GetComponent<TransformComponent>().GetPosition().y;
+  EXPECT_NEAR(resting_y, 2.5f, 0.05f);
+
+  // Drive the proxy sideways the way a stream of snapshots would.
+  TransformComponent& platform_transform =
+      platform.GetComponent<TransformComponent>();
+  float highest = resting_y;
+  for (int i = 0; i < 240; i++) {
+    glm::vec3 position = platform_transform.GetPosition();
+    position.x += 0.02f;
+    platform_transform.SetPosition(position);
+    StepN(scene, 1);
+    highest = std::max(
+        highest, rider.GetComponent<TransformComponent>().GetPosition().y);
+  }
+
+  // Never launched: being ejected from a penetration sends it well clear.
+  EXPECT_LT(highest, resting_y + 0.2f);
+  // And still on the platform rather than shaken off the side.
+  EXPECT_NEAR(rider.GetComponent<TransformComponent>().GetPosition().y, 2.5f,
+              0.1f);
+}

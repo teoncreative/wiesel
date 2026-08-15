@@ -1196,10 +1196,36 @@ void PhysicsWorld::SyncTransformsFromECS() {
 
     EActivation activation =
         data.is_sensor ? EActivation::DontActivate : EActivation::Activate;
-    body_interface.SetPositionAndRotation(
-        body_id,
-        RVec3(tc.GetPosition().x, tc.GetPosition().y, tc.GetPosition().z),
-        ToJoltQuat(q), activation);
+
+    // A kinematic body is moved, not teleported. SetPositionAndRotation makes
+    // it appear at the target with no velocity, so anything dynamic touching
+    // it is deeply penetrated and then ejected, and anything resting on it
+    // gets no surface velocity to ride. Snapshots move remote proxies every
+    // tick, which turns that into continuous jitter and a character that
+    // throws itself around. MoveKinematic gives Jolt a velocity that arrives
+    // at the target over the step instead, so contacts resolve normally.
+    bool kinematic = false;
+    if (!data.is_sensor && registry.any_of<RigidBodyComponent>(entity)) {
+      kinematic = registry.get<RigidBodyComponent>(entity).type ==
+                  RigidBodyType::Kinematic;
+    }
+
+    // Beyond a step's worth of travel it is a teleport rather than motion, and
+    // sweeping there would mean an absurd velocity for one step.
+    constexpr float kKinematicTeleportDistance = 5.0f;
+    if (kinematic &&
+        glm::distance(tc.GetPosition(), data.written_position) <
+            kKinematicTeleportDistance) {
+      body_interface.MoveKinematic(
+          body_id,
+          RVec3(tc.GetPosition().x, tc.GetPosition().y, tc.GetPosition().z),
+          ToJoltQuat(q), fixed_time_step_);
+    } else {
+      body_interface.SetPositionAndRotation(
+          body_id,
+          RVec3(tc.GetPosition().x, tc.GetPosition().y, tc.GetPosition().z),
+          ToJoltQuat(q), activation);
+    }
 
     // Collapse the interpolation state onto the new pose. Without this the
     // next frame would blend from wherever the body used to be, so a teleport
