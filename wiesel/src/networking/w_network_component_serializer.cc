@@ -15,6 +15,7 @@
 #include "script/mono/w_monobehavior.h"
 #include "script/w_script_field_registry.h"
 #include "script/w_scriptmanager.h"
+#include "physics/w_character_controller.h"
 #include "physics/w_collider.h"
 #include "physics/w_rigidbody.h"
 #include "rendering/w_mesh_renderer.h"
@@ -307,6 +308,51 @@ void InitializeNetworkComponentSerializers() {
             bc.is_trigger = buf.ReadBool();
             bc.is_one_way = buf.ReadBool();
             bc.collision_group = buf.ReadInt<uint16_t>();
+          },
+      .HasChanged = [](Entity&) { return false; },
+  });
+
+  // CharacterControllerComponent - spawn only.
+  //
+  // Replicated because the owning client predicts its own character, and a
+  // character with no controller cannot be driven at all: it arrives as a
+  // capsule that its owner has no way to move. The tuning fields travel; the
+  // per frame input does not, since that comes from the owner over its own
+  // channel and is consumed the same step it arrives.
+  NetworkComponentSerializerRegistry::Register({
+      .type_id = 0,
+      .debug_name = "CharacterController",
+      .Has =
+          [](Entity& e) {
+            return e.HasComponent<CharacterControllerComponent>();
+          },
+      .Serialize =
+          [](Entity& e, znet::Buffer& buf) {
+            auto& c = e.GetComponent<CharacterControllerComponent>();
+            buf.WriteFloat(c.max_speed);
+            buf.WriteFloat(c.acceleration);
+            buf.WriteFloat(c.air_acceleration);
+            buf.WriteFloat(c.jump_speed);
+            buf.WriteFloat(c.upright_stiffness);
+            buf.WriteFloat(c.upright_damping);
+            buf.WriteFloat(c.ground_check_distance);
+            buf.WriteFloat(c.max_slope_degrees);
+            buf.WriteBool(c.inherit_platform_velocity);
+          },
+      .Deserialize =
+          [](Entity& e, znet::Buffer& buf) {
+            auto& reg = e.GetScene()->GetRegistry();
+            auto& c = reg.get_or_emplace<CharacterControllerComponent>(
+                e.handle());
+            c.max_speed = buf.ReadFloat();
+            c.acceleration = buf.ReadFloat();
+            c.air_acceleration = buf.ReadFloat();
+            c.jump_speed = buf.ReadFloat();
+            c.upright_stiffness = buf.ReadFloat();
+            c.upright_damping = buf.ReadFloat();
+            c.ground_check_distance = buf.ReadFloat();
+            c.max_slope_degrees = buf.ReadFloat();
+            c.inherit_platform_velocity = buf.ReadBool();
           },
       .HasChanged = [](Entity&) { return false; },
   });
