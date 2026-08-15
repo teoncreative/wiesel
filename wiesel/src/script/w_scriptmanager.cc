@@ -844,6 +844,35 @@ static void RegisterScriptAssets(const std::string& vfs_prefix) {
   }
 }
 
+// True when any source is newer than the compiled assembly, or the assembly is
+// missing. Without this an edit to an engine script did nothing until someone
+// deleted Core.dll by hand, because the compile was skipped whenever the file
+// happened to exist.
+static bool NeedsRecompile(const std::vector<std::string>& sources,
+                           const char* dll_path) {
+  std::error_code ec;
+  if (!std::filesystem::exists(dll_path, ec)) {
+    return true;
+  }
+  std::filesystem::file_time_type dll_time =
+      std::filesystem::last_write_time(dll_path, ec);
+  if (ec) {
+    return true;
+  }
+
+  for (const std::string& source : sources) {
+    std::filesystem::file_time_type source_time =
+        std::filesystem::last_write_time(source, ec);
+    if (ec) {
+      continue;
+    }
+    if (source_time > dll_time) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void ScriptManager::Reload() {
   PROFILE_ZONE_SCOPED_N("ScriptManager::Reload");
   auto core_sources = CollectCsFiles("engine://scripts");
@@ -851,7 +880,7 @@ void ScriptManager::Reload() {
   bool debug = enable_debugger_;
 
   // Compile Core if needed
-  if (!core_sources.empty() && !std::filesystem::exists(kCoreDllPath)) {
+  if (!core_sources.empty() && NeedsRecompile(core_sources, kCoreDllPath)) {
     DCON_LOG_INFO("Compiling core ({} files)...", core_sources.size());
     DotNetProject core("Core");
     core.SetOutputPath(kCoreDllPath);
@@ -895,7 +924,7 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
   std::vector<std::string> core_sources = CollectCsFiles("engine://scripts");
   std::vector<std::string> app_sources = CollectCsFiles("app://");
   bool need_core =
-      force_recompile_core || !std::filesystem::exists(kCoreDllPath);
+      force_recompile_core || NeedsRecompile(core_sources, kCoreDllPath);
 
   if (app_sources.empty() && !need_core) {
     return;
