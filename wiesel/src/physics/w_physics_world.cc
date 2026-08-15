@@ -920,6 +920,7 @@ bool PhysicsWorld::BuildConstraint(entt::entity entity) {
   built->SetEnabled(constraint.enabled);
   physics_system_->AddConstraint(built);
 
+  constraint.constraint_ptr = built;
   ConstraintData& data = constraints_[entity];
   data.constraint = built;
   data.body_a_raw = own_it->second.body_id_raw;
@@ -937,7 +938,29 @@ void PhysicsWorld::DestroyConstraint(entt::entity entity) {
   if (it->second.constraint) {
     physics_system_->RemoveConstraint(it->second.constraint);
   }
+  // The component's copy of the pointer has to go with it, or a later runtime
+  // setter writes through a constraint that no longer exists.
+  auto& registry = scene_->GetRegistry();
+  if (registry.valid(entity) &&
+      registry.any_of<ConstraintComponent>(entity)) {
+    registry.get<ConstraintComponent>(entity).constraint_ptr = nullptr;
+  }
   constraints_.erase(it);
+}
+
+void ConstraintComponent::SetDistanceRuntime(float min, float max) {
+  min_distance = min;
+  max_distance = max;
+
+  if (!constraint_ptr || type != ConstraintType::Distance) {
+    needs_rebuild = true;
+    return;
+  }
+  // Jolt asserts on an inverted range rather than clamping it.
+  if (min > max) {
+    std::swap(min, max);
+  }
+  static_cast<JPH::DistanceConstraint*>(constraint_ptr)->SetDistance(min, max);
 }
 
 void PhysicsWorld::EnsureConstraintsExist() {

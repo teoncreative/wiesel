@@ -1919,8 +1919,7 @@ float Internals_Constraint_GetMinDistance(Scene* scene, entt::entity entity) {
 void Internals_Constraint_SetMinDistance(Scene* scene, entt::entity entity,
                                          float v) {
   auto& c = scene->GetComponent<ConstraintComponent>(entity);
-  c.min_distance = v;
-  c.needs_rebuild = true;
+  c.SetDistanceRuntime(v, c.max_distance);
 }
 
 float Internals_Constraint_GetMaxDistance(Scene* scene, entt::entity entity) {
@@ -1930,8 +1929,7 @@ float Internals_Constraint_GetMaxDistance(Scene* scene, entt::entity entity) {
 void Internals_Constraint_SetMaxDistance(Scene* scene, entt::entity entity,
                                          float v) {
   auto& c = scene->GetComponent<ConstraintComponent>(entity);
-  c.max_distance = v;
-  c.needs_rebuild = true;
+  c.SetDistanceRuntime(c.min_distance, v);
 }
 
 float Internals_Constraint_GetLimitMin(Scene* scene, entt::entity entity) {

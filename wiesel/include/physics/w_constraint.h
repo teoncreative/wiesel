@@ -84,6 +84,18 @@ struct ConstraintComponent : public IComponent {
   bool needs_rebuild = true;
   // Latched once break_force was exceeded. Clear it to allow a rebuild.
   bool broken = false;
+  // The live JPH::Constraint, or null while pending. Kept so the few settings
+  // Jolt lets you change in place do not have to go through a rebuild.
+  void* constraint_ptr = nullptr;
+
+  // Changes the distance range on a live Distance constraint without a
+  // rebuild. A winch reeling in a rope changes this every frame, and a rebuild
+  // per frame would both cost twenty constraint constructions and throw away
+  // the solver state that keeps the rope steady.
+  //
+  // Falls back to marking the constraint dirty when there is nothing live yet,
+  // so the values still take effect once it is built.
+  void SetDistanceRuntime(float min, float max);
 };
 
 }  // namespace wiesel
