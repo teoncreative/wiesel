@@ -359,7 +359,11 @@ bool GameLoader::LoadStartScene(const GameInfo& info) {
 
   std::string content((std::istreambuf_iterator<char>(file.Stream())),
                       std::istreambuf_iterator<char>());
-  if (scene_serializer::DeserializeFromString(*scene, content)) {
+  // The test was inverted, so this bailed out whenever the scene loaded and
+  // carried on when it did not. The caller discards the result, which is why it
+  // went unnoticed; what it actually cost was the camera setup below, skipped
+  // on every successful load. A scene with no authored camera never noticed.
+  if (!scene_serializer::DeserializeFromString(*scene, content)) {
     return false;
   }
 
