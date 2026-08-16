@@ -120,4 +120,6 @@ Desktop.ini
 .DS_Store
 *.csproj
 examples/
+projects/
 !.github/workflows/*
+
