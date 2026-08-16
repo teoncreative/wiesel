@@ -712,7 +712,7 @@ void EditorLayer::RenderMainMenuBar() {
                              s.ItemInnerSpacing.x * 2.0f,
                          cy - hint_sz.y * 0.5f),
                   muted, hint);
-      std::string shortcut = "Ctrl+Shift+K";
+      std::string shortcut = "Ctrl+Shift+P";
       const ImVec2 sc_sz = ImGui::CalcTextSize(shortcut.c_str());
       dl->AddText(ImVec2(pos.x + trigger_w - s.FramePadding.x - sc_sz.x,
                          cy - sc_sz.y * 0.5f),

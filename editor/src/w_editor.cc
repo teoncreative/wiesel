@@ -859,7 +859,7 @@ void EditorLayer::OnBeginPresent() {
   if (!game_panel_focused_ && !text_input_active &&
       !command_palette_.is_open()) {
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift |
-                                 ImGuiKey_K)) {
+                                 ImGuiKey_P)) {
       command_palette_.Open();
     } else {
       command_palette_.DispatchShortcuts();
@@ -1334,7 +1334,7 @@ void EditorLayer::RegisterPaletteCommands() {
       .label = "Show Command Palette",
       .category = "View",
       .icon = ICON_LC_TERMINAL,
-      .shortcut_text = "Ctrl+Shift+K",
+      .shortcut_text = "Ctrl+Shift+P",
       // No shortcut here - the global binding is handled separately so the
       // palette can open itself without dispatching a closing action.
       .action = [this] { command_palette_.Open(); },

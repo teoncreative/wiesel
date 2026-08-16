@@ -171,7 +171,7 @@ class EditorLayer : public Layer {
   // or the project root is not a git repo). Refreshed on project load.
   std::string git_branch_;
 
-  // Command palette (Ctrl+Shift+K).
+  // Command palette
   CommandPalette command_palette_;
   // Common name input popup, shared by every "create asset/folder/script"
   // flow (cursor set, anim controller, scene, folder, script, ...).
