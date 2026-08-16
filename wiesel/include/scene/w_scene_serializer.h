@@ -24,4 +24,12 @@ namespace wiesel::scene_serializer {
 std::string SerializeToString(Scene& scene);
 bool DeserializeFromString(Scene& scene, const std::string& json_str);
 
+// Loads through the JSON cache, so a scene that is loaded more than once, which
+// restarting and additive loading both do, is parsed once.
+bool DeserializeFromFile(Scene& scene, const std::string& virtual_path);
+
+// The shared tail of both. Takes the document by reference so a cached one is
+// never copied, and never mutates it.
+bool Deserialize(Scene& scene, const nlohmann::json& root);
+
 }  // namespace wiesel

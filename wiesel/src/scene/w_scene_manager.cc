@@ -195,16 +195,8 @@ bool SceneManager::ReplacePrimaryScene(const std::string& vfs_path) {
   new_scene->SetName(DeriveNameFromPath(vfs_path));
   active_scene_ = new_scene.get();
 
-  // Load the new scene via VFS
-  VfsFile file = Engine::vfs()->Open(vfs_path);
-  if (!file) {
-    LOG_ERROR("Failed to open scene: {}", vfs_path);
-    return false;
-  }
-  std::string content((std::istreambuf_iterator<char>(file.Stream())),
-                      std::istreambuf_iterator<char>());
-
-  if (!scene_serializer::DeserializeFromString(*active_scene_, content)) {
+  // Through the cache, so restarting a level does not reparse it.
+  if (!scene_serializer::DeserializeFromFile(*active_scene_, vfs_path)) {
     LOG_ERROR("Failed to load scene: {}", vfs_path);
     return false;
   }
@@ -229,19 +221,13 @@ bool SceneManager::ReplacePrimaryScene(const std::string& vfs_path) {
 
 Scene* SceneManager::LoadAdditiveFromPath(const std::string& vfs_path,
                                           const std::string& name) {
-  VfsFile file = Engine::vfs()->Open(vfs_path);
-  if (!file) {
-    LOG_ERROR("Failed to open additive scene: {}", vfs_path);
-    return nullptr;
-  }
-  std::string content((std::istreambuf_iterator<char>(file.Stream())),
-                      std::istreambuf_iterator<char>());
-
   std::unique_ptr<Scene> new_scene = std::make_unique<Scene>();
   new_scene->handle_ = AllocateHandle();
   new_scene->SetSourcePath(vfs_path);
   new_scene->SetName(name);
-  if (!scene_serializer::DeserializeFromString(*new_scene, content)) {
+  // Additive loading is the case that most obviously repeats: the same room
+  // placed several times used to be parsed once per placement.
+  if (!scene_serializer::DeserializeFromFile(*new_scene, vfs_path)) {
     LOG_ERROR("Failed to load additive scene: {}", vfs_path);
     return nullptr;
   }
@@ -312,16 +298,8 @@ void SceneManager::LoadSceneWithLoading(const std::string& target_scene,
 
   target_scene_ = std::make_unique<Scene>();
   target_scene_->handle_ = AllocateHandle();
-  VfsFile target_file = Engine::vfs()->Open(target_scene_path_);
-  std::string target_content;
-  if (target_file) {
-    target_content =
-        std::string((std::istreambuf_iterator<char>(target_file.Stream())),
-                    std::istreambuf_iterator<char>());
-  }
-
-  if (target_content.empty() ||
-      !scene_serializer::DeserializeFromString(*target_scene_, target_content)) {
+  if (!scene_serializer::DeserializeFromFile(*target_scene_,
+                                            target_scene_path_)) {
     LOG_ERROR("Failed to pre-parse target scene: {}", target_scene_path_);
     target_scene_.reset();
     load_progress_ = 1.0f;

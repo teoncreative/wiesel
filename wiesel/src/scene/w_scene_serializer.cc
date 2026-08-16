@@ -13,6 +13,7 @@
 #include "scene/w_component_serializer.h"
 #include "scene/w_entity.h"
 #include "scene/w_entity_serializer.h"
+#include "util/w_json_cache.h"
 #include "util/w_logger.h"
 
 namespace wiesel::scene_serializer {
@@ -119,7 +120,18 @@ bool DeserializeFromString(Scene& scene, const std::string& json_str) {
     LOG_ERROR("Failed to parse scene JSON: {}", e.what());
     return false;
   }
+  return Deserialize(scene, root);
+}
 
+bool DeserializeFromFile(Scene& scene, const std::string& virtual_path) {
+  std::shared_ptr<const nlohmann::json> root = json_cache::Get(virtual_path);
+  if (!root) {
+    return false;
+  }
+  return Deserialize(scene, *root);
+}
+
+bool Deserialize(Scene& scene, const nlohmann::json& root) {
   if (!root.contains("entities") || !root["entities"].is_array()) {
     LOG_ERROR("Scene file missing 'entities' array");
     return false;

@@ -257,14 +257,11 @@ void GameLoader::ScanAssets() {
 
   // Preload assets for scenes that have preload_assets enabled.
   for (const auto& preload_vfs : scenes_to_preload) {
-    VfsFile file = Engine::vfs()->Open(preload_vfs);
-    if (!file) {
-      continue;
-    }
-    std::string content((std::istreambuf_iterator<char>(file.Stream())),
-                        std::istreambuf_iterator<char>());
+    // Parsed into a scene that exists only to collect asset references and is
+    // then thrown away. Through the cache, so actually loading the scene later
+    // reuses this parse instead of repeating it.
     Scene temp_scene;
-    if (scene_serializer::DeserializeFromString(temp_scene, content)) {
+    if (scene_serializer::DeserializeFromFile(temp_scene, preload_vfs)) {
       LOG_INFO("Preloading assets for scene: {}", preload_vfs);
     }
   }
@@ -347,23 +344,17 @@ bool GameLoader::LoadStartScene(const GameInfo& info) {
     return false;
   }
 
-  VfsFile file = Engine::vfs()->Open(meta->virtual_source_path);
-  if (!file) {
-    return false;
-  }
-
   auto scene = Engine::scene_manager().GetActiveScene();
   if (!scene) {
     return false;
   }
 
-  std::string content((std::istreambuf_iterator<char>(file.Stream())),
-                      std::istreambuf_iterator<char>());
   // The test was inverted, so this bailed out whenever the scene loaded and
   // carried on when it did not. The caller discards the result, which is why it
   // went unnoticed; what it actually cost was the camera setup below, skipped
   // on every successful load. A scene with no authored camera never noticed.
-  if (!scene_serializer::DeserializeFromString(*scene, content)) {
+  if (!scene_serializer::DeserializeFromFile(*scene,
+                                             meta->virtual_source_path)) {
     return false;
   }
 

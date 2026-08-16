@@ -12,6 +12,7 @@
 
 #include "asset/w_asset_manager.h"
 #include "scene/w_entity_serializer.h"
+#include "util/w_json_cache.h"
 #include "util/w_logger.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
@@ -62,23 +63,16 @@ Entity Prefab::Instantiate(Scene& target_scene, AssetHandle handle) {
     return Entity{};
   }
 
-  VfsFile file = Engine::vfs()->Open(meta->virtual_source_path);
-  if (!file) {
-    LOG_ERROR("Failed to open prefab file: {}", meta->virtual_source_path);
+  // Cached, because instantiating is the common case and it used to reopen and
+  // reparse the file every time. A rope of twenty segments paid for twenty
+  // parses of one document that never changed between them.
+  std::shared_ptr<const nlohmann::json> j =
+      json_cache::Get(meta->virtual_source_path);
+  if (!j) {
     return Entity{};
   }
 
-  nlohmann::json j;
-  try {
-    std::string content((std::istreambuf_iterator<char>(file.Stream())),
-                        std::istreambuf_iterator<char>());
-    j = nlohmann::json::parse(content);
-  } catch (const nlohmann::json::parse_error& e) {
-    LOG_ERROR("Failed to parse prefab: {}", e.what());
-    return Entity{};
-  }
-
-  return DeserializeEntityTree(target_scene, j);
+  return DeserializeEntityTree(target_scene, *j);
 }
 
 }  // namespace wiesel
