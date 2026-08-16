@@ -1,0 +1,15 @@
+- editor: scripts dont render correctly after first one
+- engine: particle system, needed for the haul polish step (impact dust, rope
+  strain, footfalls). nothing exists today, so it is a build not an extension
+- engine: MeshRendererComponent has no C# binding, so a runtime-spawned entity
+  cannot be given a visual without going through a prefab
+- engine: json cache for prefabs and scenes, so a file read many times is parsed
+  once. done in util/w_json_cache. measured 42.8us to parse a rope segment
+  against 17.2us to turn it into an entity, so parsing was 71% of an instantiate
+- engine: Scene::RemoveEntity linear scans the destroy queue to dedupe, so
+  destroying n entities in a frame is O(n^2). fine for a rope, not for churn
+- engine: entity pooling is NOT the answer for particles. those want a flat
+  buffer simulated in bulk, one entity per emitter. revisit pooling only if
+  gameplay objects start churning
+- engine: constraint with targets doesnt seem to work properly.
+- editor: unparenting entities doesnt seem to be possible anymore, you should be able to drag into a thin space between entities to place them out and between
