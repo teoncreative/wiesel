@@ -8,6 +8,7 @@
 //        http://www.apache.org/licenses/LICENSE-2.0
 //
 
+#include "scene/w_component_serializer.h"
 #include "w_application.h"
 #include "w_test.h"
 
@@ -58,5 +59,10 @@ int RunAll() {
 }  // namespace wiesel::test
 
 int main() {
+  // Engine::InitEngine normally does this, and tests do not call it. Without
+  // it the serializer registry is empty, and DeserializeAll skips every
+  // component in silence rather than failing: an entity deserialized in a test
+  // comes back with nothing on it and nothing to say why.
+  wiesel::InitializeComponentSerializers();
   return wiesel::test::RunAll();
 }
