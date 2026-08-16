@@ -99,6 +99,14 @@ class Engine {
     return *asset_manager_;
   }
 
+  // True once InitEngine has built the asset system. A test harness drives
+  // scenes and physics directly without ever calling it, so code that only
+  // wants to register an asset dependency can ask instead of dereferencing a
+  // null unique_ptr.
+  WIESEL_GETTER_FN static bool has_asset_manager() {
+    return asset_manager_ != nullptr;
+  }
+
   WIESEL_GETTER_FN static ScriptManager& script_manager() {
     return *script_manager_;
   }

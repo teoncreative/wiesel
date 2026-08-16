@@ -249,6 +249,13 @@ void Scene::RequestAsset(AssetHandle handle) {
   if (!handle.IsValid()) {
     return;
   }
+  // Deserializing a scene or a prefab requests every asset it references, and
+  // that path is reachable with no asset system behind it, which a test harness
+  // does on purpose. Tracking a dependency nothing will load is a no-op, not a
+  // reason to dereference a null manager.
+  if (!Engine::has_asset_manager()) {
+    return;
+  }
   if (!Engine::asset_manager().HasAsset(handle)) {
     return;
   }
