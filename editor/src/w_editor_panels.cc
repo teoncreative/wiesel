@@ -907,7 +907,7 @@ void EditorLayer::RenderUndoHistoryPanel() {
 
       // Initial state at the bottom
       bool is_initial = (current < 0);
-      if (ImGui::Selectable("-- Initial State --", is_initial)) {
+      if (ImGui::Selectable("Root", is_initial)) {
         command_stack_.JumpTo(-1);
         scene_dirty_ = true;
       }
