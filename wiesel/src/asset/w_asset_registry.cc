@@ -18,8 +18,11 @@
 #include "asset/w_asset_properties.h"
 #include "asset/w_model_loader.h"
 #include "cursor/w_cursor.h"
+#include "particles/w_particle_effect.h"
+#include "particles/w_particle_serializer.h"
 #include "physics/w_mesh_collider_asset.h"
 #include "rendering/w_material.h"
+#include "rendering/w_surface_shader.h"
 #include "rendering/w_renderer.h"
 #include "rendering/w_skybox.h"
 #include "rendering/w_sprite.h"
@@ -667,6 +670,29 @@ void InitializeAssetRegistry() {
             Engine::asset_manager().Store<Material>(handle, mat);
             return true;
           },
+      });
+
+  // --- Shader ---
+  // A .wshader is the GLSL of a surface shader, stored as plain text.
+  AssetRegistry::Register(
+      AssetType::Shader,
+      {
+          .Load =
+              [](AssetHandle handle) {
+                const auto* meta = Engine::asset_manager().GetMetadata(handle);
+                if (!meta || meta->virtual_source_path.empty()) {
+                  return false;
+                }
+                VfsFile file = Engine::vfs()->Open(meta->virtual_source_path);
+                if (!file) {
+                  return false;
+                }
+                auto chars = file.AsChars();
+                auto shader = std::make_shared<SurfaceShader>();
+                shader->source.assign(chars.begin(), chars.end());
+                Engine::asset_manager().Store<SurfaceShader>(handle, shader);
+                return true;
+              },
       });
 
   // --- Font ---
@@ -1353,6 +1379,33 @@ void InitializeAssetRegistry() {
               return false;
             }
 
+            Engine::asset_manager().Store(handle, data);
+            return true;
+          },
+      });
+
+  // --- ParticleEffect ---
+  // Textures and sub-emitter effects are looked up by handle when they are
+  // used, so nothing else is loaded here.
+  AssetRegistry::Register(
+      AssetType::ParticleEffect,
+      {
+          .Load =
+              [](AssetHandle handle) {
+                return AssetRegistry::LoadJson(handle);
+              },
+          .Unload = nullptr,
+          .Serialize = [](AssetHandle handle) -> nlohmann::json {
+            auto data = Engine::asset_manager().Get<ParticleEffectData>(handle);
+            if (!data) {
+              return {};
+            }
+            return SerializeParticleEffect(*data);
+          },
+          .Deserialize = [](AssetHandle handle,
+                            const nlohmann::json& j) -> bool {
+            auto data = std::make_shared<ParticleEffectData>();
+            DeserializeParticleEffect(j, *data);
             Engine::asset_manager().Store(handle, data);
             return true;
           },

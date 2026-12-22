@@ -66,6 +66,12 @@ AssetType ExtToAssetType(const std::string& ext) {
   if (ext == ".wmeshcol") {
     return AssetType::MeshCollider;
   }
+  if (ext == ".wparticle") {
+    return AssetType::ParticleEffect;
+  }
+  if (ext == ".wshader") {
+    return AssetType::Shader;
+  }
   return AssetType::None;
 }
 
@@ -73,7 +79,8 @@ bool IsJsonAssetType(AssetType type) {
   return type == AssetType::Scene || type == AssetType::Prefab ||
          type == AssetType::Material || type == AssetType::Skybox ||
          type == AssetType::Sprite || type == AssetType::AnimClip ||
-         type == AssetType::AnimController || type == AssetType::CursorSet;
+         type == AssetType::AnimController || type == AssetType::CursorSet ||
+         type == AssetType::ParticleEffect;
 }
 
 }  // namespace wiesel

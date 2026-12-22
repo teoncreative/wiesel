@@ -58,6 +58,8 @@ const char* AssetTypeToString(AssetType type) {
       return "CursorSet";
     case AssetType::MeshCollider:
       return "MeshCollider";
+    case AssetType::ParticleEffect:
+      return "ParticleEffect";
     default:
       return "Unknown";
   }
@@ -111,6 +113,9 @@ AssetType AssetTypeFromString(std::string_view s) {
   }
   if (s == "MeshCollider") {
     return AssetType::MeshCollider;
+  }
+  if (s == "ParticleEffect") {
+    return AssetType::ParticleEffect;
   }
   return AssetType::None;
 }

@@ -40,6 +40,7 @@ enum class AssetType : uint8_t {
   UIStylesheet = 15,
   CursorSet = 16,
   MeshCollider = 17,
+  ParticleEffect = 18,
   Count
 };
 
