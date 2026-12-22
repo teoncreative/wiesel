@@ -225,7 +225,12 @@ void LspClient::SendRequest(const std::string& method, const json& params) {
 
   {
     std::lock_guard<std::mutex> lock(results_mutex_);
-    pending_requests_[id] = method;
+    PendingRequest& pending = pending_requests_[id];
+    pending.method = method;
+    auto document = params.find("textDocument");
+    if (document != params.end() && document->is_object()) {
+      pending.uri = document->value("uri", "");
+    }
   }
 
   std::string body = msg.dump();
@@ -384,7 +389,7 @@ void LspClient::HandleMessage(const json& msg) {
       std::lock_guard<std::mutex> lock(results_mutex_);
       auto it = pending_requests_.find(id);
       if (it != pending_requests_.end()) {
-        method = it->second;
+        method = it->second.method;
       }
     }
     const json& result = msg["result"];
@@ -476,13 +481,15 @@ void LspClient::HandleMessage(const json& msg) {
 
 void LspClient::HandleResponse(int id, const json& result) {
   std::string method;
+  std::string uri;
   {
     std::lock_guard<std::mutex> lock(results_mutex_);
     auto it = pending_requests_.find(id);
     if (it == pending_requests_.end()) {
       return;
     }
-    method = it->second;
+    method = std::move(it->second.method);
+    uri = std::move(it->second.uri);
     pending_requests_.erase(it);
   }
 
@@ -637,6 +644,7 @@ void LspClient::HandleResponse(int id, const json& result) {
            "semantic tokens: " + std::to_string(tokens.size()) + " tokens");
     std::lock_guard<std::mutex> lock(results_mutex_);
     semantic_tokens_ = std::move(tokens);
+    semantic_tokens_uri_ = std::move(uri);
     has_semantic_tokens_ = true;
   }
 }
@@ -803,9 +811,9 @@ LspSignatureHelp LspClient::TakeSignatureHelp() {
   return std::move(signature_help_);
 }
 
-bool LspClient::HasSemanticTokens() const {
+bool LspClient::HasSemanticTokens(const std::string& uri) const {
   std::lock_guard<std::mutex> lock(results_mutex_);
-  return has_semantic_tokens_;
+  return has_semantic_tokens_ && semantic_tokens_uri_ == uri;
 }
 
 std::vector<LspSemanticToken> LspClient::TakeSemanticTokens() {

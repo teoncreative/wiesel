@@ -109,6 +109,9 @@ void EditorLayer::OpenCodeEditor(const std::filesystem::path& path) {
   code_editor_uri_ = LspClient::PathToUri(path);
   text_editor_.SetText(content);
   text_editor_.SetFilePath(path.string());
+  // The last file's error markers would sit on this one's lines until the
+  // server reports, which for a clean file it may never do.
+  text_editor_.SetErrorMarkers({});
 
   // Pick language definition based on file extension
   auto ext = path.extension().string();
@@ -209,8 +212,11 @@ void EditorLayer::RenderCodeEditor() {
     }
   }
 
-  // Apply LSP semantic tokens as identifier highlights
-  if (lsp_initialized_ && lsp_client_.HasSemanticTokens()) {
+  // Apply LSP semantic tokens as identifier highlights. Only this file's: a
+  // late answer for the one open before would highlight by its positions and
+  // stop this one from asking for its own.
+  // TOCHECK: written without running the editor.
+  if (lsp_initialized_ && lsp_client_.HasSemanticTokens(code_editor_uri_)) {
     semantic_tokens_received_ = true;
     std::vector<LspSemanticToken> tokens = lsp_client_.TakeSemanticTokens();
     const std::vector<std::string>& legend = lsp_client_.GetTokenTypeLegend();
@@ -255,7 +261,7 @@ void EditorLayer::RenderCodeEditor() {
     text_editor_.SetErrorMarkers(markers);
 
     // Request semantic tokens now that the server has analyzed the file
-    if (!lsp_client_.HasSemanticTokens()) {
+    if (!lsp_client_.HasSemanticTokens(code_editor_uri_)) {
       lsp_client_.RequestSemanticTokens(code_editor_uri_);
     }
   }

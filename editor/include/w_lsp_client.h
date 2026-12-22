@@ -129,7 +129,9 @@ class LspClient {
   bool HasSignatureHelp() const;
   LspSignatureHelp TakeSignatureHelp();
 
-  bool HasSemanticTokens() const;
+  // Whether tokens are waiting that were asked for `uri`. An answer for
+  // another file is left alone until a newer one replaces it.
+  bool HasSemanticTokens(const std::string& uri) const;
   std::vector<LspSemanticToken> TakeSemanticTokens();
 
   const std::vector<std::string>& GetTokenTypeLegend() const {
@@ -165,7 +167,11 @@ class LspClient {
   int next_id_ = 1;
 
   // Pending request tracking
-  std::unordered_map<int, std::string> pending_requests_;  // id -> method
+  struct PendingRequest {
+    std::string method;
+    std::string uri;  // of its textDocument, when it has one
+  };
+  std::unordered_map<int, PendingRequest> pending_requests_;  // by id
 
   // Results (written by reader thread, read by main thread)
   mutable std::mutex results_mutex_;
@@ -177,6 +183,7 @@ class LspClient {
   bool has_hover_ = false;
   bool has_signature_help_ = false;
   std::vector<LspSemanticToken> semantic_tokens_;
+  std::string semantic_tokens_uri_;
   bool has_semantic_tokens_ = false;
   std::vector<std::string> token_type_legend_;
   std::string signature_trigger_chars_;  // e.g. "(,<"
