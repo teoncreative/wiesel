@@ -56,7 +56,6 @@ enum class ProjectionMode : int {
 };
 
 WCLASS()
-
 struct CameraComponent {
   CameraComponent() = default;
   CameraComponent(const CameraComponent&) = default;
@@ -117,6 +116,8 @@ struct CameraComponent {
 
   void UpdateProjection();
   void UpdateView(const glm::mat4& worldTransform);
+  // The camera's projection for another depth range, Vulkan Y flip included.
+  glm::mat4 BuildProjection(float z_near, float z_far) const;
   void UpdateAll();
 
   void ComputeCascades(const glm::vec3& lightDir);
@@ -168,5 +169,9 @@ struct CameraData {
     prev_view_projection = camera.prev_view_projection;
   }
 };
+
+// The world matrix a camera on an entity looks from: the entity's, without
+// its scale, which must not stretch the view.
+glm::mat4 CameraWorldMatrix(const TransformComponent& transform);
 
 }  // namespace wiesel

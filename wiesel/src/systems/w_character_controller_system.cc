@@ -15,6 +15,7 @@
 #include "physics/w_physics_world.h"
 #include "physics/w_rigidbody.h"
 #include "scene/w_scene.h"
+#include "math/w_math.h"
 
 namespace wiesel {
 
@@ -146,7 +147,7 @@ void CharacterControllerSystem::Update(Scene& scene, float delta_time) {
     // when stiffness is zero, which is the setup for a body that locks its X
     // and Z rotation instead.
     if (character.upright_stiffness > 0.0f) {
-      glm::quat rotation = glm::quat(glm::radians(tc.GetRotation()));
+      glm::quat rotation = math::EulerToQuat(tc.GetRotation());
       glm::vec3 up = rotation * glm::vec3(0.0f, 1.0f, 0.0f);
       glm::vec3 world_up(0.0f, 1.0f, 0.0f);
 

@@ -22,6 +22,7 @@
 #include "znet/buffer.h"
 #include "znet/packet_handler.h"
 #include "znet/peer_session.h"
+#include "math/w_math.h"
 
 namespace wiesel {
 
@@ -557,11 +558,10 @@ void ReplicationManager::InterpolateRemoteEntities(float delta_time) {
       // angles. Mixing euler takes the long way round the 180 degree wrap, so
       // an object turning past it spins backwards through a whole revolution
       // on every machine except the one simulating it.
-      glm::quat from_rotation(glm::radians(net_id.from_snapshot.rotation));
-      glm::quat to_rotation(glm::radians(net_id.to_snapshot.rotation));
+      glm::quat from_rotation = math::EulerToQuat(net_id.from_snapshot.rotation);
+      glm::quat to_rotation = math::EulerToQuat(net_id.to_snapshot.rotation);
       tc.SetRotation(
-          glm::degrees(glm::eulerAngles(glm::slerp(from_rotation,
-                                                   to_rotation, t))));
+          math::QuatToEuler(glm::slerp(from_rotation, to_rotation, t)));
       tc.SetScale(glm::mix(net_id.from_snapshot.scale,
                            net_id.to_snapshot.scale, t));
 

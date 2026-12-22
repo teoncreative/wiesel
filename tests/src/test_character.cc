@@ -19,6 +19,7 @@
 #include "systems/w_character_controller_system.h"
 #include "w_test.h"
 #include "w_test_scene.h"
+#include "math/w_math.h"
 
 using namespace wiesel;
 using namespace wiesel::test;
@@ -213,8 +214,7 @@ WIESEL_TEST(UprightSpringCorrectsASmallTilt) {
   Frame(scene, system, 180);
 
   // Measure the actual up axis rather than the euler angle, which wraps.
-  glm::quat rotation = glm::quat(
-      glm::radians(character.GetComponent<TransformComponent>().GetRotation()));
+  glm::quat rotation = math::EulerToQuat(character.GetComponent<TransformComponent>().GetRotation());
   glm::vec3 up = rotation * glm::vec3(0.0f, 1.0f, 0.0f);
   // Started at 12 degrees, so up.y was about 0.978.
   EXPECT_GT(up.y, 0.99f);
@@ -234,8 +234,7 @@ WIESEL_TEST(UprightSpringRightsAFallenCharacter) {
   CharacterControllerSystem system;
   Frame(scene, system, 240);
 
-  glm::quat rotation = glm::quat(
-      glm::radians(character.GetComponent<TransformComponent>().GetRotation()));
+  glm::quat rotation = math::EulerToQuat(character.GetComponent<TransformComponent>().GetRotation());
   glm::vec3 up = rotation * glm::vec3(0.0f, 1.0f, 0.0f);
   EXPECT_GT(up.y, 0.9f);
 }
@@ -258,8 +257,7 @@ WIESEL_TEST(UprightSpringRateIsIndependentOfMassInFreeFall) {
     Frame(scene, system, 60);
 
     glm::quat rotation =
-        glm::quat(glm::radians(
-            character.GetComponent<TransformComponent>().GetRotation()));
+        math::EulerToQuat(character.GetComponent<TransformComponent>().GetRotation());
     return (rotation * glm::vec3(0.0f, 1.0f, 0.0f)).y;
   };
 

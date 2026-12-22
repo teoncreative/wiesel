@@ -18,19 +18,39 @@ void CameraComponent::UpdateProjection() {
       std::isinf(aspect_ratio)) {
     aspect_ratio = 16.0f / 9.0f;
   }
-  if (projection_mode == ProjectionMode::Orthographic) {
-    float half_h = ortho_size;
-    float half_w = half_h * aspect_ratio;
-    projection =
-        glm::ortho(-half_w, half_w, -half_h, half_h, near_plane, far_plane);
-  } else {
-    projection = glm::perspective(glm::radians(field_of_view), aspect_ratio,
-                                  near_plane, far_plane);
-  }
-  // GLM is designed for OpenGL where Y is flipped compared to Vulkan
-  projection[1][1] *= -1;
+  projection = BuildProjection(near_plane, far_plane);
   inv_projection = glm::inverse(projection);
   any_changed = true;
+}
+
+glm::mat4 CameraComponent::BuildProjection(float z_near, float z_far) const {
+  // A camera nothing has sized yet, as in a headless run, has no aspect.
+  float aspect = aspect_ratio > 0.0f && std::isfinite(aspect_ratio)
+                     ? aspect_ratio
+                     : 16.0f / 9.0f;
+  glm::mat4 result;
+  if (projection_mode == ProjectionMode::Orthographic) {
+    float half_h = ortho_size;
+    float half_w = half_h * aspect;
+    result = glm::ortho(-half_w, half_w, -half_h, half_h, z_near, z_far);
+  } else {
+    result =
+        glm::perspective(glm::radians(field_of_view), aspect, z_near, z_far);
+  }
+  // GLM is designed for OpenGL where Y is flipped compared to Vulkan
+  result[1][1] *= -1;
+  return result;
+}
+
+glm::mat4 CameraWorldMatrix(const TransformComponent& transform) {
+  glm::mat4 world = transform.GetTransformMatrix();
+  glm::vec3 scale = transform.GetWorldScale();
+  if (scale.x != 0.0f && scale.y != 0.0f && scale.z != 0.0f) {
+    world[0] /= scale.x;
+    world[1] /= scale.y;
+    world[2] /= scale.z;
+  }
+  return world;
 }
 
 void CameraComponent::UpdateView(const glm::mat4& worldTransform) {
@@ -74,10 +94,9 @@ void CameraComponent::ComputeCascades(const glm::vec3& lightDir) {
 
   // Build a shadow-specific projection using the clamped near/far.
   // This ensures frustum corners (and thus cascade ortho volumes) are
-  // sized by the effective range, not the real camera range.
-  glm::mat4 shadowProjection = glm::perspective(
-      glm::radians(field_of_view), aspect_ratio, effectiveNear, effectiveFar);
-  shadowProjection[1][1] *= -1;
+  // sized by the effective range, not the real camera range. It keeps the
+  // camera's own shape, so an orthographic view is covered to its corners.
+  glm::mat4 shadowProjection = BuildProjection(effectiveNear, effectiveFar);
 
   // Calculate orthographic projection matrix for each cascade
   float lastSplitDist = 0.0;

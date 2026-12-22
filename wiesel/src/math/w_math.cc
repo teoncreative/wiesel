@@ -13,76 +13,102 @@
 
 namespace wiesel::math {
 
-bool DecomposeTransform(const glm::mat4& transform, glm::vec3& translation,
-                        glm::vec3& rotation, glm::vec3& scale) {
-  // From glm::decompose in matrix_decompose.inl
+glm::quat EulerToQuat(const glm::vec3& degrees) {
+  glm::vec3 angles = glm::radians(degrees);
+  return glm::angleAxis(angles.y, glm::vec3(0.0f, 1.0f, 0.0f)) *
+         glm::angleAxis(angles.x, glm::vec3(1.0f, 0.0f, 0.0f)) *
+         glm::angleAxis(angles.z, glm::vec3(0.0f, 0.0f, 1.0f));
+}
 
-  using namespace glm;
-  using T = float;
+glm::mat4 EulerToMatrix(const glm::vec3& degrees) {
+  return glm::toMat4(EulerToQuat(degrees));
+}
 
-  mat4 local_matrix(transform);
+glm::vec3 QuatToEuler(const glm::quat& rotation) {
+  return MatrixToEuler(glm::toMat4(glm::normalize(rotation)));
+}
 
-  // Normalize the matrix.
-  if (epsilonEqual(local_matrix[3][3], static_cast<float>(0), epsilon<T>())) {
-    return false;
-  }
+glm::vec3 MatrixToEuler(const glm::mat4& transform) {
+  // The axes without their scale. For Ry * Rx * Rz the forward axis is
+  // (sin y cos x, -sin x, cos y cos x).
+  glm::vec3 right = glm::normalize(glm::vec3(transform[0]));
+  glm::vec3 up = glm::normalize(glm::vec3(transform[1]));
+  glm::vec3 forward = glm::normalize(glm::vec3(transform[2]));
 
-  // First, isolate perspective.  This is the messiest.
-  if (epsilonNotEqual(local_matrix[0][3], static_cast<T>(0), epsilon<T>()) ||
-      epsilonNotEqual(local_matrix[1][3], static_cast<T>(0), epsilon<T>()) ||
-      epsilonNotEqual(local_matrix[2][3], static_cast<T>(0), epsilon<T>())) {
-    // Clear the perspective partition
-    local_matrix[0][3] = local_matrix[1][3] = local_matrix[2][3] =
-        static_cast<T>(0);
-    local_matrix[3][3] = static_cast<T>(1);
-  }
-
-  // Next take care of translation (easy).
-  translation = vec3(local_matrix[3]);
-  local_matrix[3] = vec4(0, 0, 0, local_matrix[3].w);
-
-  vec3 row[3], pdum3;
-
-  // Now get scale and shear.
-  for (length_t i = 0; i < 3; ++i) {
-    for (length_t j = 0; j < 3; ++j) {
-      row[i][j] = local_matrix[i][j];
-    }
-  }
-
-  // Compute X scale factor and normalize first row.
-  scale.x = length(row[0]);
-  row[0] = detail::scale(row[0], static_cast<T>(1));
-  scale.y = length(row[1]);
-  row[1] = detail::scale(row[1], static_cast<T>(1));
-  scale.z = length(row[2]);
-  row[2] = detail::scale(row[2], static_cast<T>(1));
-
-  // At this point, the matrix (in rows[]) is orthonormal.
-  // Check for a coordinate system flip.  If the determinant
-  // is -1, then negate the matrix and the scaling factors.
-#if 0
-    pdum3 = cross(row[1], row[2]); // v3Cross(row[1], row[2], Pdum3);
-    if (dot(row[0], pdum3) < 0)
-    {
-      for (length_t i = 0; i < 3; i++)
-      {
-        scale[i] *= static_cast<T>(-1);
-        row[i] *= static_cast<T>(-1);
-      }
-    }
-#endif
-
-  rotation.y = asin(-row[0][2]);
-  if (cos(rotation.y) != 0) {
-    rotation.x = atan2(row[1][2], row[2][2]);
-    rotation.z = atan2(row[0][1], row[0][0]);
+  glm::vec3 angles;
+  angles.x = std::asin(glm::clamp(-forward.y, -1.0f, 1.0f));
+  if (std::abs(forward.y) < 0.99999f) {
+    angles.y = std::atan2(forward.x, forward.z);
+    angles.z = std::atan2(right.y, up.y);
   } else {
-    rotation.x = atan2(-row[2][0], row[1][1]);
-    rotation.z = 0;
+    // Straight up or down, yaw and roll turn around the same axis. All of
+    // it goes to yaw.
+    angles.y = std::atan2(-right.z, right.x);
+    angles.z = 0.0f;
   }
+  return glm::degrees(angles);
+}
 
-  return true;
+void DecomposeLinear(const glm::mat3& linear, glm::vec3& rotation,
+                     glm::vec3& scale) {
+  glm::vec3 axes[3] = {linear[0], linear[1], linear[2]};
+  for (int i = 0; i < 3; i++) {
+    scale[i] = glm::length(axes[i]);
+    // A flattened axis has no direction of its own left.
+    axes[i] = scale[i] > 1e-12f ? axes[i] / scale[i] : glm::vec3(0.0f);
+  }
+  if (glm::determinant(linear) < 0.0f) {
+    scale.x = -scale.x;
+    axes[0] = -axes[0];
+  }
+  // Flattened axes are filled in from the others so a rotation comes out.
+  if (scale.x == 0.0f) {
+    axes[0] = glm::cross(axes[1], axes[2]);
+  }
+  if (scale.y == 0.0f) {
+    axes[1] = glm::cross(axes[2], axes[0]);
+  }
+  if (scale.z == 0.0f) {
+    axes[2] = glm::cross(axes[0], axes[1]);
+  }
+  bool has_rotation = glm::dot(axes[0], axes[0]) > 0.5f &&
+                      glm::dot(axes[1], axes[1]) > 0.5f &&
+                      glm::dot(axes[2], axes[2]) > 0.5f;
+  rotation =
+      has_rotation
+          ? MatrixToEuler(glm::mat4(glm::mat3(axes[0], axes[1], axes[2])))
+          : glm::vec3(0.0f);
+}
+
+glm::mat3 NormalMatrix(const glm::mat4& transform) {
+  glm::mat3 linear(transform);
+  if (std::abs(glm::determinant(linear)) < 1e-12f) {
+    return linear;
+  }
+  return glm::transpose(glm::inverse(linear));
+}
+
+Ray ViewPointToRay(const glm::mat4& inv_view, const glm::mat4& inv_projection,
+                   const glm::vec2& point) {
+  // The projection already flips y for Vulkan, so the top of the view is -1.
+  glm::vec2 ndc = point * 2.0f - 1.0f;
+  glm::vec4 near_view = inv_projection * glm::vec4(ndc, 0.0f, 1.0f);
+  glm::vec4 far_view = inv_projection * glm::vec4(ndc, 1.0f, 1.0f);
+  near_view /= near_view.w;
+  far_view /= far_view.w;
+
+  Ray ray;
+  ray.origin = glm::vec3(inv_view * near_view);
+  ray.direction = glm::normalize(glm::vec3(inv_view * far_view) - ray.origin);
+  return ray;
+}
+
+glm::vec3 WorldToViewPoint(const glm::mat4& view, const glm::mat4& projection,
+                           const glm::vec3& world) {
+  glm::vec4 in_view = view * glm::vec4(world, 1.0f);
+  glm::vec4 clip = projection * in_view;
+  glm::vec2 ndc = glm::vec2(clip) / (clip.w != 0.0f ? clip.w : 1.0f);
+  return {ndc * 0.5f + 0.5f, in_view.z};
 }
 
 }  // namespace wiesel::math

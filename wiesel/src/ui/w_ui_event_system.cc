@@ -16,6 +16,7 @@
 
 #include "behavior/w_behavior.h"
 #include "input/w_input.h"
+#include "math/w_math.h"
 #include "rendering/w_camera.h"
 #include "scene/w_components.h"
 #include "ui/w_canvas.h"
@@ -69,7 +70,8 @@ static CanvasMouseResult TransformToCanvasSpace(float mouse_x, float mouse_y,
   if (canvas.render_mode == CanvasRenderMode::WorldSpace) {
     // Build camera ray from viewport mouse
     glm::vec2 display_size = scene.GetViewportDisplaySize();
-    auto camera_data = Engine::renderer()->GetCameraData();
+    auto renderer = Engine::renderer();
+    auto camera_data = renderer ? renderer->GetCameraData() : nullptr;
     if (!camera_data || display_size.x <= 0 || display_size.y <= 0) {
       return {};
     }
@@ -77,22 +79,12 @@ static CanvasMouseResult TransformToCanvasSpace(float mouse_x, float mouse_y,
       return {};
     }
 
-    float ndc_x = (mouse_x / display_size.x) * 2.0f - 1.0f;
-    float ndc_y = (mouse_y / display_size.y) * 2.0f - 1.0f;
-
-    glm::mat4 inv_proj = glm::inverse(camera_data->projection);
-    glm::mat4 inv_view = glm::inverse(camera_data->view_matrix);
-
-    glm::vec4 near_ndc = {ndc_x, ndc_y, -1.0f, 1.0f};
-    glm::vec4 far_ndc = {ndc_x, ndc_y, 1.0f, 1.0f};
-    glm::vec4 near_view = inv_proj * near_ndc;
-    near_view /= near_view.w;
-    glm::vec4 far_view = inv_proj * far_ndc;
-    far_view /= far_view.w;
-
-    glm::vec3 ray_origin = glm::vec3(inv_view * near_view);
-    glm::vec3 ray_dir =
-        glm::normalize(glm::vec3(inv_view * far_view) - ray_origin);
+    math::Ray ray =
+        math::ViewPointToRay(glm::inverse(camera_data->view_matrix),
+                             glm::inverse(camera_data->projection),
+                             glm::vec2(mouse_x, mouse_y) / display_size);
+    glm::vec3 ray_origin = ray.origin;
+    glm::vec3 ray_dir = ray.direction;
 
     // Ray-plane intersection
     auto& transform = registry.get<TransformComponent>(canvas_entity);

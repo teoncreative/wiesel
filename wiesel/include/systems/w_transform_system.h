@@ -30,8 +30,6 @@ class TransformSystem : public ISystem {
   bool RunInEditor() const override { return true; }
 
  private:
-  glm::mat4 MakeLocal(const TransformComponent& transform);
-  glm::mat4 GetWorldMatrix(Scene& scene, entt::entity entity);
   void UpdateMatrices(Scene& scene, entt::entity entity);
   void MarkChildrenDirty(Scene& scene, entt::entity entity);
 };
