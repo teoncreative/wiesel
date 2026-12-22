@@ -105,7 +105,12 @@ bool MonoBehavior::OnReloadScripts(ScriptsReloadedEvent& event) {
   }
   script_instance_ = nullptr;
   InstantiateScript();
-  script_instance_->attached_variables_ = copy;
+  if (script_instance_) {
+    script_instance_->attached_variables_ = copy;
+  } else {
+    // its class is gone, or did not compile
+    unset_ = true;
+  }
   return false;
 }
 
