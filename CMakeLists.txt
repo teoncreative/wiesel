@@ -93,4 +93,8 @@ add_custom_target(bundle-editor
     # Copy Mono runtime
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_BINARY_DIR}/mono ${BUNDLE_DIR}/mono
+
+    # Sources of the matchmaking server, for its export
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_SOURCE_DIR}/vendor/zmustr ${BUNDLE_DIR}/zmustr
 )

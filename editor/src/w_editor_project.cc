@@ -21,6 +21,7 @@
 #include "util/w_dialogs.h"
 #include "util/w_discord_rpc.h"
 #include <urkern/platform.h>
+#include "networking/w_matchmaking_manager.h"
 #include "w_engine.h"
 #include "w_project_loader.h"
 #include "w_thumbnail_cache.h"
@@ -298,6 +299,7 @@ void EditorLayer::StopPlayingAndRestore() {
     return;
   }
   editor_state_ = EditorState::Edit;
+  Engine::matchmaking().Disconnect();
   RestoreSnapshot();
 }
 

@@ -17,6 +17,10 @@ add_executable(wiesel-editor ${SOURCES} ${HEADERS}
         ${TEXTEDIT_DIR}/TextEditor.cpp
         ${IMNODES_DIR}/imnodes.cpp
         ${EDITOR_RC})
+
+# The matchmaking server the editor exports. A bundle carries its own copy.
+target_compile_definitions(wiesel-editor PRIVATE
+        WIESEL_ZMUSTR_DIR="${CMAKE_SOURCE_DIR}/vendor/zmustr")
 target_include_directories(wiesel-editor PRIVATE ${INCLUDE_DIRECTORY} ${TEXTEDIT_DIR} ${IMNODES_DIR})
 target_link_libraries(wiesel-editor PRIVATE wiesel)
 if (MSVC)

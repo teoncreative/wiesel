@@ -46,6 +46,7 @@
 #include "w_editor_asset_ui.h"
 #include "w_editor_icons.h"
 #include "w_engine.h"
+#include "w_matchmaking_ui.h"
 #include "w_thumbnail_cache.h"
 
 namespace wiesel::editor {
@@ -212,6 +213,7 @@ void EditorLayer::RenderProjectSettingsPopup() {
         {"Scene", ICON_LC_LAYERS_2},
         {"Rendering", ICON_LC_MONITOR},
         {"Input", ICON_LC_GAMEPAD_2},
+        {"Online", ICON_LC_SERVER},
     };
     constexpr int kCategoryCount = IM_ARRAYSIZE(categories);
 
@@ -498,6 +500,13 @@ void EditorLayer::RenderProjectSettingsPopup() {
         Engine::input().LoadFromSettings(game_info.input);
         changed = true;
       }
+    } else if (project_settings_category_ == 3) {
+      // ---- Online ----
+      if (RenderMatchmakingSettings(game_info.matchmaking, game_info.name)) {
+        // for playing in the editor
+        Engine::game_info()->matchmaking = game_info.matchmaking;
+        changed = true;
+      }
     }
 
     ui::layout::EndSidebarBody();
@@ -553,6 +562,17 @@ void EditorLayer::RenderMainMenuBar() {
       if (ImGui::MenuItem("Export Game...", nullptr, false,
                           active_project_ != nullptr)) {
         ExportGame();
+      }
+      bool is_online =
+          active_project_ && active_project_->GetGameInfo().matchmaking;
+      if (ImGui::MenuItem("Export Matchmaking Server...", nullptr, false,
+                          is_online)) {
+        ExportMatchmakingServerDialog(
+            *active_project_->GetGameInfo().matchmaking);
+      }
+      if (!is_online &&
+          ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("Set it up in Project Settings, Online.");
       }
 
       ImGui::Separator();
