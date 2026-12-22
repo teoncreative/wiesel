@@ -93,7 +93,9 @@ class Application {
   float_t fps_ = 0.0f;
   float_t max_fps_ = 0.0f;        // 0 = unlimited
   float_t idle_max_fps_ = 15.0f;  // FPS when idle (no input)
-  float_t idle_timeout_ = 3.0f;   // seconds of no input before idle mode
+  // Seconds of no input before idle mode. Never, unless an application asks:
+  // a game goes on while the player only watches.
+  float_t idle_timeout_ = std::numeric_limits<float_t>::infinity();
   float_t idle_timer_ = 0.0f;
   bool is_idle_ = false;
   bool had_input_this_frame_ = false;
