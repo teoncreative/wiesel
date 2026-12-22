@@ -9,8 +9,8 @@
 //
 
 //
-// Component serializer registry - single source of truth for component
-// serialization used by both scene files and prefabs.
+// The save and load code of the engine's components, and the helpers it
+// shares. The registry they are registered with is ComponentRegistry.
 //
 
 #pragma once
@@ -22,9 +22,6 @@
 #include <vector>
 
 namespace wiesel {
-
-class Entity;
-class Scene;
 
 // --- Shared serialization helpers ---
 
@@ -40,28 +37,8 @@ glm::vec4 Vec4(const nlohmann::json& v, glm::vec4 fallback = {0, 0, 0, 0});
 
 }  // namespace SerializeUtil
 
-// --- Registry ---
-
-struct ComponentSerializerDesc {
-  std::string json_key;
-  std::function<bool(Entity&)> Has;
-  std::function<nlohmann::json(Entity&)> Serialize;
-  // Scene* is non-null for scene loading (RequestAsset), null for prefab.
-  std::function<void(Entity&, const nlohmann::json&, Scene*)> Deserialize;
-};
-
-class ComponentSerializerRegistry {
- public:
-  static void Register(ComponentSerializerDesc desc);
-  static void SerializeAll(Entity& entity, nlohmann::json& out);
-  static void DeserializeAll(Entity& entity, const nlohmann::json& in,
-                             Scene* scene);
-
- private:
-  static std::vector<ComponentSerializerDesc>& Registry();
-};
-
-// Call once from Engine::InitEngine() to register all component serializers.
+// Registers the engine's components with ComponentRegistry, each with the
+// code that saves and loads it. Call once from Engine::InitEngine().
 void InitializeComponentSerializers();
 
 }  // namespace wiesel

@@ -10,7 +10,7 @@
 
 #include "scene/w_scene_serializer.h"
 
-#include "scene/w_component_serializer.h"
+#include "scene/w_component_registry.h"
 #include "scene/w_entity.h"
 #include "scene/w_entity_serializer.h"
 #include "util/w_json_cache.h"
@@ -83,7 +83,7 @@ static bool DeserializeV1(Scene& scene, const nlohmann::json& root) {
         tc.AddTag(t.get<std::string>());
       }
     }
-    ComponentSerializerRegistry::DeserializeAll(entity, ej, &scene);
+    ComponentRegistry::DeserializeAll(entity, ej, &scene);
   }
 
   // Third pass: link hierarchy
@@ -105,7 +105,7 @@ static bool DeserializeV1(Scene& scene, const nlohmann::json& root) {
 
 static bool DeserializeV2(Scene& scene, const nlohmann::json& root) {
   for (const nlohmann::json& entity_tree : root["entities"]) {
-    entity_serializer::Deserialize(scene, entity_tree);
+    entity_serializer::Deserialize(scene, entity_tree, EntityIds::Keep);
   }
   return true;
 }

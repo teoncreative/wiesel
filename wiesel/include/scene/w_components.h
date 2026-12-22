@@ -11,19 +11,21 @@
 
 #pragma once
 
+#include <urkern/uuid.h>
 #include <entt/entt.hpp>
 #include "animation/w_animation_clip_asset.h"
 #include "animation/w_animation_controller.h"
+#include "animation/w_animator.h"
 #include "animation/w_state_machine.h"
 #include "core/w_reflect.h"
 #include "events/w_events.h"
 #include "math/w_aabb.h"
+#include "math/w_math.h"
 #include "rendering/w_buffer.h"
 #include "rendering/w_descriptor.h"
 #include "rendering/w_texture.h"
 #include "ui/w_canvas.h"
 #include "util/w_utils.h"
-#include <urkern/uuid.h>
 #include "w_pch.h"
 
 namespace wiesel {
@@ -202,6 +204,11 @@ struct TransformComponent : public IComponent {
     is_changed_ = true;
   }
 
+  // Turns around an axis: one of the object's own in local space, one of
+  // its parent's in world space, which is the world for an entity without a
+  // parent.
+  void Rotate(const glm::vec3& axis, float degrees, Space space = Space::Local);
+
   void Rotate(const glm::vec3& delta) {
     rotation_ += delta;
     is_changed_ = true;
@@ -216,10 +223,18 @@ struct TransformComponent : public IComponent {
 
   void Resize(float dx, float dy, float dz) { Resize({dx, dy, dz}); }
 
+  // The transform relative to the parent, from the values as they are now.
+  glm::mat4 GetLocalMatrix() const;
+
+  // Sets position, rotation and scale so the local matrix becomes `local`.
+  // The pivot stays. Rotation and scale are left exactly as they are when
+  // only the place changes, so a move does not rewrite 270 degrees as -90.
+  void SetLocalMatrix(const glm::mat4& local);
+
   // Internal: used by scene to update cached matrices and reset flag
   void SetTransformMatrix(const glm::mat4& mat) {
     transform_matrix_ = mat;
-    normal_matrix_ = glm::mat3(mat);
+    normal_matrix_ = math::NormalMatrix(mat);
   }
 
   void ClearChanged() { is_changed_ = false; }
@@ -301,8 +316,9 @@ struct AnimatorComponent : public IComponent {
   std::string GetCurrentState() const;
 };
 
-// Transient runtime data for skeletal animation. Emplaced automatically
-// by AnimationSystem when the entity has AnimatorComponent.
+// Transient runtime data for skeletal animation, on the entity skinned
+// meshes name as their skeleton root. SkinnedMeshSystem creates it and keeps
+// it on the model those meshes draw.
 struct SkeletalAnimRuntime {
   // Crossfade blending
   bool is_blending = false;
@@ -322,19 +338,24 @@ struct SkeletalAnimRuntime {
   // Used to expand frustum culling bounds.
   float max_bone_reach = 0.0f;
 
-  // Bone overrides, applied after animation eval, before GPU upload
-  struct BoneOverride {
-    std::string bone_name;
-    glm::quat additional_rotation = glm::quat(1, 0, 0, 0);
-    bool enabled = false;
-    int32_t cached_node_index = -1;
-    int32_t cached_bone_index = -1;
-  };
+  // Rotations scripts lay over bones, applied after the animation and
+  // before skinning. One per bone.
+  std::vector<BonePoseOverride> bone_overrides;
+  // The animated pose from before the overrides, kept while there are any,
+  // so a crossfade blends from the animation and not from the overrides.
+  std::vector<glm::mat4> animated_node_transforms;
+  // Set when the overrides changed, so a rig with no clip playing is posed
+  // again.
+  bool pose_dirty = false;
 
-  std::vector<BoneOverride> bone_overrides;
+  // Lays `rotation` over the bone at a node of the model, or replaces what
+  // was set for it.
+  void SetBoneOverride(int32_t node, const glm::quat& rotation, float weight);
+  void ClearBoneOverride(int32_t node);
+  void ClearBoneOverrides();
 
   // GPU resources for bone matrices (shared by all skinned meshes referencing
-  // this entity as skeleton_root). Allocated lazily by the renderer.
+  // this entity as skeleton_root). Created once and kept across models.
   std::shared_ptr<UniformBuffer> bone_ubo;
   std::shared_ptr<DescriptorSet> bone_descriptor;
 
@@ -342,15 +363,29 @@ struct SkeletalAnimRuntime {
   // Used for frustum culling and debug bounds visualization.
   AABB rest_pose_bounds;
 
-  // The model asset handle (needed for skeleton data access).
+  // The model the rig plays, and the asset version its pose was built from.
   AssetHandle model_handle;
+  uint32_t model_version = 0;
 
-  // Whether Initialize() has been called.
+  // Whether the rest pose of the model has been built.
   bool initialized = false;
 
-  // One-time setup: compute rest pose bone matrices, create bone UBO,
-  // compute rest pose AABB. Call once after model_handle is set.
-  void Initialize();
+  // Puts the rig on a model. Nothing that addressed the old model's nodes
+  // is kept: pose, crossfade and the bone rotations scripts set.
+  void SetModel(AssetHandle model);
+
+  // Brings the rig up to its model as the asset manager has it: builds the
+  // rest pose once the model has loaded, and starts over when it was loaded
+  // again, which makes it another model.
+  void SyncModel();
+  // The same for a model at hand, null while it is not loaded.
+  void SyncModel(const Model* model, uint32_t version);
+
+  // The rest pose and its bounds.
+  void BuildRestPose(const Model& model);
+
+  // Copies the bone matrices into the buffer the skinned meshes draw with.
+  void UploadBones();
 };
 
 // Transient runtime data for sprite animation. Emplaced automatically

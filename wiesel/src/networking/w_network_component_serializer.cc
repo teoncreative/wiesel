@@ -429,6 +429,8 @@ void InitializeNetworkComponentSerializers() {
             buf.WriteFloat(lc.light_data.base.specular);
             buf.WriteFloat(lc.light_data.base.density);
             WriteVec3(buf, lc.light_data.direction);
+            buf.WriteFloat(lc.light_data.shadow_softness);
+            buf.WriteBool(lc.light_data.cast_shadows != 0);
           },
       .Deserialize =
           [](Entity& e, znet::Buffer& buf) {
@@ -440,6 +442,8 @@ void InitializeNetworkComponentSerializers() {
             lc.light_data.base.specular = buf.ReadFloat();
             lc.light_data.base.density = buf.ReadFloat();
             lc.light_data.direction = ReadVec3(buf);
+            lc.light_data.shadow_softness = buf.ReadFloat();
+            lc.light_data.cast_shadows = buf.ReadBool() ? 1 : 0;
           },
       .HasChanged = [](Entity&) { return false; },
   });
