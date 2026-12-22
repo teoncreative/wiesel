@@ -15,6 +15,8 @@
 #include "rendering/features/w_canvas_feature.h"
 #include "rendering/features/w_debug_collider_feature.h"
 #include "rendering/w_acceleration_structure.h"
+#include "rendering/w_mesh_instance_batcher.h"
+#include "rendering/w_mesh_render_utils.h"
 #include "rendering/w_perf_marker.h"
 #include "rendering/w_sampler.h"
 #include "rendering/w_transient_resource_pool.h"
@@ -1264,16 +1266,12 @@ std::shared_ptr<DescriptorSet> Renderer::CreateMeshDescriptors(
     writes.emplace_back(set);
   }
 
-  // Texture slots: binding 1-7
-  TextureSlot* texture_slots[] = {
-      &material->base_texture, &material->normal_map,  &material->specular_map,
-      &material->height_map,   &material->albedo_map,  &material->roughness_map,
-      &material->metallic_map, &material->opacity_map,
-  };
+  // Texture slots: binding 1-8
+  material->ResolveTextures();
+  auto texture_slots = material->GetTextureSlots();
 
   for (int i = 0; i < kMaterialTextureCount; i++) {
-    std::shared_ptr<Texture> tex;
-    texture_slots[i]->Resolve(tex);
+    const std::shared_ptr<Texture>& tex = texture_slots[i]->cached;
 
     VkDescriptorImageInfo image_info;
     image_info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -1359,15 +1357,11 @@ std::shared_ptr<DescriptorSet> Renderer::CreateShadowMeshDescriptors(
   }
 
   // Bind all material textures (same as geometry descriptor)
-  TextureSlot* texture_slots[] = {
-      &material->base_texture, &material->normal_map,  &material->specular_map,
-      &material->height_map,   &material->albedo_map,  &material->roughness_map,
-      &material->metallic_map, &material->opacity_map,
-  };
+  material->ResolveTextures();
+  auto texture_slots = material->GetTextureSlots();
 
   for (int i = 0; i < kMaterialTextureCount; i++) {
-    std::shared_ptr<Texture> tex;
-    texture_slots[i]->Resolve(tex);
+    const std::shared_ptr<Texture>& tex = texture_slots[i]->cached;
 
     VkDescriptorImageInfo image_info;
     image_info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -1727,8 +1721,19 @@ void Renderer::WaitForGPU() {
   if (!initialized_) {
     return;
   }
-  vkDeviceWaitIdle(logical_device_);
+  WaitDeviceIdle();
   deletion_queue_.FlushAll();
+}
+
+// TOCHECK: not run on a GPU. Validation reported this wait racing an upload
+// submit on a worker thread; retest by resizing the window while assets load.
+void Renderer::WaitDeviceIdle() {
+  std::lock_guard<std::mutex> lock(queue_mutex_);
+  vkDeviceWaitIdle(logical_device_);
+}
+
+std::unique_lock<std::mutex> Renderer::LockQueues() {
+  return std::unique_lock<std::mutex>(queue_mutex_);
 }
 
 void Renderer::Cleanup() {
@@ -2302,8 +2307,10 @@ void Renderer::CreateDescriptorLayouts() {
   // Bone matrices UBO layout (set 2 for geometry and shadow passes)
   {
     auto layout = std::make_shared<DescriptorSetLayout>();
-    layout->AddBinding(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-                       VK_SHADER_STAGE_VERTEX_BIT);
+    // Compute: skin_positions.comp poses meshes for ray tracing.
+    layout->AddBinding(
+        VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_COMPUTE_BIT);
     layout->Bake();
     RegisterDescriptorLayout("Bone", std::move(layout));
   }
@@ -2392,14 +2399,9 @@ void Renderer::CreateSwapChain() {
   texture->type_ = AttachmentTextureType::SwapChain;
   texture->is_allocated_ = true;
   texture->sampling_mode_ = options_.msaa_mode;
+  // No layout transition here: the images are not acquired yet, and using
+  // one before that is invalid. BeginPresent takes them from UNDEFINED.
   for (VkImage& image : swap_chain_images) {
-    TransitionImageLayout(image, swap_chain_image_format_,
-                          VK_IMAGE_LAYOUT_UNDEFINED,
-                          VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1);
-
-    TransitionImageLayout(image, swap_chain_image_format_,
-                          VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                          VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, 1);
     texture->images_.push_back(image);
     texture->image_views_.push_back(CreateImageView(
         image, swap_chain_image_format_, VK_IMAGE_ASPECT_COLOR_BIT, 1));
@@ -2448,6 +2450,14 @@ std::shared_ptr<Shader> Renderer::CreateShader(ShaderProperties properties) {
     properties.defines.push_back(item);
   }
   return std::make_shared<Shader>(properties);
+}
+
+std::shared_ptr<Shader> Renderer::TryCreateShader(ShaderProperties properties,
+                                                  std::string* log) {
+  for (const std::string& item : shader_features_) {
+    properties.defines.push_back(item);
+  }
+  return Shader::TryCreate(std::move(properties), log);
 }
 
 void Renderer::CreateBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
@@ -3036,6 +3046,8 @@ void Renderer::CreateTracy() {
       (PFN_vkGetCalibratedTimestampsEXT)vkGetDeviceProcAddr(
           logical_device_, "vkGetCalibratedTimestampsEXT");
 
+  // The context submits and waits on the queue to calibrate its clock.
+  std::lock_guard<std::mutex> lock(queue_mutex_);
   tracy_ctx_ = TracyVkContextCalibrated(
       physical_device_, logical_device_, graphics_queue_,
       command_buffers_[current_frame_]->handle_,
@@ -3105,13 +3117,16 @@ void Renderer::CreateGlobalUniformBuffers() {
   // Two slices (one per frame-in-flight) × starting capacity. Sized to absorb
   // a scene-worth of entities across shadow cascades + geometry + transparency
   // without needing to grow (growing invalidates live descriptors).
-  instance_slice_capacity_ = 65536;
+  instance_slices_ = InstanceSliceAllocator(65536);
+  CreateInstanceStorageBuffer();
+}
+
+void Renderer::CreateInstanceStorageBuffer() {
   VkDeviceSize instance_size = static_cast<VkDeviceSize>(kMaxFramesInFlight) *
-                               instance_slice_capacity_ *
+                               instance_slices_.capacity() *
                                sizeof(MatricesUniformData);
   instance_storage_buffer_ =
       CreateStorageBuffer("Renderer::instance_storage_buffer_", instance_size);
-  instance_next_index_ = 0;
 }
 
 void Renderer::CleanupGlobalUniformBuffers() {
@@ -3127,37 +3142,26 @@ void Renderer::CleanupGlobalUniformBuffers() {
   shadow_sampler_ = nullptr;
 }
 
-uint32_t Renderer::ReserveInstanceRange(uint32_t count,
-                                        MatricesUniformData*& out_ptr) {
-  // Grow the buffer if the slice is about to overflow. All draws submitted so
-  // far this frame reference the old buffer by handle; since we allocate a new
-  // one and update descriptors lazily, callers must reserve before they start
-  // batching. This grow path is rare.
-  if (instance_next_index_ + count > instance_slice_capacity_) {
-    uint32_t new_cap = instance_slice_capacity_;
-    while (instance_next_index_ + count > new_cap) {
-      new_cap *= 2;
+// TOCHECK: growing the instance buffer has not run on a GPU. The sizing rule
+// is covered by a test; the buffer swap and the descriptor rebuilds that
+// follow it (GetInstanceBufferGeneration) are not.
+bool Renderer::ReserveInstanceRange(uint32_t count, uint32_t& out_first,
+                                    MatricesUniformData*& out_ptr) {
+  uint32_t index = 0;
+  if (!instance_slices_.Reserve(count, index)) {
+    if (!instance_overflow_logged_) {
+      instance_overflow_logged_ = true;
+      LOG_WARN(
+          "Instance buffer is full ({} per frame). Skipping draws for a "
+          "frame while it grows.",
+          instance_slices_.capacity());
     }
-    LOG_WARN(
-        "Instance SSBO exhausted ({}/{}), growing to {}. Update descriptors.",
-        instance_next_index_ + count, instance_slice_capacity_, new_cap);
-    VkDeviceSize instance_size = static_cast<VkDeviceSize>(kMaxFramesInFlight) *
-                                 new_cap * sizeof(MatricesUniformData);
-    // Queue the old buffer for deletion after frames-in-flight drain.
-    auto old = instance_storage_buffer_;
-    GetDeletionQueue().Push([old]() { (void)old; });
-    instance_storage_buffer_ = CreateStorageBuffer(
-        "Renderer::instance_storage_buffer_", instance_size);
-    instance_slice_capacity_ = new_cap;
-    invalidate_model_descriptors_ = true;
+    return false;
   }
-
-  uint32_t slice_base = current_frame_ * instance_slice_capacity_;
-  uint32_t first_instance = slice_base + instance_next_index_;
-  auto* base = static_cast<MatricesUniformData*>(instance_storage_buffer_->data_);
-  out_ptr = base + first_instance;
-  instance_next_index_ += count;
-  return first_instance;
+  out_first = current_frame_ * instance_slices_.capacity() + index;
+  out_ptr = static_cast<MatricesUniformData*>(instance_storage_buffer_->data_) +
+            out_first;
+  return true;
 }
 
 void Renderer::RecreateSwapChain() {
@@ -3170,7 +3174,9 @@ void Renderer::RecreateSwapChain() {
     window_->OnUpdate();
   }
 
-  vkDeviceWaitIdle(logical_device_);
+  // Uploads on worker threads carry on after this. They touch nothing the
+  // swap chain owns.
+  WaitDeviceIdle();
 
   // Recreate semaphores so the old swapchain's presentation engine doesn't
   // hold stale references to them
@@ -3258,7 +3264,15 @@ void Renderer::BeginRender() {
   PROFILE_ZONE_SCOPED();
   stats_.Reset();
   slice_pool_used_[current_frame_] = 0;
-  instance_next_index_ = 0;
+  if (instance_slices_.BeginFrame()) {
+    // Frames in flight still read the old buffer.
+    GetDeletionQueue().Push([old = instance_storage_buffer_]() {});
+    CreateInstanceStorageBuffer();
+    instance_buffer_generation_++;
+    instance_overflow_logged_ = false;
+    LOG_INFO("Instance buffer grew to {} per frame.",
+             instance_slices_.capacity());
+  }
   transient_resource_pool_->BeginFrame();
 
   // Wait for this frame slot's previous work to complete
@@ -3318,7 +3332,7 @@ bool Renderer::BeginPresent() {
     empty_submit.signalSemaphoreInfoCount = 1;
     empty_submit.pSignalSemaphoreInfos = &signal_info;
     {
-      std::lock_guard<std::mutex> lock(queue_submit_mutex_);
+      std::lock_guard<std::mutex> lock(queue_mutex_);
       WIESEL_CHECK_VKRESULT(vkQueueSubmit2(graphics_queue_, 1, &empty_submit,
                                            fences_[current_frame_]));
     }
@@ -3357,15 +3371,37 @@ bool Renderer::BeginPresent() {
 
   const bool msaa = options_.msaa_mode > SamplingMode::DISABLED;
 
-  // Transition the swap-chain image from PRESENT_SRC_KHR to
-  // COLOR_ATTACHMENT_OPTIMAL. When MSAA is on the swapchain is a resolve
-  // target; without MSAA it's the direct color target. Either way it
-  // starts in PRESENT_SRC_KHR after acquire (or UNDEFINED on first frame,
-  // which TransitionImageLayout handles).
-  TransitionImageLayout(cmd, swap_chain_texture_->images_[image_index_],
-                        swap_chain_image_format_,
-                        swap_chain_texture_->current_layout_,
-                        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 1, 0, 1);
+  // Transition the swap-chain image to COLOR_ATTACHMENT_OPTIMAL. When MSAA
+  // is on the swapchain is a resolve target; without MSAA it's the direct
+  // color target. Either way the whole image is overwritten, so the old
+  // layout is given as UNDEFINED. That is valid from PRESENT_SRC_KHR and it
+  // is what an image that was never presented is actually in.
+  // TOCHECK: validation used to flag the transitions CreateSwapChain did
+  // before any image was acquired. Not rerun on a GPU since they moved here.
+  // Written out instead of going through TransitionImageLayout because the
+  // source stage matters here: the submit waits for the acquire semaphore at
+  // COLOR_ATTACHMENT_OUTPUT, and naming that stage keeps the transition
+  // behind the wait.
+  VkImageMemoryBarrier2 acquire_barrier{};
+  acquire_barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+  acquire_barrier.srcStageMask =
+      VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+  acquire_barrier.srcAccessMask = VK_ACCESS_2_NONE;
+  acquire_barrier.dstStageMask =
+      VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+  acquire_barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
+                                  VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+  acquire_barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  acquire_barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+  acquire_barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  acquire_barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  acquire_barrier.image = swap_chain_texture_->images_[image_index_];
+  acquire_barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+  VkDependencyInfo acquire_dep{};
+  acquire_dep.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+  acquire_dep.imageMemoryBarrierCount = 1;
+  acquire_dep.pImageMemoryBarriers = &acquire_barrier;
+  vkCmdPipelineBarrier2(cmd, &acquire_dep);
   swap_chain_texture_->current_layout_ =
       VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 
@@ -3462,7 +3498,7 @@ void Renderer::EndPresent() {
 
   VkResult result;
   {
-    std::lock_guard<std::mutex> lock(queue_submit_mutex_);
+    std::lock_guard<std::mutex> lock(queue_mutex_);
     WIESEL_CHECK_VKRESULT(vkQueueSubmit2(graphics_queue_, 1, &submitInfo,
                                          fences_[current_frame_]));
   }
@@ -3482,7 +3518,7 @@ void Renderer::EndPresent() {
   presentInfo.pResults = nullptr;  // Optional
 
   {
-    std::lock_guard<std::mutex> lock(queue_submit_mutex_);
+    std::lock_guard<std::mutex> lock(queue_mutex_);
     result = vkQueuePresentKHR(present_queue_, &presentInfo);
   }
   if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
@@ -3530,7 +3566,6 @@ void Renderer::EndPresent() {
     alloc_rate_timer_ = 0.0f;
   }
 
-  invalidate_model_descriptors_ = false;
   frame_counter_++;
   current_frame_ = (current_frame_ + 1) % kMaxFramesInFlight;
   // After this point the pipeline will be unavailable and that is intentional.
@@ -3570,36 +3605,52 @@ void Renderer::UpdateUniformData() {
 // Templated helpers for MeshRendererComponent and SkinnedMeshRendererComponent
 // which share the same field layout but are separate types (entt requirement).
 
-template <typename T>
-static void AllocateMeshRendererGpu(Renderer* renderer, T& mr,
-                                    const std::shared_ptr<Material>& material) {
-  PROFILE_ZONE_SCOPED();
-  if (!mr.material_instance) {
-    mr.material_instance = std::make_shared<MaterialInstance>();
-    if (mr.material_handle.IsValid()) {
-      mr.material_instance->base_material_handle = mr.material_handle;
-    }
-  }
-  if (!mr.geometry_descriptor && material) {
-    mr.geometry_descriptor = renderer->CreateMeshDescriptors(material);
-  }
-  if (!mr.shadow_descriptor && material) {
-    mr.shadow_descriptor = renderer->CreateShadowMeshDescriptors(material);
-  }
-  mr.gpu_allocated = true;
-}
+// The material a renderer draws with, and the asset it came from.
+struct ResolvedMaterial {
+  std::shared_ptr<Material> material;
+  AssetHandle handle;
+};
 
+// The renderer's own material when its handle resolves, the mesh's otherwise.
+// A handle does not resolve while the asset is loading, or when it is gone,
+// which is what a scene copied between projects leaves behind.
 template <typename T>
-static std::shared_ptr<Material> ResolveMeshMaterial(
-    T& mr, const std::shared_ptr<Mesh>& mesh) {
+static ResolvedMaterial ResolveMeshMaterial(T& mr,
+                                            const std::shared_ptr<Mesh>& mesh) {
   PROFILE_ZONE_SCOPED();
   if (mr.material_handle.IsValid()) {
-    auto mat = Engine::asset_manager().Get<Material>(mr.material_handle);
-    if (mat) {
-      return mat;
+    std::shared_ptr<Material> material =
+        Engine::asset_manager().GetOrStartLoad<Material>(mr.material_handle);
+    if (material) {
+      return {material, mr.material_handle};
     }
   }
-  return mesh->mat;
+  return {mesh->mat, mesh->material_handle};
+}
+
+// TOCHECK: the material sync below (descriptors rebuilt when texture_version
+// moves or the resolved material changes, transparent materials routed to the
+// transparent pass by IsMaterialTransparent) has not run on a GPU since those
+// parts were written.
+
+// Replaces a renderer's material descriptors. The old ones stay alive for the
+// frames still drawing with them.
+template <typename T>
+static void RebuildMeshDescriptors(Renderer* renderer, T& mr,
+                                   const std::shared_ptr<Material>& material) {
+  if (mr.geometry_descriptor) {
+    renderer->GetDeletionQueue().Push(
+        [old = mr.geometry_descriptor]() { (void)old; });
+  }
+  if (mr.shadow_descriptor) {
+    renderer->GetDeletionQueue().Push(
+        [old = mr.shadow_descriptor]() { (void)old; });
+  }
+  mr.geometry_descriptor = renderer->CreateMeshDescriptors(material);
+  mr.shadow_descriptor = renderer->CreateShadowMeshDescriptors(material);
+  mr.descriptor_material = material.get();
+  mr.material_version = material->texture_version;
+  mr.descriptor_generation = renderer->GetInstanceBufferGeneration();
 }
 
 template <typename T>
@@ -3616,57 +3667,40 @@ static void CheckMeshRendererTextureChanges(
     return;
   }
   mr.last_texture_check_frame = frame_counter;
-  bool any_changed = false;
-  TextureSlot* slots[] = {
-      &material->base_texture, &material->normal_map,  &material->specular_map,
-      &material->height_map,   &material->albedo_map,  &material->roughness_map,
-      &material->metallic_map, &material->opacity_map,
-  };
-  for (auto* slot : slots) {
-    std::shared_ptr<Texture> tex;
-    if (slot->Resolve(tex)) {
-      any_changed = true;
-    }
+  if (mr.material_instance) {
+    mr.material_instance->SyncBase(material.get());
   }
-  if (any_changed) {
-    if (mr.geometry_descriptor) {
-      auto old = mr.geometry_descriptor;
-      renderer->GetDeletionQueue().Push([old]() { (void)old; });
-    }
-    if (mr.shadow_descriptor) {
-      auto old = mr.shadow_descriptor;
-      renderer->GetDeletionQueue().Push([old]() { (void)old; });
-    }
-    mr.geometry_descriptor = renderer->CreateMeshDescriptors(material);
-    mr.shadow_descriptor = renderer->CreateShadowMeshDescriptors(material);
+  material->ResolveTextures();
+  if (mr.material_version != material->texture_version) {
+    RebuildMeshDescriptors(renderer, mr, material);
   }
 }
 
+// Brings a renderer's descriptors and material instance in line with the
+// material it resolves to this frame. That changes when the inspector assigns
+// another material, and when a material that was still loading arrives.
 template <typename T>
-static MatricesUniformData BuildMatricesData(
-    T& mr, const TransformComponent& transform, entt::entity entity_handle,
-    uint32_t scene_index) {
-  PROFILE_ZONE_SCOPED();
-  MatricesUniformData m{};
-  m.model_matrix = transform.GetTransformMatrix();
-  m.normal_matrix = transform.GetNormalMatrix();
-  if (entity_handle != entt::null) {
-    m.entity_id = (static_cast<uint32_t>(scene_index) << 24) |
-                  (static_cast<uint32_t>(entity_handle) + 1);
+static void SyncMeshRendererGpu(Renderer* renderer, T& mr,
+                                const ResolvedMaterial& resolved,
+                                uint64_t frame_counter) {
+  // Tint and surface values come from the same material as the textures.
+  MaterialInstance& instance = EnsureMaterialInstance(mr);
+  if (instance.base_material_handle != resolved.handle) {
+    instance.SetBaseMaterial(resolved.handle);
   }
-  if (mr.material_instance) {
-    m.color_tint = mr.material_instance->GetColorTint();
-    float alpha_cutoff =
-        mr.material_instance->GetEffectiveFloat("alpha_cutoff");
-    if (alpha_cutoff <= 0.0f) {
-      alpha_cutoff = 0.5f;
-    }
-    m.material_params =
-        glm::vec4(mr.material_instance->GetRoughness(),
-                  mr.material_instance->GetMetallic(),
-                  mr.material_instance->GetSpecular(), alpha_cutoff);
+  // Stale when they were built for another material object, which includes
+  // the same asset after a reload, or against an instance buffer that has
+  // since been replaced by a larger one.
+  bool stale =
+      !mr.geometry_descriptor || !mr.shadow_descriptor ||
+      mr.descriptor_material != resolved.material.get() ||
+      mr.descriptor_generation != renderer->GetInstanceBufferGeneration();
+  if (stale && resolved.material) {
+    RebuildMeshDescriptors(renderer, mr, resolved.material);
   }
-  return m;
+  mr.gpu_allocated = true;
+  CheckMeshRendererTextureChanges(renderer, mr, resolved.material,
+                                  frame_counter);
 }
 
 void Renderer::DrawMeshRenderer(MeshRendererComponent& mr,
@@ -3682,26 +3716,21 @@ void Renderer::DrawMeshRenderer(MeshRendererComponent& mr,
   }
 
   auto& mesh = model_data->meshes[mr.mesh_index];
-  // In geometry pass, skip transparent meshes. In transparent pass, skip opaque.
-  if (!shadow_pass) {
-    if (transparent_pass && !mesh->has_transparency) {
-      return;
-    }
-    if (!transparent_pass && mesh->has_transparency) {
-      return;
-    }
+  ResolvedMaterial resolved = ResolveMeshMaterial(mr, mesh);
+  SyncMeshRendererGpu(this, mr, resolved, frame_counter_);
+  // The geometry pass draws opaque materials, the transparent pass the rest.
+  if (!shadow_pass &&
+      transparent_pass != IsMaterialTransparent(resolved.material)) {
+    return;
   }
-
-  auto material = ResolveMeshMaterial(mr, mesh);
-  if (!mr.gpu_allocated || invalidate_model_descriptors_) {
-    AllocateMeshRendererGpu(this, mr, material);
-  }
-
-  CheckMeshRendererTextureChanges(this, mr, material, frame_counter_);
 
   MatricesUniformData* dst = nullptr;
-  uint32_t first_instance = ReserveInstanceRange(1, dst);
-  *dst = BuildMatricesData(mr, transform, entity_handle, current_scene_index_);
+  uint32_t first_instance = 0;
+  if (!ReserveInstanceRange(1, first_instance, dst)) {
+    return;
+  }
+  *dst = BuildInstanceData(mr, resolved.material, transform, entity_handle,
+                           current_scene_index_);
 
   VkCommandBuffer cmd = command_buffers_[current_frame_]->handle_;
   auto global_desc =
@@ -3728,25 +3757,21 @@ void Renderer::DrawSkinnedMeshRenderer(
   }
 
   auto& mesh = model_data->meshes[mr.mesh_index];
-  if (!shadow_pass) {
-    if (transparent_pass && !mesh->has_transparency) {
-      return;
-    }
-    if (!transparent_pass && mesh->has_transparency) {
-      return;
-    }
+  ResolvedMaterial resolved = ResolveMeshMaterial(mr, mesh);
+  SyncMeshRendererGpu(this, mr, resolved, frame_counter_);
+  // The geometry pass draws opaque materials, the transparent pass the rest.
+  if (!shadow_pass &&
+      transparent_pass != IsMaterialTransparent(resolved.material)) {
+    return;
   }
-
-  auto material = ResolveMeshMaterial(mr, mesh);
-  if (!mr.gpu_allocated || invalidate_model_descriptors_) {
-    AllocateMeshRendererGpu(this, mr, material);
-  }
-
-  CheckMeshRendererTextureChanges(this, mr, material, frame_counter_);
 
   MatricesUniformData* dst = nullptr;
-  uint32_t first_instance = ReserveInstanceRange(1, dst);
-  *dst = BuildMatricesData(mr, transform, entity_handle, current_scene_index_);
+  uint32_t first_instance = 0;
+  if (!ReserveInstanceRange(1, first_instance, dst)) {
+    return;
+  }
+  *dst = BuildInstanceData(mr, resolved.material, transform, entity_handle,
+                           current_scene_index_);
 
   std::shared_ptr<DescriptorSet> bone_desc = identity_bone_descriptor_;
   if (skel && skel->bone_descriptor) {
@@ -3774,11 +3799,10 @@ bool Renderer::PrepareMesh(MeshRendererComponent& mr, MeshDrawPrep& out) {
     return false;
   }
   out.mesh = model_data->meshes[mr.mesh_index];
-  out.material = ResolveMeshMaterial(mr, out.mesh);
-  if (!mr.gpu_allocated || invalidate_model_descriptors_) {
-    AllocateMeshRendererGpu(this, mr, out.material);
-  }
-  CheckMeshRendererTextureChanges(this, mr, out.material, frame_counter_);
+  ResolvedMaterial resolved = ResolveMeshMaterial(mr, out.mesh);
+  out.material = resolved.material;
+  SyncMeshRendererGpu(this, mr, resolved, frame_counter_);
+  out.transparent = IsMaterialTransparent(out.material);
   out.geometry_descriptor = mr.geometry_descriptor;
   out.shadow_descriptor = mr.shadow_descriptor;
   return true;
@@ -3793,11 +3817,10 @@ bool Renderer::PrepareMesh(SkinnedMeshRendererComponent& mr,
     return false;
   }
   out.mesh = model_data->meshes[mr.mesh_index];
-  out.material = ResolveMeshMaterial(mr, out.mesh);
-  if (!mr.gpu_allocated || invalidate_model_descriptors_) {
-    AllocateMeshRendererGpu(this, mr, out.material);
-  }
-  CheckMeshRendererTextureChanges(this, mr, out.material, frame_counter_);
+  ResolvedMaterial resolved = ResolveMeshMaterial(mr, out.mesh);
+  out.material = resolved.material;
+  SyncMeshRendererGpu(this, mr, resolved, frame_counter_);
+  out.transparent = IsMaterialTransparent(out.material);
   out.geometry_descriptor = mr.geometry_descriptor;
   out.shadow_descriptor = mr.shadow_descriptor;
   return true;
@@ -4296,6 +4319,7 @@ void Renderer::SetCameraData(std::shared_ptr<CameraData> camera_data) {
     camera_uniform_data_.cascade_splits[i] =
         camera_data->shadow_map_cascades[i].SplitDepth;
   }
+  camera_uniform_data_.time = Time::GetTime();
   camera_uniform_data_.enable_ssao = options_.ssao_enabled;
   camera_uniform_data_.debug_cascades = options_.debug_cascades;
 
@@ -4485,7 +4509,7 @@ void Renderer::EndSingleTimeCommands(VkCommandBuffer commandBuffer,
       vkCreateFence(logical_device_, &fenceInfo, nullptr, &fence));
 
   {
-    std::lock_guard<std::mutex> lock(queue_submit_mutex_);
+    std::lock_guard<std::mutex> lock(queue_mutex_);
     WIESEL_CHECK_VKRESULT(
         vkQueueSubmit2(graphics_queue_, 1, &submitInfo, fence));
   }

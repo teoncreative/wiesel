@@ -20,6 +20,7 @@
 #include "rendering/w_command.h"
 #include "rendering/w_deletion_queue.h"
 #include "rendering/w_descriptor.h"
+#include "rendering/w_instance_slice.h"
 #include "rendering/w_mesh.h"
 #include "rendering/w_mesh_renderer.h"
 #include "rendering/w_sprite.h"
@@ -116,6 +117,13 @@ struct RendererOptions {
   // Anti-aliasing mode (mutually exclusive: None, FXAA, TAA)
   Setting<AntiAliasingMode> aa_mode = AntiAliasingMode::None;
 
+  // Ambient occlusion: how far around a point it looks for occluders, in
+  // world units, the depth tolerance that keeps a surface from shading
+  // itself, and the contrast of the result.
+  Setting<float> ssao_radius = 1.5f;
+  Setting<float> ssao_bias = 0.01f;
+  Setting<float> ssao_strength = 1.5f;
+
   // Effect parameters - push constants, updated every frame
   Setting<float> bloom_threshold = 0.9f;
   Setting<float> bloom_intensity = 0.0f;
@@ -123,8 +131,22 @@ struct RendererOptions {
   Setting<glm::vec3> bloom_tint = glm::vec3(1.0f);
   Setting<float> bloom_clamp = 65535.0f;
   Setting<bool> bloom_high_quality = false;
+  // Only what asks for it glows, instead of whatever is brighter than the
+  // threshold: meshes through Surface.glow, particle effects and lines
+  // through their glow setting.
+  Setting<bool> bloom_selective = false;
+
+  // Whether this frame's bloom is the selective one. The passes that draw
+  // what can ask then write what it sends to bloom.
+  bool SelectiveBloom() const { return bloom_enabled && bloom_selective; }
   Setting<float> motion_blur_strength = 1.0f;
   Setting<int> motion_blur_samples = 8;
+
+  // Toon pass: posterized shading with outlines at depth and normal edges
+  Setting<bool> toon_enabled = false;
+  Setting<int> toon_bands = 4;
+  Setting<float> toon_edge_threshold = 0.1f;
+  Setting<float> toon_edge_strength = 0.8f;
 
   // Scene ambient
   glm::vec3 ambient_color = {1.0f, 1.0f, 1.0f};
@@ -213,13 +235,13 @@ class Renderer {
   std::shared_ptr<UniformBuffer> CreateStorageBuffer(
       const std::string& debug_name, VkDeviceSize size);
 
-  // Reserve a contiguous range of entries in the current frame's slice of the
-  // global instance SSBO. Writes into `out_ptr` by the caller are visible to
-  // the GPU once the frame's command buffer submits. Returned value is the
-  // first_instance to pass to vkCmdDrawIndexed so gl_InstanceIndex inside the
-  // shader matches the SSBO index.
-  uint32_t ReserveInstanceRange(uint32_t count,
-                                struct MatricesUniformData*& out_ptr);
+  // Reserves `count` entries in the current frame's slice of the global
+  // instance SSBO. `out_first` is the first_instance to draw with, so that
+  // gl_InstanceIndex matches the SSBO index, and `out_ptr` is where to write
+  // them. False when the slice is full: skip the draw. The buffer grows at
+  // the start of the next frame, never in the middle of one.
+  bool ReserveInstanceRange(uint32_t count, uint32_t& out_first,
+                            struct MatricesUniformData*& out_ptr);
 
   // The global instance storage buffer used by all mesh pipelines.
   std::shared_ptr<UniformBuffer> GetInstanceStorageBuffer() const {
@@ -236,6 +258,8 @@ class Renderer {
     std::shared_ptr<class Material> material;
     std::shared_ptr<class DescriptorSet> geometry_descriptor;
     std::shared_ptr<class DescriptorSet> shadow_descriptor;
+    // Blended material: drawn by the transparent pass, alpha tested in shadows.
+    bool transparent = false;
   };
 
   // Ensures the mesh renderer's GPU resources exist, refreshes its material
@@ -294,6 +318,10 @@ class Renderer {
   void RecreatePipeline(std::shared_ptr<Pipeline> pipeline);
 
   std::shared_ptr<Shader> CreateShader(ShaderProperties properties);
+  // As CreateShader, for source the engine did not write: null with the
+  // compiler's messages in `log` instead of a throw.
+  std::shared_ptr<Shader> TryCreateShader(ShaderProperties properties,
+                                          std::string* log);
 
   void SetClearColor(float r, float g, float b, float a = 1.0f);
   void SetClearColor(const Colorf& color);
@@ -317,7 +345,11 @@ class Renderer {
 
   void SetRecreateResources(bool value) { recreate_resources_ = value; }
 
-  void InvalidateModelDescriptors() { invalidate_model_descriptors_ = true; }
+  // Goes up when the instance buffer is replaced by a larger one. Mesh
+  // descriptors built before that point at the old buffer.
+  uint32_t GetInstanceBufferGeneration() const {
+    return instance_buffer_generation_;
+  }
 
   void ClearRecreateResources() { recreate_resources_ = false; }
 
@@ -555,6 +587,17 @@ class Renderer {
 
   uint8_t GetCurrentSceneIndex() const { return current_scene_index_; }
 
+  // Slot of the frame being recorded, below GetMaxFramesInFlight(). Data a
+  // feature streams to the GPU each frame needs one copy per slot.
+  uint32_t GetCurrentFrameIndex() const { return current_frame_; }
+
+  static constexpr uint32_t GetMaxFramesInFlight() {
+    return kMaxFramesInFlight;
+  }
+
+  // Frames rendered since startup.
+  uint64_t GetFrameCounter() const { return frame_counter_; }
+
   void SetBoundPipeline(Pipeline* p) { bound_pipeline_ = p; }
 
   Pipeline* GetBoundPipeline() const { return bound_pipeline_; }
@@ -578,6 +621,15 @@ class Renderer {
   // Wait for all GPU work to finish and flush the deletion queue.
   // Call before destroying resources that may still be in flight.
   void WaitForGPU();
+
+  // Vulkan lets one thread use a queue at a time, and waiting for the device
+  // uses every queue. Asset uploads submit from worker threads, so every
+  // queue call holds the queue lock, and so does this wait. Never call
+  // vkDeviceWaitIdle directly.
+  void WaitDeviceIdle();
+
+  // For code that reaches the queue on its own, like the ImGui backend.
+  [[nodiscard]] std::unique_lock<std::mutex> LockQueues();
 
   void Cleanup();
 
@@ -692,6 +744,7 @@ class Renderer {
   void CreatePermanentResources();
   void CreateSyncObjects();
   void CreateGlobalUniformBuffers();
+  void CreateInstanceStorageBuffer();
   void CleanupPresentGraphics();
   void CleanupDescriptorLayouts();
   void CleanupGlobalUniformBuffers();
@@ -770,7 +823,7 @@ class Renderer {
   VkSurfaceKHR surface_{};
   VkQueue graphics_queue_{};
   VkQueue present_queue_{};
-  std::mutex queue_submit_mutex_;
+  std::mutex queue_mutex_;
   VkSwapchainKHR swap_chain_{};
   bool swap_chain_created_;
 
@@ -812,8 +865,8 @@ class Renderer {
   // commands use firstInstance = slice_base + batch_offset so gl_InstanceIndex
   // inside the shader matches the SSBO index.
   std::shared_ptr<UniformBuffer> instance_storage_buffer_;
-  uint32_t instance_slice_capacity_ = 0;
-  uint32_t instance_next_index_ = 0;
+  InstanceSliceAllocator instance_slices_;
+  bool instance_overflow_logged_ = false;
   CameraUniformData camera_uniform_data_;
   ShadowMapMatricesUniformData shadow_camera_uniform_data_;
   SSAOKernelUniformData ssao_kernel_uniform_data_;
@@ -823,7 +876,7 @@ class Renderer {
   bool recreate_pipeline_;
   bool recreate_swap_chain_;
   bool recreate_resources_ = false;
-  bool invalidate_model_descriptors_ = false;
+  uint32_t instance_buffer_generation_ = 0;
 
   std::shared_ptr<CameraData> camera_;
   glm::vec2 viewport_size_;

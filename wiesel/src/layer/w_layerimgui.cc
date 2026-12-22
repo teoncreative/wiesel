@@ -105,7 +105,7 @@ void ImGuiLayer::OnAttach() {
 
 void ImGuiLayer::OnDetach() {
   LOG_DEBUG("Destroying imgui pool");
-  vkDeviceWaitIdle(Engine::renderer()->logical_device_);
+  Engine::renderer()->WaitDeviceIdle();
   ImNodes::DestroyContext();
   ImGui_ImplVulkan_Shutdown();
   vkDestroyDescriptorPool(Engine::renderer()->logical_device_, m_ImGuiPool,
@@ -180,11 +180,27 @@ void ImGuiLayer::OnBeginPresent() {
 void ImGuiLayer::OnPresent() {
   PROFILE_ZONE_SCOPED_N("ImGuiLayer::OnPresent");
   ImGui::Render();
+  ImDrawData* draw_data = ImGui::GetDrawData();
+  // The backend uploads new and changed textures, the font atlas mostly,
+  // through the graphics queue. Doing that here under the queue lock leaves
+  // RenderDrawData nothing to upload.
+  // TOCHECK: not run. Check with validation on that no threading error
+  // appears while the editor loads a project.
+  if (draw_data->Textures != nullptr) {
+    for (ImTextureData* texture : *draw_data->Textures) {
+      if (texture->Status != ImTextureStatus_OK) {
+        std::unique_lock<std::mutex> lock = Engine::renderer()->LockQueues();
+        ImGui_ImplVulkan_UpdateTexture(texture);
+      }
+    }
+  }
   ImGui_ImplVulkan_RenderDrawData(
-      ImGui::GetDrawData(), Engine::renderer()->GetCommandBuffer().handle_);
+      draw_data, Engine::renderer()->GetCommandBuffer().handle_);
   ImGuiIO& io = ImGui::GetIO();
   if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
     // move this to window handle!!
+    // Platform windows submit, present and wait on the queue.
+    std::unique_lock<std::mutex> lock = Engine::renderer()->LockQueues();
     ImGui::UpdatePlatformWindows();
     ImGui::RenderPlatformWindowsDefault();
   }

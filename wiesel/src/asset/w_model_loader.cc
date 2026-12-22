@@ -213,6 +213,44 @@ std::unique_ptr<aiScene> LoadAssimpScene(const std::string& path,
   return std::unique_ptr<aiScene>(scene);
 }
 
+// Gathers the GPU uploads a loader makes on its thread into one submission,
+// through a command pool of the thread's own. Inside another upload on the
+// same thread it joins that one. Without a renderer, as in a headless run,
+// it does nothing: the loader then stops at the CPU side of the asset.
+// TOCHECK: every texture and model upload goes through this, and it has only
+// run headless, where it does nothing. Check a cold load with validation on.
+class ScopedAssetUpload {
+ public:
+  ScopedAssetUpload() : renderer_(Engine::renderer()) {
+    if (!renderer_ || Renderer::HasThreadCommandPool()) {
+      return;
+    }
+    pool_ = renderer_->CreateTransientCommandPool();
+    Renderer::SetThreadCommandPool(pool_);
+    renderer_->BeginBatchUpload();
+  }
+
+  ~ScopedAssetUpload() { Submit(); }
+
+  ScopedAssetUpload(const ScopedAssetUpload&) = delete;
+  ScopedAssetUpload& operator=(const ScopedAssetUpload&) = delete;
+
+  // Sends what was gathered and waits for it. The destructor does the same.
+  void Submit() {
+    if (pool_ == VK_NULL_HANDLE) {
+      return;
+    }
+    renderer_->EndBatchUpload();
+    Renderer::SetThreadCommandPool(VK_NULL_HANDLE);
+    vkDestroyCommandPool(renderer_->GetLogicalDevice(), pool_, nullptr);
+    pool_ = VK_NULL_HANDLE;
+  }
+
+ private:
+  std::shared_ptr<Renderer> renderer_;
+  VkCommandPool pool_ = VK_NULL_HANDLE;
+};
+
 bool LoadTextureAsset(AssetHandle handle) {
   auto& asset_manager = Engine::asset_manager();
   auto renderer = Engine::renderer();
@@ -323,15 +361,23 @@ bool LoadTextureAsset(AssetHandle handle) {
   TextureAssetProperties defaults;
   const auto& ap = tex_props ? *tex_props : defaults;
 
-  // Reuse existing command pool if one is already active on this thread
-  // (e.g., when called from within the model loader's batch upload)
-  bool owns_pool = !Renderer::HasThreadCommandPool();
-  VkCommandPool pool = VK_NULL_HANDLE;
-  if (owns_pool) {
-    pool = renderer->CreateTransientCommandPool();
-    Renderer::SetThreadCommandPool(pool);
+  if (!renderer) {
+    // Nothing draws headless. The texture still counts as loaded, with its
+    // size, so whatever waits on it or reads its size carries on.
+    auto texture = std::make_shared<Texture>(TextureTypeDiffuse, path);
+    texture->width_ = static_cast<uint32_t>(w);
+    texture->height_ = static_cast<uint32_t>(h);
+    texture->channels_ = 4;
+    texture->has_semi_transparency_ = has_semi_transparency;
+    if (free_pixels) {
+      stbi_image_free(pixels);
+    }
+    meta->load_progress.store(0.95f);
+    asset_manager.Store<Texture>(handle, texture);
+    return true;
   }
-  renderer->BeginBatchUpload();
+
+  ScopedAssetUpload upload;
 
   TextureProps props;
   props.width = w;
@@ -369,11 +415,7 @@ bool LoadTextureAsset(AssetHandle handle) {
     stbi_image_free(pixels);
   }
 
-  if (owns_pool) {
-    renderer->EndBatchUpload();
-    Renderer::SetThreadCommandPool(VK_NULL_HANDLE);
-    vkDestroyCommandPool(renderer->GetLogicalDevice(), pool, nullptr);
-  }
+  upload.Submit();
 
   if (!texture) {
     return false;
@@ -386,7 +428,6 @@ bool LoadTextureAsset(AssetHandle handle) {
 
 bool LoadModelAsset(AssetHandle handle) {
   auto& asset_manager = Engine::asset_manager();
-  auto renderer = Engine::renderer();
   auto vfs = Engine::vfs();
 
   const AssetMetadata* meta = asset_manager.GetMetadata(handle);
@@ -419,8 +460,8 @@ bool LoadModelAsset(AssetHandle handle) {
       return false;
     }
 
-    VkCommandPool upload_pool = renderer->CreateTransientCommandPool();
-    Renderer::SetThreadCommandPool(upload_pool);
+    // Textures, vertex and index buffers all go up in one submission.
+    ScopedAssetUpload upload;
 
     std::shared_ptr<Model> model = std::make_shared<Model>();
     model->model_path = path;
@@ -439,10 +480,6 @@ bool LoadModelAsset(AssetHandle handle) {
         std::chrono::duration<double>(t_predecode_end - t_predecode).count(),
         tl_decoded_texture_cache.size());
     meta->load_progress.store(0.5f);
-
-    // Batch all GPU uploads (textures + vertex/index buffers) into a single
-    // command buffer submission to avoid per-resource GPU sync overhead.
-    renderer->BeginBatchUpload();
 
     auto t2 = Clock::now();
     // Cache of aiMesh* -> mesh_index so identical submeshes referenced by
@@ -542,13 +579,6 @@ bool LoadModelAsset(AssetHandle handle) {
       model->imported_lights.push_back(il);
     }
 
-    for (const auto& m : model->meshes) {
-      if (m->has_transparency) {
-        model->has_transparent_meshes = true;
-        break;
-      }
-    }
-
     tl_decoded_texture_cache.clear();
 
     ExtractAnimations(*model, *assimp_scene);
@@ -561,15 +591,12 @@ bool LoadModelAsset(AssetHandle handle) {
     LOG_INFO("Mesh allocation: {:.1f}s",
              std::chrono::duration<double>(t4 - t3).count());
 
-    renderer->EndBatchUpload();
+    upload.Submit();
 
     auto t5 = Clock::now();
     LOG_INFO("Batch GPU upload: {:.1f}s",
              std::chrono::duration<double>(t5 - t4).count());
     meta->load_progress.store(0.95f);
-
-    Renderer::SetThreadCommandPool(VK_NULL_HANDLE);
-    vkDestroyCommandPool(renderer->GetLogicalDevice(), upload_pool, nullptr);
 
     LOG_INFO("Loaded {} meshes!", model->meshes.size());
     LOG_INFO("Loaded {} vertices!", vertices);
@@ -862,17 +889,6 @@ static bool LoadTexture(Model& model, std::shared_ptr<Mesh> mesh,
       asset_manager.LoadSync(tex_handle);
     }
 
-    // Check loaded texture for semi-transparency
-    if (tex_type == TextureTypeDiffuse || tex_type == TextureTypeBaseColor) {
-      auto tex = asset_manager.Get<Texture>(tex_handle);
-      if (tex && tex->has_semi_transparency_) {
-        mesh->has_transparency = true;
-      }
-    }
-    if (tex_type == TextureTypeOpacity) {
-      mesh->has_transparency = true;
-    }
-
     Material::Set(mesh->mat, tex_handle, tex_type);
     return true;
   }
@@ -894,26 +910,26 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, aiMesh* aiMesh,
   }
 
   uint32_t flags = 0;
-  flags |= VertexFlagHasTexture *
+  flags |= MaterialFlagHasTexture *
            LoadTexture(model, mesh, material, aiTextureType_DIFFUSE, aiScene);
-  flags |= VertexFlagHasNormalMap *
+  flags |= MaterialFlagHasNormalMap *
            LoadTexture(model, mesh, material, aiTextureType_NORMALS, aiScene);
-  flags |= VertexFlagHasSpecularMap *
+  flags |= MaterialFlagHasSpecularMap *
            LoadTexture(model, mesh, material, aiTextureType_SPECULAR, aiScene);
   flags |=
-      VertexFlagHasAlbedoMap *
+      MaterialFlagHasAlbedoMap *
       LoadTexture(model, mesh, material, aiTextureType_BASE_COLOR, aiScene);
-  flags |= VertexFlagHasRoughnessMap *
+  flags |= MaterialFlagHasRoughnessMap *
            LoadTexture(model, mesh, material, aiTextureType_DIFFUSE_ROUGHNESS,
                        aiScene);
-  flags |= VertexFlagHasMetallicMap *
+  flags |= MaterialFlagHasMetallicMap *
            LoadTexture(model, mesh, material, aiTextureType_METALNESS, aiScene);
-  flags |= VertexFlagHasOpacityMap *
+  flags |= MaterialFlagHasOpacityMap *
            LoadTexture(model, mesh, material, aiTextureType_OPACITY, aiScene);
 
   // Read material base color from assimp.
   bool has_color_texture =
-      (flags & VertexFlagHasTexture) || (flags & VertexFlagHasAlbedoMap);
+      (flags & MaterialFlagHasTexture) || (flags & MaterialFlagHasAlbedoMap);
   if (!has_color_texture) {
     aiColor4D diffuse_color;
     if (material->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse_color) == AI_SUCCESS) {
@@ -932,18 +948,18 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, aiMesh* aiMesh,
   float roughness_factor;
   if (material->Get(AI_MATKEY_ROUGHNESS_FACTOR, roughness_factor) !=
       AI_SUCCESS) {
-    roughness_factor = (flags & VertexFlagHasRoughnessMap) ? 1.0f : 0.5f;
+    roughness_factor = (flags & MaterialFlagHasRoughnessMap) ? 1.0f : 0.5f;
   }
   float metallic_factor;
   if (material->Get(AI_MATKEY_METALLIC_FACTOR, metallic_factor) != AI_SUCCESS) {
-    metallic_factor = (flags & VertexFlagHasMetallicMap) ? 1.0f : 0.0f;
+    metallic_factor = (flags & MaterialFlagHasMetallicMap) ? 1.0f : 0.0f;
   }
   mesh->mat->SetProperty("roughness", roughness_factor);
   mesh->mat->SetProperty("metallic", metallic_factor);
 
   float specular_factor;
   if (material->Get(AI_MATKEY_SPECULAR_FACTOR, specular_factor) != AI_SUCCESS) {
-    specular_factor = (flags & VertexFlagHasSpecularMap) ? 1.0f : 0.08f;
+    specular_factor = (flags & MaterialFlagHasSpecularMap) ? 1.0f : 0.08f;
   }
   mesh->mat->SetProperty("specular", specular_factor);
 
@@ -977,7 +993,6 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, aiMesh* aiMesh,
     } else {
       vertex.uv = glm::vec2(0.0f, 0.0f);
     }
-    vertex.flags = flags;
 
     if (aiMesh->mColors[0]) {
       vertex.color = {aiMesh->mColors[0][i].r, aiMesh->mColors[0][i].g,
