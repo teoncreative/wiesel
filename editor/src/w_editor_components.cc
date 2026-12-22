@@ -10,6 +10,7 @@
 //
 
 #include "w_editor_components.h"
+#include "w_particle_widgets.h"
 
 #include "w_editor.h"  // HierarchyDragPayload, for the constraint target drop
 #include "ui/w_ui_field.h"
@@ -17,10 +18,9 @@
 #include "util/imgui/imgui_lucide.h"
 
 #include <backends/imgui_impl_vulkan.h>
-#include "script/w_script_field_registry.h"
 #include <imgui.h>
-#include <glm/gtc/type_ptr.hpp>
 #include <misc/cpp/imgui_stdlib.h>
+#include <glm/gtc/type_ptr.hpp>
 #include <typeindex>
 #include "animation/w_animation.h"
 #include "asset/w_asset_manager.h"
@@ -30,18 +30,21 @@
 #include "behavior/w_native_behavior.h"
 #include "mono_wrappers.h"
 #include "networking/w_replication_types.h"
-#include "physics/w_collider.h"
+#include "particles/w_line_renderer.h"
+#include "particles/w_particle_component.h"
 #include "physics/w_character_controller.h"
+#include "physics/w_collider.h"
 #include "physics/w_constraint.h"
 #include "physics/w_mesh_collider_asset.h"
 #include "physics/w_rigidbody.h"
-#include "rendering/w_mesh.h"
-#include "rendering/w_mesh_renderer.h"
 #include "rendering/w_billboard_renderer.h"
 #include "rendering/w_billboard_text.h"
+#include "rendering/w_mesh.h"
+#include "rendering/w_mesh_renderer.h"
 #include "rendering/w_sprite.h"
 #include "scene/w_lights.h"
 #include "script/mono/w_monobehavior.h"
+#include "script/w_script_field_registry.h"
 #include "ui/w_canvas.h"
 #include "ui/w_interactable.h"
 #include "ui/w_navigable.h"
@@ -51,7 +54,6 @@
 #include "w_application.h"
 #include "w_engine.h"
 #include "w_thumbnail_cache.h"
-#include "w_undo_helpers.h"
 
 #include <ranges>
 
@@ -67,6 +69,24 @@ static editor::CommandStack* s_command_stack = nullptr;
 
 void SetInspectorCommandStack(editor::CommandStack* stack) {
   s_command_stack = stack;
+}
+
+static editor::ComponentEditRecorder s_edit_recorder;
+
+// TOCHECK: the inspector has not been run with this. The recorder and the
+// command it records are tested; that every widget's change shows up in the
+// saved form within its own draw call is what the editor has to confirm.
+void ObserveComponent(Entity entity, const ComponentType* type,
+                      const std::function<void()>& draw) {
+  if (!type || !s_command_stack) {
+    draw();
+    return;
+  }
+  s_edit_recorder.Observe(*s_command_stack, entity, *type, draw);
+}
+
+void CommitComponentEdits() {
+  s_edit_recorder.Commit(!ImGui::IsAnyItemActive());
 }
 
 // Shared drag-drop handler: accepts AssetHandle or BrowserFile payloads,
@@ -182,41 +202,14 @@ void RenderComponentImGui(TransformComponent& component, Entity entity) {
     changed |= ImGui::DragFloat3(
         PrefixLabel("Position").c_str(),
         reinterpret_cast<float*>(&component.PositionMut()), 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<glm::vec3> pos_tracker;
-      pos_tracker.Track(*s_command_stack, "Change Position",
-                        component.GetPosition(),
-                        [entity](const glm::vec3& v) mutable {
-                          auto& tc = entity.GetComponent<TransformComponent>();
-                          tc.SetPosition(v);
-                        });
-    }
 
     changed |= ImGui::DragFloat3(
         PrefixLabel("Rotation").c_str(),
         reinterpret_cast<float*>(&component.RotationMut()), 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<glm::vec3> rot_tracker;
-      rot_tracker.Track(*s_command_stack, "Change Rotation",
-                        component.GetRotation(),
-                        [entity](const glm::vec3& v) mutable {
-                          auto& tc = entity.GetComponent<TransformComponent>();
-                          tc.SetRotation(v);
-                        });
-    }
 
     changed |= ImGui::DragFloat3(
         PrefixLabel("Scale").c_str(),
         reinterpret_cast<float*>(&component.ScaleMut()), 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<glm::vec3> scale_tracker;
-      scale_tracker.Track(
-          *s_command_stack, "Change Scale", component.GetScale(),
-          [entity](const glm::vec3& v) mutable {
-            auto& tc = entity.GetComponent<TransformComponent>();
-            tc.SetScale(v);
-          });
-    }
 
     if (changed) {
       component.MarkChanged();
@@ -230,65 +223,33 @@ void RenderComponentImGui(LightDirectComponent& component, Entity entity) {
   if (editor::ui::section::ClosableTreeNode("Directional Light", &visible)) {
     ImGui::DragFloat(PrefixLabel("Ambient").c_str(),
                      &component.light_data.base.ambient, 0.01f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(*s_command_stack, "Change Light Ambient",
-                    component.light_data.base.ambient,
-                    [entity](const float& v) mutable {
-                      entity.GetComponent<LightDirectComponent>()
-                          .light_data.base.ambient = v;
-                    });
-    }
 
     ImGui::DragFloat(PrefixLabel("Diffuse").c_str(),
                      &component.light_data.base.diffuse, 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(*s_command_stack, "Change Light Diffuse",
-                    component.light_data.base.diffuse,
-                    [entity](const float& v) mutable {
-                      entity.GetComponent<LightDirectComponent>()
-                          .light_data.base.diffuse = v;
-                    });
-    }
 
     ImGui::DragFloat(PrefixLabel("Specular").c_str(),
                      &component.light_data.base.specular, 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(*s_command_stack, "Change Light Specular",
-                    component.light_data.base.specular,
-                    [entity](const float& v) mutable {
-                      entity.GetComponent<LightDirectComponent>()
-                          .light_data.base.specular = v;
-                    });
-    }
 
     ImGui::DragFloat(PrefixLabel("Density").c_str(),
                      &component.light_data.base.density, 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(*s_command_stack, "Change Light Density",
-                    component.light_data.base.density,
-                    [entity](const float& v) mutable {
-                      entity.GetComponent<LightDirectComponent>()
-                          .light_data.base.density = v;
-                    });
+
+    bool cast_shadows = component.light_data.cast_shadows != 0;
+    if (ImGui::Checkbox(PrefixLabel("Cast Shadows").c_str(), &cast_shadows)) {
+      component.light_data.cast_shadows = cast_shadows ? 1 : 0;
     }
+    ImGui::SetItemTooltip(
+        "Off makes this a fill light. With cascaded shadows the first "
+        "directional light that casts shadows is the sun, and the only one "
+        "that does.");
+
+    ImGui::DragFloat(PrefixLabel("Shadow Softness").c_str(),
+                     &component.light_data.shadow_softness, 0.05f, 0.0f, 8.0f);
+    ImGui::SetItemTooltip(
+        "Blur of the cascaded shadow edges, when this light is the sun.");
 
     ImGui::ColorPicker3(
         PrefixLabel("Color").c_str(),
         reinterpret_cast<float*>(&component.light_data.base.color));
-    if (s_command_stack) {
-      static editor::UndoTracker<glm::vec3> tracker;
-      tracker.Track(
-          *s_command_stack, "Change Light Color",
-          component.light_data.base.color,
-          [entity](const glm::vec3& v) mutable {
-            entity.GetComponent<LightDirectComponent>().light_data.base.color =
-                v;
-          });
-    }
 
     ImGui::TreePop();
   }
@@ -303,101 +264,30 @@ void RenderComponentImGui(LightPointComponent& component, Entity entity) {
   if (editor::ui::section::ClosableTreeNode("Point Light", &visible)) {
     ImGui::DragFloat(PrefixLabel("Ambient").c_str(),
                      &component.light_data.base.ambient, 0.01f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(
-          *s_command_stack, "Change Light Ambient",
-          component.light_data.base.ambient, [entity](const float& v) mutable {
-            entity.GetComponent<LightPointComponent>().light_data.base.ambient =
-                v;
-          });
-    }
 
     ImGui::DragFloat(PrefixLabel("Diffuse").c_str(),
                      &component.light_data.base.diffuse, 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(
-          *s_command_stack, "Change Light Diffuse",
-          component.light_data.base.diffuse, [entity](const float& v) mutable {
-            entity.GetComponent<LightPointComponent>().light_data.base.diffuse =
-                v;
-          });
-    }
 
     ImGui::DragFloat(PrefixLabel("Specular").c_str(),
                      &component.light_data.base.specular, 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(*s_command_stack, "Change Light Specular",
-                    component.light_data.base.specular,
-                    [entity](const float& v) mutable {
-                      entity.GetComponent<LightPointComponent>()
-                          .light_data.base.specular = v;
-                    });
-    }
 
     ImGui::DragFloat(PrefixLabel("Density").c_str(),
                      &component.light_data.base.density, 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(
-          *s_command_stack, "Change Light Density",
-          component.light_data.base.density, [entity](const float& v) mutable {
-            entity.GetComponent<LightPointComponent>().light_data.base.density =
-                v;
-          });
-    }
 
     if (ImGui::TreeNode("Attenuation")) {
       ImGui::DragFloat(PrefixLabel("Constant").c_str(),
                        &component.light_data.constant, 0.1f);
-      if (s_command_stack) {
-        static editor::UndoTracker<float> tracker;
-        tracker.Track(
-            *s_command_stack, "Change Attenuation Constant",
-            component.light_data.constant, [entity](const float& v) mutable {
-              entity.GetComponent<LightPointComponent>().light_data.constant =
-                  v;
-            });
-      }
 
       ImGui::DragFloat(PrefixLabel("Linear").c_str(),
                        &component.light_data.linear, 0.1f);
-      if (s_command_stack) {
-        static editor::UndoTracker<float> tracker;
-        tracker.Track(
-            *s_command_stack, "Change Attenuation Linear",
-            component.light_data.linear, [entity](const float& v) mutable {
-              entity.GetComponent<LightPointComponent>().light_data.linear = v;
-            });
-      }
 
       ImGui::DragFloat(PrefixLabel("Exp").c_str(), &component.light_data.exp,
                        0.1f);
-      if (s_command_stack) {
-        static editor::UndoTracker<float> tracker;
-        tracker.Track(
-            *s_command_stack, "Change Attenuation Exp",
-            component.light_data.exp, [entity](const float& v) mutable {
-              entity.GetComponent<LightPointComponent>().light_data.exp = v;
-            });
-      }
 
       ImGui::TreePop();
     }
     ImGui::ColorPicker3(
         "Color", reinterpret_cast<float*>(&component.light_data.base.color));
-    if (s_command_stack) {
-      static editor::UndoTracker<glm::vec3> tracker;
-      tracker.Track(
-          *s_command_stack, "Change Light Color",
-          component.light_data.base.color,
-          [entity](const glm::vec3& v) mutable {
-            entity.GetComponent<LightPointComponent>().light_data.base.color =
-                v;
-          });
-    }
 
     ImGui::TreePop();
   }
@@ -423,76 +313,21 @@ void RenderComponentImGui(CameraComponent& component, Entity entity) {
     if (component.projection_mode == ProjectionMode::Perspective) {
       changed |= ImGui::DragFloat(PrefixLabel("FOV").c_str(),
                                   &component.field_of_view, 1.0f, 1.0f, 179.0f);
-      if (s_command_stack) {
-        static editor::UndoTracker<float> tracker;
-        tracker.Track(*s_command_stack, "Change FOV", component.field_of_view,
-                      [entity](const float& v) mutable {
-                        auto& cam = entity.GetComponent<CameraComponent>();
-                        cam.field_of_view = v;
-                        cam.view_changed = true;
-                        cam.resource_pipeline_version = 0;
-                      });
-      }
     } else {
       changed |= ImGui::DragFloat(PrefixLabel("Size").c_str(),
                                   &component.ortho_size, 0.1f, 0.01f, 1000.0f);
-      if (s_command_stack) {
-        static editor::UndoTracker<float> tracker;
-        tracker.Track(*s_command_stack, "Change Ortho Size",
-                      component.ortho_size, [entity](const float& v) mutable {
-                        auto& cam = entity.GetComponent<CameraComponent>();
-                        cam.ortho_size = v;
-                        cam.view_changed = true;
-                        cam.resource_pipeline_version = 0;
-                      });
-      }
 
       ImGui::ColorEdit4(PrefixLabel("Background").c_str(),
                         &component.background_color.r);
-      if (s_command_stack) {
-        static editor::UndoTracker<glm::vec4> tracker;
-        tracker.Track(
-            *s_command_stack, "Change Background Color",
-            component.background_color, [entity](const glm::vec4& v) mutable {
-              entity.GetComponent<CameraComponent>().background_color = v;
-            });
-      }
     }
 
     changed |= ImGui::DragFloat(PrefixLabel("Near Plane").c_str(),
                                 &component.near_plane, 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(*s_command_stack, "Change Near Plane", component.near_plane,
-                    [entity](const float& v) mutable {
-                      auto& cam = entity.GetComponent<CameraComponent>();
-                      cam.near_plane = v;
-                      cam.view_changed = true;
-                      cam.resource_pipeline_version = 0;
-                    });
-    }
 
     changed |= ImGui::DragFloat(PrefixLabel("Far Plane").c_str(),
                                 &component.far_plane, 0.1f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(*s_command_stack, "Change Far Plane", component.far_plane,
-                    [entity](const float& v) mutable {
-                      auto& cam = entity.GetComponent<CameraComponent>();
-                      cam.far_plane = v;
-                      cam.view_changed = true;
-                      cam.resource_pipeline_version = 0;
-                    });
-    }
 
     ImGui::Checkbox(PrefixLabel("Enabled").c_str(), &component.enabled);
-    if (s_command_stack) {
-      static editor::UndoTracker<bool> tracker;
-      tracker.Track(*s_command_stack, "Toggle Camera Enabled",
-                    component.enabled, [entity](const bool& v) mutable {
-                      entity.GetComponent<CameraComponent>().enabled = v;
-                    });
-    }
 
     ImGui::Text("Viewport: %dx%d", static_cast<int>(component.viewport_size.x),
                 static_cast<int>(component.viewport_size.y));
@@ -582,9 +417,18 @@ bool RenderBehaviorComponentImGui(BehaviorsComponent& component,
   return false;
 }
 
+// Each script is a section of its own, so this component frames them itself
+// instead of being framed as one (see RenderExistingComponents). Sharing one
+// frame left every script after the first without an icon or a border, and
+// filled the frame by the state of the last header alone.
+// TOCHECK: written without running the editor.
 void RenderComponentImGui(BehaviorsComponent& component, Entity entity) {
   for (const auto& entry : component.behaviors_) {
-    if (RenderBehaviorComponentImGui(component, *entry.second, entity)) {
+    bool removed = false;
+    editor::ui::section::DrawerSection(ICON_LC_CODE, [&] {
+      removed = RenderBehaviorComponentImGui(component, *entry.second, entity);
+    });
+    if (removed) {
       break;
     }
   }
@@ -787,17 +631,27 @@ void RenderComponentImGui(ConstraintComponent& component, Entity entity) {
   if (editor::ui::section::ClosableTreeNode("Constraint", &visible)) {
     const char* types[] = {"Fixed", "Point", "Distance", "Hinge", "Slider"};
     int type_idx = (int)component.type;
-    if (ImGui::Combo(PrefixLabel("Type").c_str(), &type_idx, types, 5)) {
-      component.type = (ConstraintType)type_idx;
-      component.needs_rebuild = true;
-    }
-
     // The target is stored as a UUID so it survives saving; show the name.
     std::string target_name = "<World>";
     entt::entity target = entity.GetScene()->FindEntityByUUID(component.target);
     if (target != entt::null) {
       target_name =
           entity.GetScene()->GetComponent<TagComponent>(target).name;
+    }
+
+    // Anchor B means something else after the type or the target changes, so
+    // each such edit puts it back where the type wants it.
+    // TOCHECK: written without running the editor. ResetAnchorB and
+    // MeetAnchors themselves are tested.
+    const TransformComponent& own_transform =
+        entity.GetComponent<TransformComponent>();
+    if (ImGui::Combo(PrefixLabel("Type").c_str(), &type_idx, types, 5)) {
+      component.type = (ConstraintType)type_idx;
+      component.ResetAnchorB(
+          own_transform,
+          target != entt::null
+              ? &entity.GetScene()->GetComponent<TransformComponent>(target)
+              : nullptr);
     }
     ImGui::Text("Target");
     ImGui::SameLine();
@@ -816,7 +670,8 @@ void RenderComponentImGui(ConstraintComponent& component, Entity entity) {
         // Constraining a body to itself would be meaningless.
         if (dropped && dropped != entity) {
           component.target = dropped.GetComponent<IdComponent>().Id;
-          component.needs_rebuild = true;
+          component.ResetAnchorB(own_transform,
+                                 &dropped.GetComponent<TransformComponent>());
         }
       }
       ImGui::EndDragDropTarget();
@@ -824,7 +679,7 @@ void RenderComponentImGui(ConstraintComponent& component, Entity entity) {
     ImGui::SameLine();
     if (ImGui::SmallButton("Clear##constraint_target")) {
       component.target = urkern::UUID();
-      component.needs_rebuild = true;
+      component.ResetAnchorB(own_transform, nullptr);
     }
 
     if (ImGui::DragFloat3(PrefixLabel("Anchor A").c_str(),
@@ -834,6 +689,24 @@ void RenderComponentImGui(ConstraintComponent& component, Entity entity) {
     if (ImGui::DragFloat3(PrefixLabel("Anchor B").c_str(),
                           &component.anchor_b.x, 0.01f)) {
       component.needs_rebuild = true;
+    }
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip(target != entt::null
+                            ? "In the target's local space."
+                            : "A world position while there is no target.");
+    }
+    if (ImGui::SmallButton("Move B onto A##constraint_meet")) {
+      const TransformComponent* target_transform =
+          target != entt::null
+              ? &entity.GetScene()->GetComponent<TransformComponent>(target)
+              : nullptr;
+      component.MeetAnchors(own_transform, target_transform);
+    }
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip(
+          "Puts anchor B where anchor A is right now, so the constraint "
+          "starts at rest. Anchors that are apart get pulled together, by "
+          "every type except Distance.");
     }
 
     if (component.type == ConstraintType::Distance) {
@@ -909,7 +782,10 @@ void RenderComponentImGui(ConstraintComponent& component, Entity entity) {
 void RenderAddComponentImGui_ConstraintComponent(Entity entity) {
   if (ImGui::MenuItem("Constraint") &&
       !entity.HasComponent<ConstraintComponent>()) {
-    entity.AddComponent<ConstraintComponent>();
+    // A new one pins the entity to the world where it stands. With anchor B
+    // left at the world origin it would be dragged there instead.
+    entity.AddComponent<ConstraintComponent>().ResetAnchorB(
+        entity.GetComponent<TransformComponent>(), nullptr);
   }
 }
 
@@ -928,28 +804,12 @@ void RenderComponentImGui(RigidBodyComponent& component, Entity entity) {
                            10000.0f)) {
         component.SetMassRuntime(mass);
       }
-      if (s_command_stack) {
-        static editor::UndoTracker<float> tracker;
-        tracker.Track(
-            *s_command_stack, "Change Mass", component.mass,
-            [entity](const float& v) mutable {
-              entity.GetComponent<RigidBodyComponent>().SetMassRuntime(v);
-            });
-      }
     }
     {
       float friction = component.friction;
       if (ImGui::DragFloat(PrefixLabel("Friction").c_str(), &friction, 0.01f,
                            0.0f, 1.0f)) {
         component.SetFrictionRuntime(friction);
-      }
-      if (s_command_stack) {
-        static editor::UndoTracker<float> tracker;
-        tracker.Track(
-            *s_command_stack, "Change Friction", component.friction,
-            [entity](const float& v) mutable {
-              entity.GetComponent<RigidBodyComponent>().SetFrictionRuntime(v);
-            });
       }
     }
     {
@@ -958,15 +818,6 @@ void RenderComponentImGui(RigidBodyComponent& component, Entity entity) {
                            0.01f, 0.0f, 1.0f)) {
         component.SetRestitutionRuntime(restitution);
       }
-      if (s_command_stack) {
-        static editor::UndoTracker<float> tracker;
-        tracker.Track(
-            *s_command_stack, "Change Restitution", component.restitution,
-            [entity](const float& v) mutable {
-              entity.GetComponent<RigidBodyComponent>().SetRestitutionRuntime(
-                  v);
-            });
-      }
     }
     {
       float linear_damping = component.linear_damping;
@@ -974,30 +825,12 @@ void RenderComponentImGui(RigidBodyComponent& component, Entity entity) {
                            &linear_damping, 0.01f, 0.0f, 1.0f)) {
         component.SetLinearDampingRuntime(linear_damping);
       }
-      if (s_command_stack) {
-        static editor::UndoTracker<float> tracker;
-        tracker.Track(
-            *s_command_stack, "Change Linear Damping", component.linear_damping,
-            [entity](const float& v) mutable {
-              entity.GetComponent<RigidBodyComponent>().SetLinearDampingRuntime(
-                  v);
-            });
-      }
     }
     {
       float angular_damping = component.angular_damping;
       if (ImGui::DragFloat(PrefixLabel("Angular Damping").c_str(),
                            &angular_damping, 0.01f, 0.0f, 1.0f)) {
         component.SetAngularDampingRuntime(angular_damping);
-      }
-      if (s_command_stack) {
-        static editor::UndoTracker<float> tracker;
-        tracker.Track(*s_command_stack, "Change Angular Damping",
-                      component.angular_damping,
-                      [entity](const float& v) mutable {
-                        entity.GetComponent<RigidBodyComponent>()
-                            .SetAngularDampingRuntime(v);
-                      });
       }
     }
     if (component.type != RigidBodyType::Static) {
@@ -1012,79 +845,22 @@ void RenderComponentImGui(RigidBodyComponent& component, Entity entity) {
             "Linear Cast sweeps the shape each step so a fast body cannot "
             "tunnel through thin geometry. Costs more than Discrete.");
       }
-      if (s_command_stack) {
-        static editor::UndoTracker<int> tracker;
-        tracker.Track(*s_command_stack, "Change Motion Quality",
-                      (int)component.motion_quality,
-                      [entity](const int& v) mutable {
-                        entity.GetComponent<RigidBodyComponent>()
-                            .SetMotionQualityRuntime((MotionQuality)v);
-                      });
-      }
     }
     ImGui::Text("Freeze Position");
     ImGui::SameLine();
     ImGui::Checkbox("X##fp", &component.lock_position_x);
-    if (s_command_stack) {
-      static editor::UndoTracker<bool> tracker;
-      tracker.Track(
-          *s_command_stack, "Toggle Freeze Position X",
-          component.lock_position_x, [entity](const bool& v) mutable {
-            entity.GetComponent<RigidBodyComponent>().lock_position_x = v;
-          });
-    }
     ImGui::SameLine();
     ImGui::Checkbox("Y##fp", &component.lock_position_y);
-    if (s_command_stack) {
-      static editor::UndoTracker<bool> tracker;
-      tracker.Track(
-          *s_command_stack, "Toggle Freeze Position Y",
-          component.lock_position_y, [entity](const bool& v) mutable {
-            entity.GetComponent<RigidBodyComponent>().lock_position_y = v;
-          });
-    }
     ImGui::SameLine();
     ImGui::Checkbox("Z##fp", &component.lock_position_z);
-    if (s_command_stack) {
-      static editor::UndoTracker<bool> tracker;
-      tracker.Track(
-          *s_command_stack, "Toggle Freeze Position Z",
-          component.lock_position_z, [entity](const bool& v) mutable {
-            entity.GetComponent<RigidBodyComponent>().lock_position_z = v;
-          });
-    }
 
     ImGui::Text("Freeze Rotation");
     ImGui::SameLine();
     ImGui::Checkbox("X##fr", &component.lock_rotation_x);
-    if (s_command_stack) {
-      static editor::UndoTracker<bool> tracker;
-      tracker.Track(
-          *s_command_stack, "Toggle Freeze Rotation X",
-          component.lock_rotation_x, [entity](const bool& v) mutable {
-            entity.GetComponent<RigidBodyComponent>().lock_rotation_x = v;
-          });
-    }
     ImGui::SameLine();
     ImGui::Checkbox("Y##fr", &component.lock_rotation_y);
-    if (s_command_stack) {
-      static editor::UndoTracker<bool> tracker;
-      tracker.Track(
-          *s_command_stack, "Toggle Freeze Rotation Y",
-          component.lock_rotation_y, [entity](const bool& v) mutable {
-            entity.GetComponent<RigidBodyComponent>().lock_rotation_y = v;
-          });
-    }
     ImGui::SameLine();
     ImGui::Checkbox("Z##fr", &component.lock_rotation_z);
-    if (s_command_stack) {
-      static editor::UndoTracker<bool> tracker;
-      tracker.Track(
-          *s_command_stack, "Toggle Freeze Rotation Z",
-          component.lock_rotation_z, [entity](const bool& v) mutable {
-            entity.GetComponent<RigidBodyComponent>().lock_rotation_z = v;
-          });
-    }
 
     ImGui::TreePop();
   }
@@ -1599,6 +1375,14 @@ std::vector<std::type_index>& RegistryOrder() {
 }  // namespace
 
 void ComponentUiRegistry::Install(std::type_index type, ComponentDesc desc) {
+  // Without its registry entry a component's edits record no undo step, and
+  // nothing else would say so. The id is the one inspector entry with none.
+  if (!desc.type && type != std::type_index(typeid(IdComponent))) {
+    LOG_WARN(
+        "Inspector component '{}' is not in the component registry, so its "
+        "edits cannot be undone",
+        desc.display_name);
+  }
   auto& map = RegistryMap();
   auto& order = RegistryOrder();
   if (!map.contains(type)) {
@@ -1666,89 +1450,29 @@ void RenderComponentImGui(AudioSourceComponent& component, Entity entity) {
 
   ImGui::SliderFloat(PrefixLabel("Volume").c_str(), &component.volume, 0.0f,
                      1.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<float> tracker;
-    tracker.Track(*s_command_stack, "Change Volume", component.volume,
-                  [entity](const float& v) mutable {
-                    entity.GetComponent<AudioSourceComponent>().volume = v;
-                  });
-  }
 
   ImGui::SliderFloat(PrefixLabel("Pitch").c_str(), &component.pitch, 0.1f,
                      3.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<float> tracker;
-    tracker.Track(*s_command_stack, "Change Pitch", component.pitch,
-                  [entity](const float& v) mutable {
-                    entity.GetComponent<AudioSourceComponent>().pitch = v;
-                  });
-  }
 
   ImGui::SliderFloat(PrefixLabel("Spatial Blend").c_str(),
                      &component.spatial_blend, 0.0f, 1.0f,
                      component.spatial_blend < 0.01f
                          ? "2D"
                          : (component.spatial_blend > 0.99f ? "3D" : "%.2f"));
-  if (s_command_stack) {
-    static editor::UndoTracker<float> tracker;
-    tracker.Track(*s_command_stack, "Change Spatial Blend",
-                  component.spatial_blend, [entity](const float& v) mutable {
-                    entity.GetComponent<AudioSourceComponent>().spatial_blend =
-                        v;
-                  });
-  }
 
   ImGui::Checkbox(PrefixLabel("Loop").c_str(), &component.loop);
-  if (s_command_stack) {
-    static editor::UndoTracker<bool> tracker;
-    tracker.Track(*s_command_stack, "Toggle Loop", component.loop,
-                  [entity](const bool& v) mutable {
-                    entity.GetComponent<AudioSourceComponent>().loop = v;
-                  });
-  }
 
   ImGui::Checkbox(PrefixLabel("Play On Start").c_str(),
                   &component.play_on_start);
-  if (s_command_stack) {
-    static editor::UndoTracker<bool> tracker;
-    tracker.Track(*s_command_stack, "Toggle Play On Start",
-                  component.play_on_start, [entity](const bool& v) mutable {
-                    entity.GetComponent<AudioSourceComponent>().play_on_start =
-                        v;
-                  });
-  }
 
   ImGui::Checkbox(PrefixLabel("Mute").c_str(), &component.mute);
-  if (s_command_stack) {
-    static editor::UndoTracker<bool> tracker;
-    tracker.Track(*s_command_stack, "Toggle Mute", component.mute,
-                  [entity](const bool& v) mutable {
-                    entity.GetComponent<AudioSourceComponent>().mute = v;
-                  });
-  }
 
   if (component.spatial_blend > 0.0f) {
     ImGui::DragFloat(PrefixLabel("Min Distance").c_str(),
                      &component.min_distance, 0.1f, 0.0f, 1000.0f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(*s_command_stack, "Change Min Distance",
-                    component.min_distance, [entity](const float& v) mutable {
-                      entity.GetComponent<AudioSourceComponent>().min_distance =
-                          v;
-                    });
-    }
 
     ImGui::DragFloat(PrefixLabel("Max Distance").c_str(),
                      &component.max_distance, 1.0f, 0.0f, 10000.0f);
-    if (s_command_stack) {
-      static editor::UndoTracker<float> tracker;
-      tracker.Track(*s_command_stack, "Change Max Distance",
-                    component.max_distance, [entity](const float& v) mutable {
-                      entity.GetComponent<AudioSourceComponent>().max_distance =
-                          v;
-                    });
-    }
   }
 
   // Preview buttons
@@ -1792,76 +1516,23 @@ void RenderComponentImGui(SpriteRendererComponent& component, Entity entity) {
     return;
   }
 
-  // Sprite asset picker
-  {
-    AssetHandle prev_handle = component.sprite_handle_;
-    if (AssetDropField("Sprite", AssetType::Sprite, component.sprite_handle_)) {
-      if (s_command_stack) {
-        AssetHandle new_handle = component.sprite_handle_;
-        s_command_stack->Execute(
-            std::make_unique<editor::PropertyCommand<AssetHandle>>(
-                "Change Sprite",
-                [entity](const AssetHandle& v) mutable {
-                  entity.GetComponent<SpriteRendererComponent>()
-                      .sprite_handle_ = v;
-                },
-                prev_handle, new_handle));
-      }
-    }
-  }
+  AssetDropField("Sprite", AssetType::Sprite, component.sprite_handle_);
 
   // Visual properties
   ImGui::Checkbox(PrefixLabel("Flip X").c_str(), &component.flip_x_);
-  if (s_command_stack) {
-    static editor::UndoTracker<bool> tracker;
-    tracker.Track(*s_command_stack, "Toggle Flip X", component.flip_x_,
-                  [entity](const bool& v) mutable {
-                    entity.GetComponent<SpriteRendererComponent>().flip_x_ = v;
-                  });
-  }
 
   ImGui::SameLine();
   ImGui::Checkbox("Flip Y", &component.flip_y_);
-  if (s_command_stack) {
-    static editor::UndoTracker<bool> tracker;
-    tracker.Track(*s_command_stack, "Toggle Flip Y", component.flip_y_,
-                  [entity](const bool& v) mutable {
-                    entity.GetComponent<SpriteRendererComponent>().flip_y_ = v;
-                  });
-  }
 
   ImGui::ColorEdit4(PrefixLabel("Tint").c_str(), &component.tint_.r);
-  if (s_command_stack) {
-    static editor::UndoTracker<glm::vec4> tracker;
-    tracker.Track(*s_command_stack, "Change Sprite Tint", component.tint_,
-                  [entity](const glm::vec4& v) mutable {
-                    entity.GetComponent<SpriteRendererComponent>().tint_ = v;
-                  });
-  }
 
   int sort = component.sort_layer_;
   if (ImGui::InputInt(PrefixLabel("Sort Layer").c_str(), &sort)) {
     component.sort_layer_ = static_cast<uint8_t>(std::clamp(sort, 0, 255));
   }
-  if (s_command_stack) {
-    static editor::UndoTracker<int> tracker;
-    tracker.Track(*s_command_stack, "Change Sort Layer",
-                  static_cast<int>(component.sort_layer_),
-                  [entity](const int& v) mutable {
-                    entity.GetComponent<SpriteRendererComponent>().sort_layer_ =
-                        static_cast<uint8_t>(std::clamp(v, 0, 255));
-                  });
-  }
 
   ImGui::DragFloat2(PrefixLabel("Pivot").c_str(), &component.pivot_.x, 0.01f,
                     0.0f, 1.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<glm::vec2> tracker;
-    tracker.Track(*s_command_stack, "Change Pivot", component.pivot_,
-                  [entity](const glm::vec2& v) mutable {
-                    entity.GetComponent<SpriteRendererComponent>().pivot_ = v;
-                  });
-  }
 
   ImGui::TreePop();
 }
@@ -1884,92 +1555,27 @@ void RenderComponentImGui(BillboardRendererComponent& component,
     return;
   }
 
-  {
-    AssetHandle prev_handle = component.texture_handle;
-    if (AssetDropField("Texture", AssetType::Texture,
-                       component.texture_handle)) {
-      component.cached_texture = nullptr;
-      component.cached_descriptor = nullptr;
-      component.bound_handle = AssetHandle{};
-      if (s_command_stack) {
-        AssetHandle new_handle = component.texture_handle;
-        s_command_stack->Execute(
-            std::make_unique<editor::PropertyCommand<AssetHandle>>(
-                "Change Billboard Texture",
-                [entity](const AssetHandle& v) mutable {
-                  auto& b =
-                      entity.GetComponent<BillboardRendererComponent>();
-                  b.texture_handle = v;
-                  b.cached_texture = nullptr;
-                  b.cached_descriptor = nullptr;
-                  b.bound_handle = AssetHandle{};
-                },
-                prev_handle, new_handle));
-      }
-    }
+  if (AssetDropField("Texture", AssetType::Texture, component.texture_handle)) {
+    component.cached_texture = nullptr;
+    component.cached_descriptor = nullptr;
+    component.bound_handle = AssetHandle{};
   }
 
   ImGui::DragFloat2(PrefixLabel("Size").c_str(), &component.size.x, 1.0f,
                     1.0f, 4096.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<glm::vec2> tracker;
-    tracker.Track(*s_command_stack, "Change Billboard Size", component.size,
-                  [entity](const glm::vec2& v) mutable {
-                    entity.GetComponent<BillboardRendererComponent>().size = v;
-                  });
-  }
 
   ImGui::DragFloat(PrefixLabel("Min Size").c_str(), &component.min_size, 0.01f,
                    0.0f, 100.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<float> tracker;
-    tracker.Track(*s_command_stack, "Change Billboard Min Size",
-                  component.min_size, [entity](const float& v) mutable {
-                    entity.GetComponent<BillboardRendererComponent>().min_size =
-                        v;
-                  });
-  }
 
   ImGui::DragFloat(PrefixLabel("Max Size").c_str(), &component.max_size, 0.01f,
                    0.0f, 100.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<float> tracker;
-    tracker.Track(*s_command_stack, "Change Billboard Max Size",
-                  component.max_size, [entity](const float& v) mutable {
-                    entity.GetComponent<BillboardRendererComponent>().max_size =
-                        v;
-                  });
-  }
 
   ImGui::DragFloat2(PrefixLabel("Pivot").c_str(), &component.pivot.x, 0.01f,
                     0.0f, 1.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<glm::vec2> tracker;
-    tracker.Track(*s_command_stack, "Change Billboard Pivot", component.pivot,
-                  [entity](const glm::vec2& v) mutable {
-                    entity.GetComponent<BillboardRendererComponent>().pivot = v;
-                  });
-  }
 
   ImGui::ColorEdit4(PrefixLabel("Tint").c_str(), &component.tint.r);
-  if (s_command_stack) {
-    static editor::UndoTracker<glm::vec4> tracker;
-    tracker.Track(*s_command_stack, "Change Billboard Tint", component.tint,
-                  [entity](const glm::vec4& v) mutable {
-                    entity.GetComponent<BillboardRendererComponent>().tint = v;
-                  });
-  }
 
   ImGui::InputInt(PrefixLabel("Sort Layer").c_str(), &component.sort_layer);
-  if (s_command_stack) {
-    static editor::UndoTracker<int32_t> tracker;
-    tracker.Track(*s_command_stack, "Change Billboard Sort Layer",
-                  component.sort_layer,
-                  [entity](const int32_t& v) mutable {
-                    entity.GetComponent<BillboardRendererComponent>()
-                        .sort_layer = v;
-                  });
-  }
 
   const char* occlusion_names[] = {"Disabled", "Faded", "Always Visible"};
   int occlusion_idx = static_cast<int>(component.occlusion);
@@ -1989,6 +1595,133 @@ void RenderAddComponentImGui_BillboardRendererComponent(Entity entity) {
   if (ImGui::MenuItem("Billboard Renderer") &&
       !entity.HasComponent<BillboardRendererComponent>()) {
     entity.AddComponent<BillboardRendererComponent>();
+  }
+}
+
+static std::function<void(AssetHandle)> s_open_particle_effect;
+
+void SetOpenParticleEffectCallback(std::function<void(AssetHandle)> callback) {
+  s_open_particle_effect = std::move(callback);
+}
+
+void RenderComponentImGui(ParticleEmitterComponent& component, Entity entity) {
+  bool visible = true;
+  if (!editor::ui::section::ClosableTreeNode("Particle Emitter", &visible)) {
+    if (!visible) {
+      entity.RemoveComponent<ParticleEmitterComponent>();
+      visible = true;
+    }
+    return;
+  }
+
+  AssetDropField("Effect", AssetType::ParticleEffect, component.effect);
+
+  // Every setting of the effect itself lives in the asset.
+  if (component.effect.IsValid()) {
+    if (s_open_particle_effect &&
+        ImGui::Button(ICON_LC_SPARKLES "  Edit Effect", ImVec2(-1, 0))) {
+      s_open_particle_effect(component.effect);
+    }
+  } else {
+    ImGui::TextDisabled("Drop a particle effect here.");
+  }
+
+  ImGui::Checkbox(PrefixLabel("Play On Start").c_str(),
+                  &component.play_on_start);
+
+  ImGui::DragFloat(PrefixLabel("Rate Scale").c_str(), &component.rate_scale,
+                   0.01f, 0.0f, 100.0f);
+
+  ImGui::ColorEdit4(PrefixLabel("Tint").c_str(), &component.tint.x);
+
+  ImGui::TreePop();
+}
+
+void RenderAddComponentImGui_ParticleEmitterComponent(Entity entity) {
+  if (ImGui::MenuItem("Particle Emitter") &&
+      !entity.HasComponent<ParticleEmitterComponent>()) {
+    entity.AddComponent<ParticleEmitterComponent>();
+  }
+}
+
+void RenderComponentImGui(LineRendererComponent& component, Entity entity) {
+  bool visible = true;
+  if (!editor::ui::section::ClosableTreeNode("Line Renderer", &visible)) {
+    if (!visible) {
+      entity.RemoveComponent<LineRendererComponent>();
+      visible = true;
+    }
+    return;
+  }
+
+  ImGui::Checkbox(PrefixLabel("Enabled").c_str(), &component.enabled);
+  ImGui::Checkbox(PrefixLabel("World Space").c_str(), &component.world_space);
+  ImGui::Checkbox(PrefixLabel("Loop").c_str(), &component.loop);
+  ImGui::DragFloat(PrefixLabel("Width").c_str(), &component.width, 0.005f, 0.0f,
+                   100.0f);
+  ImGui::ColorEdit4(PrefixLabel("Tint").c_str(), &component.tint.x);
+  AssetDropField("Texture", AssetType::Texture, component.texture);
+  ImGui::DragFloat(PrefixLabel("Texture Tiling").c_str(),
+                   &component.texture_tiling, 0.01f, 0.0f, 1000.0f);
+  if (ImGui::IsItemHovered()) {
+    ImGui::SetTooltip(
+        "World units per repeat of the texture. 0 stretches it once over "
+        "the whole line.");
+  }
+  int blend = static_cast<int>(component.blend_mode);
+  if (ImGui::Combo(PrefixLabel("Blend Mode").c_str(), &blend,
+                   "Alpha\0Additive\0Premultiplied\0")) {
+    component.blend_mode = static_cast<ParticleBlendMode>(blend);
+  }
+  ImGui::DragFloat(PrefixLabel("Glow").c_str(), &component.glow, 0.005f, 0.0f,
+                   1.0f);
+  if (ImGui::IsItemHovered()) {
+    ImGui::SetTooltip(
+        "Share of the color the line sends to bloom when bloom is "
+        "Selective.");
+  }
+
+  float editor_width = ImGui::GetContentRegionAvail().x;
+  ImGui::TextDisabled("Width over length");
+  editor::CurveEditor("##line_width", component.width_over_length,
+                      ImVec2(editor_width, 80.0f));
+  ImGui::TextDisabled("Color over length");
+  editor::GradientEditor("##line_color", component.color_over_length,
+                         editor_width);
+
+  if (ImGui::TreeNode("Points")) {
+    int remove = -1;
+    for (size_t i = 0; i < component.points.size(); i++) {
+      ImGui::PushID(static_cast<int>(i));
+      ImGui::SetNextItemWidth(-ImGui::GetFrameHeight() -
+                              ImGui::GetStyle().ItemSpacing.x);
+      ImGui::DragFloat3("##point", &component.points[i].x, 0.01f);
+      ImGui::SameLine();
+      if (ImGui::SmallButton("X")) {
+        remove = static_cast<int>(i);
+      }
+      ImGui::PopID();
+    }
+    if (remove >= 0) {
+      component.points.erase(component.points.begin() + remove);
+    }
+    if (ImGui::Button("Add Point")) {
+      glm::vec3 next =
+          component.points.empty()
+              ? glm::vec3(0.0f)
+              : component.points.back() + glm::vec3(0.0f, 0.0f, 1.0f);
+      component.points.push_back(next);
+    }
+    ImGui::TreePop();
+  }
+
+  ImGui::TreePop();
+}
+
+void RenderAddComponentImGui_LineRendererComponent(Entity entity) {
+  if (ImGui::MenuItem("Line Renderer") &&
+      !entity.HasComponent<LineRendererComponent>()) {
+    entity.AddComponent<LineRendererComponent>();
   }
 }
 
@@ -2144,42 +1877,14 @@ void RenderComponentImGui(ReverbZoneComponent& component, Entity entity) {
 
   ImGui::DragFloat(PrefixLabel("Radius").c_str(), &component.radius, 0.5f, 0.1f,
                    1000.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<float> tracker;
-    tracker.Track(*s_command_stack, "Change Reverb Radius", component.radius,
-                  [entity](const float& v) mutable {
-                    entity.GetComponent<ReverbZoneComponent>().radius = v;
-                  });
-  }
 
   ImGui::DragFloat(PrefixLabel("Delay (ms)").c_str(), &component.delay_ms, 5.0f,
                    10.0f, 2000.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<float> tracker;
-    tracker.Track(*s_command_stack, "Change Reverb Delay", component.delay_ms,
-                  [entity](const float& v) mutable {
-                    entity.GetComponent<ReverbZoneComponent>().delay_ms = v;
-                  });
-  }
 
   ImGui::SliderFloat(PrefixLabel("Decay").c_str(), &component.decay, 0.0f,
                      1.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<float> tracker;
-    tracker.Track(*s_command_stack, "Change Reverb Decay", component.decay,
-                  [entity](const float& v) mutable {
-                    entity.GetComponent<ReverbZoneComponent>().decay = v;
-                  });
-  }
 
   ImGui::SliderFloat(PrefixLabel("Wet").c_str(), &component.wet, 0.0f, 1.0f);
-  if (s_command_stack) {
-    static editor::UndoTracker<float> tracker;
-    tracker.Track(*s_command_stack, "Change Reverb Wet", component.wet,
-                  [entity](const float& v) mutable {
-                    entity.GetComponent<ReverbZoneComponent>().wet = v;
-                  });
-  }
 
   if (component.active_) {
     ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "Active");
@@ -2256,8 +1961,8 @@ void InitializeEditorComponents() {
   ComponentUiRegistry::Register<BehaviorsComponent>(
       "C# Script", "Scripting", RenderComponentImGui,
       RenderAddComponentImGui_BehaviorsComponent,
-      RenderModalComponentImGui_BehaviorsComponent,
-      ICON_LC_CODE, 25);
+      RenderModalComponentImGui_BehaviorsComponent, ICON_LC_CODE, 25,
+      /*frames_itself=*/true);
   ComponentUiRegistry::Register<BoxColliderComponent>(
       "Box Collider", "Physics", RenderComponentImGui,
       RenderAddComponentImGui_BoxColliderComponent, nullptr,
@@ -2325,6 +2030,14 @@ void InitializeEditorComponents() {
       "Billboard Text", "Rendering", RenderComponentImGui,
       RenderAddComponentImGui_BillboardTextComponent, nullptr,
       ICON_LC_TYPE, 35);
+  ComponentUiRegistry::Register<ParticleEmitterComponent>(
+      "Particle Emitter", "Rendering", RenderComponentImGui,
+      RenderAddComponentImGui_ParticleEmitterComponent, nullptr,
+      ICON_LC_SPARKLES, 35);
+  ComponentUiRegistry::Register<LineRendererComponent>(
+      "Line Renderer", "Rendering", RenderComponentImGui,
+      RenderAddComponentImGui_LineRendererComponent, nullptr, ICON_LC_SPLINE,
+      35);
   ComponentUiRegistry::Register<ReverbZoneComponent>(
       "Reverb Zone", "Audio", RenderComponentImGui,
       RenderAddComponentImGui_ReverbZoneComponent, nullptr,
@@ -2343,15 +2056,15 @@ void RenderExistingComponents(Entity entity) {
       continue;
     }
 
-    section::BeginDrawerFrame();
-    section::ResetHeaderState();
-    section::SetNextHeaderIcon(desc.icon.empty() ? nullptr
-                                                 : desc.icon.c_str());
-    desc.RenderSelf(entity);
-    section::SetNextHeaderIcon(nullptr);
-
-    const section::HeaderState state = section::GetHeaderState();
-    section::EndDrawerFrame(state.header_bottom_y, state.open);
+    auto draw = [&] {
+      ObserveComponent(entity, desc.type, [&] { desc.RenderSelf(entity); });
+    };
+    if (desc.frames_itself) {
+      draw();
+      continue;
+    }
+    section::DrawerSection(desc.icon.empty() ? nullptr : desc.icon.c_str(),
+                           draw);
   }
 }
 
@@ -2373,9 +2086,9 @@ std::string_view GetEntityIcon(Entity entity) {
 
 void RenderModals(Entity entity) {
   for (const std::type_index& ti : RegistryOrder()) {
-    std::function<void(Entity)> fn = RegistryMap().at(ti).RenderModal;
-    if (fn) {
-      fn(entity);
+    const ComponentDesc& desc = RegistryMap().at(ti);
+    if (desc.RenderModal) {
+      ObserveComponent(entity, desc.type, [&] { desc.RenderModal(entity); });
     }
   }
 }
@@ -2440,7 +2153,7 @@ void RenderAddPopup(Entity entity) {
       if (name_lower.find(filter_lower) != std::string::npos ||
           group_lower.find(filter_lower) != std::string::npos) {
         stage_icon(desc);
-        desc.RenderAdd(entity);
+        ObserveComponent(entity, desc.type, [&] { desc.RenderAdd(entity); });
       }
     }
   } else {
@@ -2465,7 +2178,8 @@ void RenderAddPopup(Entity entity) {
           const auto& desc = RegistryMap().at(ti_o);
           if (desc.group == group.name && desc.RenderAdd) {
             stage_icon(desc);
-            desc.RenderAdd(entity);
+            ObserveComponent(entity, desc.type,
+                             [&] { desc.RenderAdd(entity); });
           }
         }
         ImGui::EndMenu();
@@ -2782,6 +2496,65 @@ void InitializeScriptFieldRenderers() {
         }
         return changed;
       });
+
+  // Asset wrapper fields: a read-only name box that takes a dropped asset of
+  // the right type, with a button to clear it.
+  auto set_asset_render = [&set_render](const char* class_name,
+                                        AssetType asset_type) {
+    std::string mono_type = std::string("WieselEngine.") + class_name;
+    set_render(mono_type.c_str(),
+               [class_name, asset_type](MonoObject* obj, MonoClassField* field,
+                                        MonoProperty* prop,
+                                        const std::string& label) -> bool {
+                 MonoObject* wrapper = nullptr;
+                 mono_field_get_value(obj, field, &wrapper);
+                 std::string current =
+                     ScriptFieldTypeRegistry::GetAssetHandle(wrapper);
+                 std::string display = "(None)";
+                 if (!current.empty()) {
+                   const auto* meta = Engine::asset_manager().GetMetadata(
+                       AssetHandle::FromString(current));
+                   if (meta) {
+                     display = meta->name;
+                   }
+                 }
+                 ImGui::InputText(label.c_str(), &display,
+                                  ImGuiInputTextFlags_ReadOnly);
+
+                 // A fresh wrapper each time, so a field the script left null works.
+                 auto set_handle = [&](const std::string& handle) {
+                   MonoObject* replacement =
+                       ScriptFieldTypeRegistry::CreateAssetWrapper(class_name,
+                                                                   handle);
+                   if (!replacement) {
+                     return false;
+                   }
+                   mono_field_set_value(obj, field, replacement);
+                   return true;
+                 };
+
+                 bool changed = false;
+                 if (ImGui::BeginDragDropTarget()) {
+                   AssetHandle dropped = AcceptAssetDragDrop(asset_type);
+                   if (dropped.IsValid()) {
+                     changed = set_handle(dropped.ToString());
+                   }
+                   ImGui::EndDragDropTarget();
+                 }
+                 if (!current.empty()) {
+                   ImGui::SameLine();
+                   std::string clear_id = "X##clear_" + label;
+                   if (ImGui::SmallButton(clear_id.c_str())) {
+                     // An empty handle reads as "nothing assigned" in scripts.
+                     return set_handle("");
+                   }
+                 }
+                 return changed;
+               });
+  };
+  set_asset_render("ParticleEffect", AssetType::ParticleEffect);
+  set_asset_render("Model", AssetType::Model);
+  set_asset_render("Material", AssetType::Material);
 
   set_render("WieselEngine.Font",
       [](MonoObject* obj, MonoClassField* field, MonoProperty* prop,

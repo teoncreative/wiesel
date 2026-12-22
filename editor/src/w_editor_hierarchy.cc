@@ -40,6 +40,28 @@ static bool RenderAddEntityMenu(Scene& scene, Entity entity, bool& dirty,
   return false;
 }
 
+// Renames through the registry, which makes it an undo step.
+static void Rename(Entity entity, const char* name, CommandStack& commands) {
+  const ComponentType* tag = ComponentRegistry::Find<TagComponent>();
+  auto before = ComponentRegistry::Serialize(entity, *tag);
+  entity.GetComponent<TagComponent>().name = name;
+  if (auto command =
+          ComponentCommand::ForChange(entity, *tag, std::move(before))) {
+    commands.Execute(std::move(command));
+  }
+}
+
+// Where a dragged entity would land, drawn once every row is down so that
+// later rows cannot paint over it.
+struct DropHint {
+  bool active = false;
+  bool outline = false;  // around the row; otherwise a line from a to b
+  ImVec2 a;
+  ImVec2 b;
+};
+
+static DropHint s_drop_hint;
+
 // Check if an entity or any of its descendants match the search filter.
 static bool EntityMatchesSearch(Entity& entity,
                                 const std::string& filter) {
@@ -90,7 +112,7 @@ void EditorLayer::RenderEntity(Entity& entity, int depth,
                          ImGuiInputTextFlags_EnterReturnsTrue |
                              ImGuiInputTextFlags_AutoSelectAll)) {
       if (rename_entity_buf_[0] != '\0') {
-        tag_component.name = rename_entity_buf_;
+        Rename(entity, rename_entity_buf_, command_stack_);
         scene_dirty_ = true;
       }
       renaming_entity_ = {};
@@ -105,7 +127,7 @@ void EditorLayer::RenderEntity(Entity& entity, int depth,
       ImGui::SetKeyboardFocusHere(-1);
     } else if (ImGui::IsItemDeactivated() && renaming_entity_) {
       if (rename_entity_buf_[0] != '\0') {
-        tag_component.name = rename_entity_buf_;
+        Rename(entity, rename_entity_buf_, command_stack_);
         scene_dirty_ = true;
       }
       renaming_entity_ = {};
@@ -138,6 +160,8 @@ void EditorLayer::RenderEntity(Entity& entity, int depth,
     ImGui::SetNextItemOpen(true);
   }
 
+  // Where this row's label starts, which is how deep it sits.
+  const float row_x = ImGui::GetCursorScreenPos().x;
   bool node_open = ui::row::HierarchyRow(label.c_str(), flags);
 
   // Scroll to selected entity when requested (e.g., after viewport click)
@@ -184,15 +208,51 @@ void EditorLayer::RenderEntity(Entity& entity, int depth,
     ImGui::EndDragDropSource();
   }
 
-  // Drag & drop target: drop ON entity to make it a child
+  // Drag & drop target. The middle of a row takes the entity as a child. The
+  // thin bands at its edges place it next to the row instead, which is also
+  // the way out of a parent: drop at the edge of a row on the level wanted.
+  // TOCHECK: written without running the editor.
   if (ImGui::BeginDragDropTarget()) {
-    if (const ImGuiPayload* payload =
-            ImGui::AcceptDragDropPayload("SceneHierarchy Entity")) {
-      HierarchyDragPayload* drop_data =
-          static_cast<HierarchyDragPayload*>(payload->Data);
-      hierarchy_data_.move_from = drop_data->entity_ref;
-      hierarchy_data_.move_to = entity.ToRef();
-      hierarchy_data_.bottom_part = false;
+    const ImVec2 row_min = ImGui::GetItemRectMin();
+    const ImVec2 row_max = ImGui::GetItemRectMax();
+    const float band = (row_max.y - row_min.y) * 0.25f;
+    const float mouse_y = ImGui::GetMousePos().y;
+    EntityPlacement placement = EntityPlacement::LastChild;
+    float line_x = row_x;
+    if (mouse_y < row_min.y + band) {
+      placement = EntityPlacement::Before;
+    } else if (mouse_y > row_max.y - band) {
+      // Below an open parent comes its first child, so that is what the gap
+      // under it means.
+      bool into_parent = has_children && node_open;
+      placement =
+          into_parent ? EntityPlacement::FirstChild : EntityPlacement::After;
+      if (into_parent) {
+        line_x += ImGui::GetStyle().IndentSpacing;
+      }
+    }
+    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(
+            "SceneHierarchy Entity",
+            ImGuiDragDropFlags_AcceptBeforeDelivery |
+                ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
+      s_drop_hint.active = true;
+      s_drop_hint.outline = placement == EntityPlacement::LastChild;
+      if (s_drop_hint.outline) {
+        s_drop_hint.a = row_min;
+        s_drop_hint.b = row_max;
+      } else {
+        float line_y =
+            placement == EntityPlacement::Before ? row_min.y : row_max.y;
+        s_drop_hint.a = ImVec2(line_x, line_y);
+        s_drop_hint.b = ImVec2(row_max.x, line_y);
+      }
+      if (payload->IsDelivery()) {
+        HierarchyDragPayload* drop_data =
+            static_cast<HierarchyDragPayload*>(payload->Data);
+        hierarchy_data_.move_from = drop_data->entity_ref;
+        hierarchy_data_.move_to = entity.ToRef();
+        hierarchy_data_.placement = placement;
+      }
     }
     ImGui::EndDragDropTarget();
   }
@@ -295,6 +355,7 @@ void EditorLayer::RenderSceneHierarchyPanel() {
       ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
                           ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 
+      s_drop_hint.active = false;
       const auto& loaded_scenes = Engine::scene_manager().GetLoadedScenes();
       for (size_t scene_idx = 0; scene_idx < loaded_scenes.size();
            ++scene_idx) {
@@ -348,6 +409,17 @@ void EditorLayer::RenderSceneHierarchyPanel() {
       // Pop the zero-Y ItemSpacing pushed above the scene loop.
       ImGui::PopStyleVar();
 
+      if (s_drop_hint.active) {
+        ImDrawList* draw_list = ImGui::GetWindowDrawList();
+        ImU32 color = ImGui::GetColorU32(ImGuiCol_DragDropTarget);
+        if (s_drop_hint.outline) {
+          draw_list->AddRect(s_drop_hint.a, s_drop_hint.b, color, 0.0f, 0,
+                             2.0f);
+        } else {
+          draw_list->AddLine(s_drop_hint.a, s_drop_hint.b, color, 2.0f);
+        }
+      }
+
       UpdateHierarchyOrder();
 
       ImVec2 avail = ImGui::GetContentRegionAvail();
@@ -358,16 +430,18 @@ void EditorLayer::RenderSceneHierarchyPanel() {
                   ImGui::AcceptDragDropPayload("SceneHierarchy Entity")) {
             HierarchyDragPayload* drop_data =
                 static_cast<HierarchyDragPayload*>(payload->Data);
-            if (drop_data->entity_ref) {
-              // We gonna unparent the entity
-              Entity target_entity = drop_data->entity_ref.Resolve();
-              if (target_entity) {
-                Entity parent_entity = target_entity.GetParent();
-                if (parent_entity) {
-                  Scene* scene = parent_entity.GetScene();
-                  scene->UnlinkEntities(parent_entity,
-                                             target_entity);
-                  scene_dirty_ = true;
+            // Below everything: out of its parent, after the last root.
+            Entity dropped = drop_data->entity_ref.Resolve();
+            if (dropped) {
+              Scene* scene = dropped.GetScene();
+              for (entt::entity handle :
+                   scene->GetSceneHierarchy() | std::views::reverse) {
+                Entity last_root{handle, scene};
+                if (!last_root.GetParent()) {
+                  hierarchy_data_.move_from = drop_data->entity_ref;
+                  hierarchy_data_.move_to = last_root.ToRef();
+                  hierarchy_data_.placement = EntityPlacement::After;
+                  break;
                 }
               }
             }
@@ -416,43 +490,30 @@ void EditorLayer::RenderSceneHierarchyPanel() {
 void EditorLayer::UpdateHierarchyOrder() {
   Entity from_entity = hierarchy_data_.move_from.Resolve();
   Entity to_entity = hierarchy_data_.move_to.Resolve();
+  EntityPlacement placement = hierarchy_data_.placement;
+  hierarchy_data_ = {};
   if (!from_entity || !to_entity) {
     return;
   }
-  Scene* from_scene = from_entity.GetScene();
-  Scene* to_scene = to_entity.GetScene();
 
-  // Cross-scene move: transfer entity to the target scene
-  if (from_scene != to_scene) {
-    Entity moved =
+  HierarchySpot before = HierarchySpot::Of(from_entity);
+
+  // Across scenes the entity moves to the target's scene first.
+  Scene* to_scene = to_entity.GetScene();
+  if (from_entity.GetScene() != to_scene) {
+    from_entity =
         Engine::scene_manager().MoveEntityToScene(from_entity, to_scene);
-    if (moved) {
-      to_scene->LinkEntities(hierarchy_data_.move_to, moved.handle());
-    }
-  } else {
-    // Same-scene move
-    if (hierarchy_data_.bottom_part) {
-      // Reorder in hierarchy
-      if (from_entity.parent_handle() != entt::null) {
-        from_scene->UnlinkEntities(from_entity.parent_handle(),
-                                   hierarchy_data_.move_from);
-      }
-      auto& hierarchy = to_scene->GetSceneHierarchy();
-      std::erase(hierarchy, hierarchy_data_.move_from);
-      auto insert_pos =
-          std::ranges::find(hierarchy, hierarchy_data_.move_to) + 1;
-      if (hierarchy.end() < insert_pos) {
-        hierarchy.push_back(hierarchy_data_.move_from);
-      } else {
-        hierarchy.insert(insert_pos, hierarchy_data_.move_from);
-      }
-    } else {
-      from_scene->LinkEntities(hierarchy_data_.move_to,
-                               hierarchy_data_.move_from);
+    if (!from_entity) {
+      return;
     }
   }
-  hierarchy_data_.move_from = kInvalidEntityRef;
-  hierarchy_data_.move_to = kInvalidEntityRef;
+  to_scene->PlaceEntity(from_entity.handle(), to_entity.handle(), placement);
+
+  // A drop that leaves the entity where it was is no undo step.
+  if (auto command = HierarchyMoveCommand::ForMove(from_entity, before)) {
+    command_stack_.Execute(std::move(command));
+    scene_dirty_ = true;
+  }
 }
 
 }  // namespace wiesel::editor

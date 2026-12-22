@@ -11,11 +11,13 @@
 #include "w_undo.h"
 
 #include <algorithm>
+#include <unordered_set>
 
-#include "scene/w_component_serializer.h"
 #include "scene/w_entity.h"
 #include "scene/w_prefab.h"
+#include "scene/w_scene_manager.h"
 #include "util/w_logger.h"
+#include "w_engine.h"
 
 namespace wiesel::editor {
 
@@ -69,6 +71,13 @@ void CommandStack::Flush() {
 }
 
 void CommandStack::DoExecute(std::unique_ptr<IEditorCommand> cmd) {
+  // A new step ends the redo branch, also when it only extends the current
+  // step: what could be redone was recorded against a state that is gone.
+  int erase_start = current_ + 1;
+  if (erase_start >= 0 && erase_start < static_cast<int>(history_.size())) {
+    history_.erase(history_.begin() + erase_start, history_.end());
+  }
+
   // Try merging with the current command
   if (current_ >= 0 && current_ < static_cast<int>(history_.size())) {
     if (history_[current_]->MergeWith(*cmd)) {
@@ -77,11 +86,6 @@ void CommandStack::DoExecute(std::unique_ptr<IEditorCommand> cmd) {
   }
 
   cmd->Execute();
-
-  int erase_start = current_ + 1;
-  if (erase_start >= 0 && erase_start < static_cast<int>(history_.size())) {
-    history_.erase(history_.begin() + erase_start, history_.end());
-  }
 
   history_.push_back(std::move(cmd));
   current_ = static_cast<int>(history_.size()) - 1;
@@ -116,15 +120,161 @@ IEditorCommand* CommandStack::GetCurrent() const {
   return nullptr;
 }
 
+// --- EntityTarget ---
+
+namespace {
+
+Scene* ResolveThroughEngine(SceneHandle handle) {
+  return handle.Resolve();
+}
+
+SceneResolver s_scene_resolver = ResolveThroughEngine;
+
+}  // namespace
+
+void SetSceneResolver(SceneResolver resolver) {
+  s_scene_resolver = resolver ? resolver : ResolveThroughEngine;
+}
+
+Scene* ResolveScene(SceneHandle handle) {
+  return s_scene_resolver(handle);
+}
+
+EntityTarget::EntityTarget(Entity entity) {
+  if (entity) {
+    scene = entity.GetSceneHandle();
+    id = entity.GetUUID();
+  }
+}
+
+Entity EntityTarget::Resolve() const {
+  Scene* found_scene = ResolveScene(scene);
+  if (!found_scene) {
+    return Entity{};
+  }
+  entt::entity handle = found_scene->FindEntityByUUID(id);
+  return handle != entt::null ? Entity{handle, found_scene} : Entity{};
+}
+
+// --- ComponentCommand ---
+
+std::unique_ptr<ComponentCommand> ComponentCommand::ForChange(
+    Entity entity, const ComponentType& type,
+    std::optional<nlohmann::json> before) {
+  std::optional<nlohmann::json> after =
+      ComponentRegistry::Serialize(entity, type);
+  if (after == before) {
+    return nullptr;
+  }
+
+  auto command = std::make_unique<ComponentCommand>();
+  command->target_ = EntityTarget(entity);
+  command->type_ = &type;
+  if (!before) {
+    command->description_ = "Add " + type.key;
+  } else if (!after) {
+    command->description_ = "Remove " + type.key;
+  } else {
+    // Named after what changed, when that is one or two of its values.
+    std::vector<std::string> changed;
+    if (before->is_object() && after->is_object()) {
+      for (auto it = after->begin(); it != after->end(); ++it) {
+        auto old = before->find(it.key());
+        if (old == before->end() || *old != *it) {
+          changed.push_back(it.key());
+        }
+      }
+      for (auto it = before->begin(); it != before->end(); ++it) {
+        if (!after->contains(it.key())) {
+          changed.push_back(it.key());
+        }
+      }
+    }
+    command->description_ = "Edit " + type.key;
+    if (!changed.empty() && changed.size() <= 2) {
+      command->description_ += ": " + changed[0];
+      if (changed.size() == 2) {
+        command->description_ += ", " + changed[1];
+      }
+    }
+  }
+  command->before_ = std::move(before);
+  command->after_ = std::move(after);
+  return command;
+}
+
+// TOCHECK: a rebuild takes down and recreates what the component owns, a
+// camera's resources or a mesh renderer's descriptors, the way removing and
+// adding it in the inspector does. That has not run on a GPU.
+void ComponentCommand::Apply(const std::optional<nlohmann::json>& saved) {
+  if (Entity entity = target_.Resolve()) {
+    ComponentRegistry::Restore(entity, *type_, saved, entity.GetScene());
+  }
+}
+
+void ComponentCommand::Execute() {
+  if (first_execute_) {
+    first_execute_ = false;
+    return;
+  }
+  Apply(after_);
+}
+
+void ComponentCommand::Undo() {
+  Apply(before_);
+}
+
+// --- ComponentEditRecorder ---
+
+void ComponentEditRecorder::Observe(CommandStack& stack, Entity entity,
+                                    const ComponentType& type,
+                                    const std::function<void()>& draw) {
+  std::optional<nlohmann::json> before =
+      ComponentRegistry::Serialize(entity, type);
+  draw();
+  if (ComponentRegistry::Serialize(entity, type) == before) {
+    return;
+  }
+  EntityTarget target(entity);
+  if (open_.type == &type && open_.target == target) {
+    // The same edit, a frame further on.
+    return;
+  }
+  // Another component changed while one edit was open: that one is over.
+  Record();
+  open_ = {target, &type, std::move(before), &stack};
+}
+
+void ComponentEditRecorder::Commit(bool idle) {
+  if (idle) {
+    Record();
+  }
+}
+
+void ComponentEditRecorder::Record() {
+  OpenEdit edit = std::move(open_);
+  open_ = {};
+  if (!edit.type) {
+    return;
+  }
+  Entity entity = edit.target.Resolve();
+  if (!entity) {
+    return;
+  }
+  if (auto command = ComponentCommand::ForChange(entity, *edit.type,
+                                                 std::move(edit.before))) {
+    edit.stack->Execute(std::move(command));
+  }
+}
+
 // --- TransformCommand ---
 
-TransformCommand::TransformCommand(Scene* scene,
-                                   entt::entity entity, glm::vec3 old_pos,
+TransformCommand::TransformCommand(Entity entity, glm::vec3 old_pos,
                                    glm::vec3 old_rot, glm::vec3 old_scale,
                                    glm::vec3 new_pos, glm::vec3 new_rot,
                                    glm::vec3 new_scale)
-    : scene_(scene->GetHandle()),
-      entity_(entity),
+    : target_(entity),
+      name_(entity ? entity.GetName() : std::string()),
       old_pos_(old_pos),
       old_rot_(old_rot),
       old_scale_(old_scale),
@@ -132,39 +282,34 @@ TransformCommand::TransformCommand(Scene* scene,
       new_rot_(new_rot),
       new_scale_(new_scale) {}
 
-void TransformCommand::Execute() {
-  Scene* s = scene_.Resolve();
-  if (!s || !s->HasEntity(entity_)) {
+void TransformCommand::Apply(const glm::vec3& position,
+                             const glm::vec3& rotation,
+                             const glm::vec3& scale) {
+  Entity entity = target_.Resolve();
+  if (!entity) {
     return;
   }
-  auto& t = s->GetComponent<TransformComponent>(entity_);
-  t.SetPosition(new_pos_);
-  t.SetRotation(new_rot_);
-  t.SetScale(new_scale_);
+  auto& transform = entity.GetComponent<TransformComponent>();
+  transform.SetPosition(position);
+  transform.SetRotation(rotation);
+  transform.SetScale(scale);
+}
+
+void TransformCommand::Execute() {
+  Apply(new_pos_, new_rot_, new_scale_);
 }
 
 void TransformCommand::Undo() {
-  Scene* s = scene_.Resolve();
-  if (!s || !s->HasEntity(entity_)) {
-    return;
-  }
-  auto& t = s->GetComponent<TransformComponent>(entity_);
-  t.SetPosition(old_pos_);
-  t.SetRotation(old_rot_);
-  t.SetScale(old_scale_);
+  Apply(old_pos_, old_rot_, old_scale_);
 }
 
 std::string TransformCommand::GetDescription() const {
-  Scene* s = scene_.Resolve();
-  if (!s || !s->HasEntity(entity_)) {
-    return "Transform";
-  }
-  return "Transform " + s->GetComponent<TagComponent>(entity_).name;
+  return name_.empty() ? "Transform" : "Transform " + name_;
 }
 
 bool TransformCommand::MergeWith(const IEditorCommand& other) {
   auto* o = dynamic_cast<const TransformCommand*>(&other);
-  if (!o || o->entity_ != entity_ || o->scene_ != scene_) {
+  if (!o || !(o->target_ == target_)) {
     return false;
   }
   new_pos_ = o->new_pos_;
@@ -173,64 +318,145 @@ bool TransformCommand::MergeWith(const IEditorCommand& other) {
   return true;
 }
 
+// --- HierarchySpot ---
+
+HierarchySpot HierarchySpot::Of(Entity entity) {
+  Scene* scene = entity.GetScene();
+  EntityPlace place = scene->GetEntityPlace(entity.handle());
+  auto id_of = [scene](entt::entity handle) {
+    return handle != entt::null ? scene->GetComponent<IdComponent>(handle).Id
+                                : urkern::UUID();
+  };
+
+  HierarchySpot spot;
+  spot.scene = scene->GetHandle();
+  spot.parent = id_of(place.parent);
+  spot.previous = id_of(place.previous);
+  spot.next = id_of(place.next);
+  auto& transform = scene->GetComponent<TransformComponent>(entity.handle());
+  spot.position = transform.GetPosition();
+  spot.rotation = transform.GetRotation();
+  spot.scale = transform.GetScale();
+  return spot;
+}
+
+bool HierarchySpot::SamePlace(const HierarchySpot& other) const {
+  return scene == other.scene && parent == other.parent &&
+         previous == other.previous && next == other.next;
+}
+
+bool HierarchySpot::Restore(Scene& scene, entt::entity entity) const {
+  EntityPlace place;
+  place.parent = scene.FindEntityByUUID(parent);
+  place.previous = scene.FindEntityByUUID(previous);
+  place.next = scene.FindEntityByUUID(next);
+  if (!scene.PlaceEntity(entity, place)) {
+    return false;
+  }
+
+  // Reparenting converts the local transform on the way. Going back and forth
+  // must not let that drift, so the values it had here are put back as they
+  // were.
+  auto& transform = scene.GetComponent<TransformComponent>(entity);
+  transform.SetPosition(position);
+  transform.SetRotation(rotation);
+  transform.SetScale(scale);
+  return true;
+}
+
+// --- DeletedEntity ---
+
+DeletedEntity DeletedEntity::Take(Entity entity) {
+  Scene* scene = entity.GetScene();
+  // An Entity reads its links when it is made, and this one may be older
+  // than its children.
+  Entity current{entity.handle(), scene};
+
+  DeletedEntity taken;
+  taken.spot = HierarchySpot::Of(current);
+  taken.tree = Prefab::SerializeEntityTree(current);
+
+  // Whatever points into the tree from outside it.
+  entt::registry& registry = scene->GetRegistry();
+  std::unordered_set<entt::entity> removed;
+  std::vector<entt::entity> open = {current.handle()};
+  while (!open.empty()) {
+    entt::entity handle = open.back();
+    open.pop_back();
+    removed.insert(handle);
+    if (const TreeComponent* tree = registry.try_get<TreeComponent>(handle)) {
+      open.insert(open.end(), tree->children.begin(), tree->children.end());
+    }
+  }
+  for (entt::entity owner : scene->GetSceneHierarchy()) {
+    if (removed.contains(owner)) {
+      continue;
+    }
+    ForEachEntityLink(
+        registry, owner, [&](EntityLinkSlot slot, entt::entity& link) {
+          if (removed.contains(link)) {
+            taken.inbound.push_back({registry.get<IdComponent>(owner).Id, slot,
+                                     registry.get<IdComponent>(link).Id});
+          }
+        });
+  }
+
+  scene->RemoveEntity(current);
+  scene->ProcessDestroyQueue();
+  return taken;
+}
+
+Entity DeletedEntity::Restore(Scene& scene) const {
+  if (!tree.is_object()) {
+    return Entity{};
+  }
+  // The same entities come back, so whatever referred to them still does.
+  Entity root = Prefab::DeserializeEntityTree(scene, tree, EntityIds::Keep);
+  if (!root) {
+    return root;
+  }
+  // Deserializing leaves it last on the root level, which is also where it
+  // stays when its old place no longer exists.
+  spot.Restore(scene, root.handle());
+
+  for (const InboundLink& link : inbound) {
+    entt::entity owner = scene.FindEntityByUUID(link.owner);
+    entt::entity target = scene.FindEntityByUUID(link.target);
+    if (owner == entt::null || target == entt::null) {
+      continue;
+    }
+    ForEachEntityLink(scene.GetRegistry(), owner,
+                      [&](EntityLinkSlot slot, entt::entity& held) {
+                        if (slot == link.slot) {
+                          held = target;
+                        }
+                      });
+  }
+  return Entity{root.handle(), &scene};
+}
+
 // --- EntityCreateCommand ---
 
-EntityCreateCommand::EntityCreateCommand(EntityRef ref)
-    : entity_ref_(ref) {
-  CaptureState();
-}
-
-void EntityCreateCommand::CaptureState() {
-  Entity entity = entity_ref_.Resolve();
-  if (!entity) {
-    // Scene no longer contains the entity or the scene itself is gone
-    return;
-  }
-  uuid_ = entity.GetUUID();
-  name_ = entity.GetName();
-  components_json_ = nlohmann::json::object();
-  ComponentSerializerRegistry::SerializeAll(entity, components_json_);
-
-  Entity parent = entity.GetParent();
-  if (parent) {
-    parent_uuid_ = parent.GetUUID();
-  }
-}
+EntityCreateCommand::EntityCreateCommand(Entity entity)
+    : target_(entity), name_(entity ? entity.GetName() : std::string()) {}
 
 void EntityCreateCommand::Execute() {
   if (first_execute_) {
     first_execute_ = false;
-    // This command is designed to be added after the entity was created
-    // Check prevents adding the entity twice
     return;
   }
-  Scene* scene = entity_ref_.ResolveScene();
-  if (!scene) {
-    // Scene is gone
-    return;
-  }
-  // Create a new entity and update the ref as well
-  Entity entity = scene->CreateEntityWithUUID(uuid_, name_);
-  entity_ref_ = entity.ToRef();
-  ComponentSerializerRegistry::DeserializeAll(entity, components_json_, scene);
-
-  // Attach to parent if given
-  if (!parent_uuid_.IsNil()) {
-    entt::entity parent = scene->FindEntityByUUID(parent_uuid_);
-    if (parent != entt::null) {
-      scene->LinkEntities(parent, entity, false);
-    }
+  if (Scene* scene = ResolveScene(target_.scene)) {
+    removed_.Restore(*scene);
   }
 }
 
 void EntityCreateCommand::Undo() {
-  CaptureState();
-  Entity entity = entity_ref_.Resolve();
-  if (entity) {
-    Scene* scene = entity.GetScene();
-    scene->RemoveEntity(entity);
-    scene->ProcessDestroyQueue();
+  Entity entity = target_.Resolve();
+  if (!entity) {
+    return;
   }
+  name_ = entity.GetName();
+  removed_ = DeletedEntity::Take(entity);
 }
 
 std::string EntityCreateCommand::GetDescription() const {
@@ -240,41 +466,17 @@ std::string EntityCreateCommand::GetDescription() const {
 // --- EntityDeleteCommand ---
 
 EntityDeleteCommand::EntityDeleteCommand(Entity entity)
-    : ref_(entity.ToRef()), scene_handle_(entity.GetSceneHandle()) {
-  name_ = entity.GetName();
-  if (Entity parent = entity.GetParent()) {
-      parent_uuid_ = parent.GetUUID();
-  }
-}
+    : target_(entity), name_(entity.GetName()) {}
 
 void EntityDeleteCommand::Execute() {
-  Scene* s = scene_handle_.Resolve();
-  if (!s || !s->HasEntity(ref_)) {
-    return;
+  if (Entity entity = target_.Resolve()) {
+    deleted_ = DeletedEntity::Take(entity);
   }
-  Entity entity = ref_.Resolve();
-  subtree_json_ = Prefab::SerializeEntityTree(entity);
-  s->RemoveEntity(entity);
-  s->ProcessDestroyQueue();
 }
 
 void EntityDeleteCommand::Undo() {
-  Scene* s = scene_handle_.Resolve();
-  if (!s) {
-    return;
-  }
-  Entity root = Prefab::DeserializeEntityTree(*s, subtree_json_);
-  // The entity comes back as a new handle, so the reference this command was
-  // built with no longer names it. Without refreshing it, a redo looks for an
-  // entity that is not there, deletes nothing, and the undo after that
-  // deserializes a second copy: stepping back and forth duplicates the
-  // entity every round trip.
-  ref_ = root.ToRef();
-  if (!parent_uuid_.IsNil()) {
-    entt::entity parent = s->FindEntityByUUID(parent_uuid_);
-    if (parent != entt::null) {
-      s->LinkEntities(parent, root, false);
-    }
+  if (Scene* scene = ResolveScene(target_.scene)) {
+    deleted_.Restore(*scene);
   }
 }
 
@@ -282,44 +484,69 @@ std::string EntityDeleteCommand::GetDescription() const {
   return "Delete " + name_;
 }
 
-// --- ReparentCommand ---
+// --- HierarchyMoveCommand ---
 
-ReparentCommand::ReparentCommand(Scene* scene,
-                                 entt::entity entity, entt::entity old_parent,
-                                 entt::entity new_parent)
-    : scene_handle_(scene->GetHandle()),
-      entity_(entity),
-      old_parent_(old_parent),
-      new_parent_(new_parent) {}
-
-void ReparentCommand::Execute() {
-  Scene* s = scene_handle_.Resolve();
-  if (!s || !s->HasEntity(entity_)) {
-    return;
+std::unique_ptr<HierarchyMoveCommand> HierarchyMoveCommand::ForMove(
+    Entity moved, const HierarchySpot& before) {
+  HierarchySpot after = HierarchySpot::Of(moved);
+  if (after.SamePlace(before)) {
+    return nullptr;
   }
-  if (old_parent_ != entt::null && s->HasEntity(old_parent_)) {
-    s->UnlinkEntities(old_parent_, entity_);
-  }
-  if (new_parent_ != entt::null && s->HasEntity(new_parent_)) {
-    s->LinkEntities(new_parent_, entity_);
-  }
+  auto command = std::make_unique<HierarchyMoveCommand>();
+  command->entity_id_ = moved.GetUUID();
+  command->name_ = moved.GetName();
+  command->before_ = before;
+  command->after_ = after;
+  return command;
 }
 
-void ReparentCommand::Undo() {
-  Scene* s = scene_handle_.Resolve();
-  if (!s || !s->HasEntity(entity_)) {
+void HierarchyMoveCommand::MoveTo(const HierarchySpot& spot) {
+  Scene* scene = ResolveScene(spot.scene);
+  if (!scene) {
     return;
   }
-  if (new_parent_ != entt::null && s->HasEntity(new_parent_)) {
-    s->UnlinkEntities(new_parent_, entity_);
+  // The entity is in one of the two scenes it moved between.
+  Entity entity;
+  for (SceneHandle handle : {before_.scene, after_.scene}) {
+    Scene* candidate = ResolveScene(handle);
+    entt::entity found =
+        candidate ? candidate->FindEntityByUUID(entity_id_) : entt::null;
+    if (found != entt::null) {
+      entity = Entity{found, candidate};
+      break;
+    }
   }
-  if (old_parent_ != entt::null && s->HasEntity(old_parent_)) {
-    s->LinkEntities(old_parent_, entity_);
+  if (!entity) {
+    return;
   }
+  if (entity.GetScene() != scene) {
+    // TOCHECK: a move between scenes has never been undone anywhere. Tests
+    // cover the rest of this command, but they have one scene and no engine.
+    // It also recreates the entity, and nothing points the links that other
+    // entities held to it by handle (ForEachEntityLink) at the new one.
+    entity = Engine::scene_manager().MoveEntityToScene(entity, scene);
+    if (!entity) {
+      return;
+    }
+  }
+
+  spot.Restore(*scene, entity.handle());
 }
 
-std::string ReparentCommand::GetDescription() const {
-  return "Reparent Entity";
+void HierarchyMoveCommand::Execute() {
+  if (first_execute_) {
+    first_execute_ = false;
+    return;
+  }
+  MoveTo(after_);
+}
+
+void HierarchyMoveCommand::Undo() {
+  MoveTo(before_);
+}
+
+std::string HierarchyMoveCommand::GetDescription() const {
+  return "Move " + name_;
 }
 
 // --- CompoundCommand ---

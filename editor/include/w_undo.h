@@ -20,7 +20,9 @@
 #include <glm/glm.hpp>
 #include <nlohmann/json.hpp>
 
+#include "scene/w_component_registry.h"
 #include "scene/w_entity.h"
+#include "scene/w_entity_links.h"
 
 namespace wiesel {
 class Scene;
@@ -98,48 +100,101 @@ class CommandStack {
   int current_ = -1;
 };
 
+// --- What undo steps name things by ---
+
+// How undo steps find a scene by its handle: the engine's scene manager,
+// unless a test, which runs without the engine, points it at its own scene.
+using SceneResolver = Scene* (*)(SceneHandle);
+void SetSceneResolver(SceneResolver resolver);
+Scene* ResolveScene(SceneHandle handle);
+
+// An entity as an undo step names it: by scene and id. A handle stops naming
+// the entity as soon as another step deletes and restores it, and an Entity
+// caches pointers into the scene on top of that, so no step keeps either.
+struct EntityTarget {
+  SceneHandle scene;
+  urkern::UUID id;
+
+  EntityTarget() = default;
+  explicit EntityTarget(Entity entity);
+
+  // A null entity when the scene or the entity is gone.
+  Entity Resolve() const;
+
+  bool operator==(const EntityTarget& other) const {
+    return scene == other.scene && id == other.id;
+  }
+};
+
 // --- Built-in command types ---
 
-// Generic property change command.
-// Captures getter/setter lambdas and old/new values.
-template <typename T>
-class PropertyCommand : public IEditorCommand {
+// A component added, removed or edited: its saved form before and after,
+// nothing on the side where the entity had none. Applying a side rebuilds the
+// component from that form, the way loading a scene does, so every component
+// the registry knows is undoable without code of its own.
+class ComponentCommand : public IEditorCommand {
  public:
-  PropertyCommand(std::string description, std::function<void(const T&)> setter,
-                  T old_value, T new_value)
-      : description_(std::move(description)),
-        setter_(std::move(setter)),
-        old_value_(std::move(old_value)),
-        new_value_(std::move(new_value)) {}
+  // The undo step for a change that has already happened, `before` having
+  // been taken ahead of it with ComponentRegistry::Serialize. Null when the
+  // saved form is what it was.
+  static std::unique_ptr<ComponentCommand> ForChange(
+      Entity entity, const ComponentType& type,
+      std::optional<nlohmann::json> before);
 
-  void Execute() override { setter_(new_value_); }
-
-  void Undo() override { setter_(old_value_); }
+  void Execute() override;
+  void Undo() override;
 
   std::string GetDescription() const override { return description_; }
 
-  bool MergeWith(const IEditorCommand& other) override {
-    auto* o = dynamic_cast<const PropertyCommand<T>*>(&other);
-    if (!o || o->description_ != description_) {
-      return false;
-    }
-    new_value_ = o->new_value_;
-    return true;
-  }
-
  private:
+  void Apply(const std::optional<nlohmann::json>& saved);
+
+  EntityTarget target_;
+  const ComponentType* type_ = nullptr;
   std::string description_;
-  std::function<void(const T&)> setter_;
-  T old_value_;
-  T new_value_;
+  std::optional<nlohmann::json> before_;
+  std::optional<nlohmann::json> after_;
+  // The change was made before the command existed.
+  bool first_execute_ = true;
 };
 
-// Transform change (position + rotation + scale as one unit).
+// Turns what widgets do to a component into undo steps. A drag changes the
+// component on every frame it lasts; that is one step, from what it saved as
+// before the first of those frames to what it saves as when the drag is over.
+class ComponentEditRecorder {
+ public:
+  // Runs `draw` and notes whether it changed what `type` saves as on
+  // `entity`, which includes the component being added or removed. Compared
+  // within the call, so a change made elsewhere in the frame is not seen.
+  void Observe(CommandStack& stack, Entity entity, const ComponentType& type,
+               const std::function<void()>& draw);
+
+  // Records the open edit as a step when `idle`, meaning no widget is held
+  // any more. Call once a frame.
+  void Commit(bool idle);
+
+  bool HasOpenEdit() const { return open_.type != nullptr; }
+
+ private:
+  struct OpenEdit {
+    EntityTarget target;
+    const ComponentType* type = nullptr;
+    std::optional<nlohmann::json> before;
+    CommandStack* stack = nullptr;
+  };
+
+  void Record();
+
+  OpenEdit open_;
+};
+
+// Transform change (position + rotation + scale as one unit). A gizmo drag
+// pushes one per frame, and those collapse into one step.
 class TransformCommand : public IEditorCommand {
  public:
-  TransformCommand(Scene* scene, entt::entity entity,
-                   glm::vec3 old_pos, glm::vec3 old_rot, glm::vec3 old_scale,
-                   glm::vec3 new_pos, glm::vec3 new_rot, glm::vec3 new_scale);
+  TransformCommand(Entity entity, glm::vec3 old_pos, glm::vec3 old_rot,
+                   glm::vec3 old_scale, glm::vec3 new_pos, glm::vec3 new_rot,
+                   glm::vec3 new_scale);
 
   void Execute() override;
   void Undo() override;
@@ -147,33 +202,77 @@ class TransformCommand : public IEditorCommand {
   bool MergeWith(const IEditorCommand& other) override;
 
  private:
-  SceneHandle scene_;
-  entt::entity entity_;
+  void Apply(const glm::vec3& position, const glm::vec3& rotation,
+             const glm::vec3& scale);
+
+  EntityTarget target_;
+  std::string name_;
   glm::vec3 old_pos_, old_rot_, old_scale_;
   glm::vec3 new_pos_, new_rot_, new_scale_;
 };
 
-// Entity creation. Undo deletes. Redo recreates with same urkern::UUID.
+// Where an entity sat in a hierarchy. By id, because handles do not survive
+// the entity being deleted and restored by other undo steps in between.
+struct HierarchySpot {
+  SceneHandle scene;
+  urkern::UUID parent;
+  urkern::UUID previous;
+  urkern::UUID next;
+  // Local, which reparenting and a change of scene rewrite.
+  glm::vec3 position{0.0f};
+  glm::vec3 rotation{0.0f};
+  glm::vec3 scale{1.0f};
+
+  static HierarchySpot Of(Entity entity);
+  // Whether both name the same place, whatever the transform.
+  bool SamePlace(const HierarchySpot& other) const;
+  // Puts `entity`, which is in `scene` already, back at this spot with the
+  // transform it had there. False, changing nothing, if the hierarchy no
+  // longer allows it.
+  bool Restore(Scene& scene, entt::entity entity) const;
+};
+
+// An entity taken out of its scene, children and all, with what it takes to
+// put it back as it was.
+struct DeletedEntity {
+  // A link some other entity held by handle to an entity of the tree. The
+  // tree comes back under new handles, so these are pointed at it again.
+  struct InboundLink {
+    urkern::UUID owner;
+    EntityLinkSlot slot;
+    urkern::UUID target;
+  };
+
+  nlohmann::json tree;
+  HierarchySpot spot;
+  std::vector<InboundLink> inbound;
+
+  // Removes `entity` from its scene and returns what restores it.
+  static DeletedEntity Take(Entity entity);
+  // Recreates it with the ids it had, where it sat, and returns its root. If
+  // that place is gone, it comes back last on the root level.
+  Entity Restore(Scene& scene) const;
+};
+
+// Entity creation. Undo deletes. Redo brings it back as it was.
 class EntityCreateCommand : public IEditorCommand {
  public:
-  EntityCreateCommand(EntityRef ref);
+  // For an entity that has just been created.
+  explicit EntityCreateCommand(Entity entity);
 
   void Execute() override;
   void Undo() override;
   std::string GetDescription() const override;
 
  private:
-  void CaptureState();
-
-  EntityRef entity_ref_;
-  urkern::UUID uuid_;
+  EntityTarget target_;
   std::string name_;
-  urkern::UUID parent_uuid_;
-  nlohmann::json components_json_;
+  DeletedEntity removed_;
+  // The entity was created before the command existed.
   bool first_execute_ = true;
 };
 
-// Entity deletion. Execute deletes. Undo recreates.
+// Entity deletion. Execute deletes. Undo brings it back as it was.
 class EntityDeleteCommand : public IEditorCommand {
  public:
   EntityDeleteCommand(Entity entity);
@@ -183,28 +282,34 @@ class EntityDeleteCommand : public IEditorCommand {
   std::string GetDescription() const override;
 
  private:
-  EntityRef ref_;
-  SceneHandle scene_handle_;
+  EntityTarget target_;
   std::string name_;
-  urkern::UUID parent_uuid_;
-  nlohmann::json subtree_json_;  // serialized entity subtree
+  DeletedEntity deleted_;
 };
 
-// Entity reparenting.
-class ReparentCommand : public IEditorCommand {
+// An entity moved in the hierarchy: reordered, reparented, or sent to another
+// scene.
+class HierarchyMoveCommand : public IEditorCommand {
  public:
-  ReparentCommand(Scene* scene, entt::entity entity,
-                  entt::entity old_parent, entt::entity new_parent);
+  // The undo step for a move that has already happened, `before` having been
+  // taken ahead of it. Null when the entity is where it was.
+  static std::unique_ptr<HierarchyMoveCommand> ForMove(
+      Entity moved, const HierarchySpot& before);
 
   void Execute() override;
   void Undo() override;
   std::string GetDescription() const override;
 
  private:
-  SceneHandle scene_handle_;
-  entt::entity entity_;
-  entt::entity old_parent_;
-  entt::entity new_parent_;
+  void MoveTo(const HierarchySpot& spot);
+
+  // Its scene is the one of whichever spot it is at.
+  urkern::UUID entity_id_;
+  std::string name_;
+  HierarchySpot before_;
+  HierarchySpot after_;
+  // The move was made before the command existed.
+  bool first_execute_ = true;
 };
 
 // Groups multiple commands as one undo step.

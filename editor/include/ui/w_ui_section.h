@@ -52,6 +52,11 @@ void SetNextHeaderIcon(const char* icon);
 // bool is set to false.
 bool ClosableTreeNode(const char* label, bool* p_visible, int flags = 0);
 
+// One inspector section: a drawer frame around the ClosableTreeNode header
+// that `draw` puts down, with `icon` on it, and around what it draws below.
+template <typename Fn>
+void DrawerSection(const char* icon, Fn&& draw);
+
 // --- Drawer frame (splitter + border + optional fill) -----------------------
 
 // Begin a bordered frame at the current cursor position. The caller renders
@@ -85,5 +90,16 @@ void EndDrawerFrame(float header_bottom_y, bool fill);
 void BeginSection(const char* label, const char* icon = nullptr,
                   bool fill = false);
 void EndSection();
+
+template <typename Fn>
+void DrawerSection(const char* icon, Fn&& draw) {
+  BeginDrawerFrame();
+  ResetHeaderState();
+  SetNextHeaderIcon(icon);
+  draw();
+  SetNextHeaderIcon(nullptr);
+  const HeaderState state = GetHeaderState();
+  EndDrawerFrame(state.header_bottom_y, state.open);
+}
 
 }  // namespace wiesel::editor::ui::section

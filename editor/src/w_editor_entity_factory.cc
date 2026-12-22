@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include "particles/w_line_renderer.h"
+#include "particles/w_particle_component.h"
 #include "scene/w_components.h"
 #include "scene/w_lights.h"
 #include "w_editor_icons.h"
@@ -105,6 +107,30 @@ void InstallBuiltinEntityFactories() {
           [](Scene& s) {
             Entity e = s.CreateEntity("Camera");
             e.AddComponent<CameraComponent>();
+            return e;
+          },
+  });
+
+  EntityFactoryRegistry::Register({
+      .label = "Line Renderer",
+      .group = "",
+      .icon = ICON_LC_SPLINE,
+      .create =
+          [](Scene& s) {
+            Entity e = s.CreateEntity("Line");
+            e.AddComponent<LineRendererComponent>();
+            return e;
+          },
+  });
+
+  EntityFactoryRegistry::Register({
+      .label = "Particle Emitter",
+      .group = "",
+      .icon = ICON_LC_SPARKLES,
+      .create =
+          [](Scene& s) {
+            Entity e = s.CreateEntity("Particle Emitter");
+            e.AddComponent<ParticleEmitterComponent>();
             return e;
           },
   });
@@ -200,14 +226,20 @@ Entity RenderEntityFactoryMenu(Scene& scene, CommandStack& commands,
   if (!created) {
     return kInvalidEntity;
   }
+  // TOCHECK: not run. A new child should appear on its parent, and one made
+  // at a spot in the viewport at that spot.
   if (parent) {
-    scene.LinkEntities(parent, created);
+    // A new child starts on its parent, with nothing of its own yet to
+    // keep in place.
+    scene.LinkEntities(parent, created, false);
   }
   if (spawn_pos) {
-    auto& tc = created.GetComponent<TransformComponent>();
-    tc.SetPosition(*spawn_pos);
+    // The spawn point is a place in the world.
+    glm::mat4 world = scene.GetWorldMatrix(created.handle());
+    world[3] = glm::vec4(*spawn_pos, 1.0f);
+    scene.SetWorldMatrix(created.handle(), world);
   }
-  commands.Execute(std::make_unique<EntityCreateCommand>(created.ToRef()));
+  commands.Execute(std::make_unique<EntityCreateCommand>(created));
   return created;
 }
 

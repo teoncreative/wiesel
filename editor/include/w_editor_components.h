@@ -16,6 +16,7 @@
 #include <typeindex>
 #include <vector>
 #include "asset/w_asset_handle.h"
+#include "scene/w_component_registry.h"
 #include "scene/w_components.h"
 #include "scene/w_entity.h"
 #include "w_pch.h"
@@ -32,6 +33,12 @@ struct ComponentDesc {
   std::string group;
   std::string icon;  // empty by default; UTF-8 glyph (e.g. ICON_LC_CAMERA)
   int icon_priority = 0;  // higher wins when multiple components have icons
+  // The component draws several sections and frames each one itself, so the
+  // inspector does not wrap it in a frame of its own.
+  bool frames_itself = false;
+  // The engine's entry for the component, which is what undo records its
+  // changes through. Null for what the registry does not know (Id).
+  const ComponentType* type = nullptr;
   std::function<void(Entity)> RenderSelf;
   std::function<void(Entity)> RenderAdd;
   std::function<void(Entity)> RenderModal;
@@ -46,15 +53,16 @@ class ComponentUiRegistry {
   static void Register(const std::string& display_name,
                        const std::string& group,
                        void (*render_self)(T&, Entity),
-                       void (*render_add)(Entity),
-                       void (*render_modal)(Entity),
-                       const std::string& icon = "",
-                       int icon_priority = 0) {
+                       void (*render_add)(Entity), void (*render_modal)(Entity),
+                       const std::string& icon = "", int icon_priority = 0,
+                       bool frames_itself = false) {
     ComponentDesc desc;
     desc.display_name = display_name;
     desc.group = group;
     desc.icon = icon;
     desc.icon_priority = icon_priority;
+    desc.frames_itself = frames_itself;
+    desc.type = ComponentRegistry::Find<T>();
     // Leave RenderSelf/Add/Modal empty when the caller passes nullptr so the
     // inspector can skip no-op drawers entirely (wrapping a no-op in a
     // BeginDrawerFrame/EndDrawerFrame pair shifts the cursor and offsets every
@@ -93,12 +101,28 @@ class ComponentUiRegistry {
 // Shared drag-drop handler for asset fields (accepts AssetHandle + BrowserFile payloads)
 AssetHandle AcceptAssetDragDrop(AssetType required_type);
 
+// What the Particle Emitter inspector's "Edit Effect" button does. The editor
+// layer points it at its particle editor.
+void SetOpenParticleEffectCallback(std::function<void(AssetHandle)> callback);
+
 void InitializeEditorComponents();
 void InitializeScriptFieldRenderers();
 
 // Set the active command stack for undo/redo tracking in inspector widgets.
 // Must be called before RenderExistingComponents each frame.
 void SetInspectorCommandStack(editor::CommandStack* stack);
+
+// Runs `draw`, which may change one component of `entity` through its
+// widgets, and has whatever it changed recorded as one undo step: any value,
+// and the component being added or removed. The saved form is compared
+// within the call, so what the gizmo or the game changes elsewhere in the
+// frame is not picked up. Does nothing beyond `draw` for a null type.
+void ObserveComponent(Entity entity, const ComponentType* type,
+                      const std::function<void()>& draw);
+
+// Records the edit ObserveComponent saw, once no widget is held any more: a
+// drag changes the component every frame and is one step. Call once a frame.
+void CommitComponentEdits();
 
 void RenderExistingComponents(Entity entity);
 void RenderModals(Entity entity);

@@ -98,6 +98,14 @@ void EditorLayer::RenderAssetPropertiesPanel() {
     }
   }
 
+  // Particle effects are authored in their own panel.
+  if (meta->type == AssetType::ParticleEffect) {
+    if (ImGui::Button(ICON_LC_SPARKLES "  Open Particle Editor",
+                      ImVec2(-1, 0))) {
+      particle_editor_.Open(inspector_asset_handle_);
+    }
+  }
+
   if (const auto* render_asset =
           AssetUiRegistry::GetRenderAsset(meta->type)) {
     if (inspector_asset_read_only_) {
@@ -148,73 +156,77 @@ void EditorLayer::RenderAssetPropertiesPanel() {
 }
 
 void EditorLayer::RenderEntityInspector(Entity selected_entity) {
+  SetInspectorCommandStack(&command_stack_);
   TagComponent& tag = selected_entity.GetComponent<TagComponent>();
 
-  // Name input + type-icon badge on the right, 1:1 ratio, FrameBg themed.
-  const float badge_sz = ImGui::GetFrameHeight();
-  const float spacing = ImGui::GetStyle().ItemSpacing.x;
-  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - badge_sz -
-                          spacing);
-  if (ImGui::InputText("##name", &tag.name,
-                       ImGuiInputTextFlags_AutoSelectAll)) {
-    if (tag.name[0] == ' ') {
-      TrimLeft(tag.name);
-    }
-    if (tag.name.empty()) {
-      tag.name = "Entity";
-    }
-  }
-  ImGui::SameLine();
-  const std::string_view ent_icon = GetEntityIcon(selected_entity);
-  const std::string ent_icon_str(ent_icon);
-  ui::field::TypeIconBadge(ent_icon_str.empty() ? ICON_LC_BOX
-                                                : ent_icon_str.c_str());
-  // Game tags
-  {
-    std::string tags_display;
-    for (size_t i = 0; i < tag.tags.size(); i++) {
-      if (i > 0) {
-        tags_display += ", ";
-      }
-      tags_display += tag.tags[i];
-    }
-    if (tags_display.empty()) {
-      tags_display = "(no tags)";
-    }
-    ImGui::TextDisabled("Tags: %s", tags_display.c_str());
-    ImGui::SameLine();
-    if (ImGui::SmallButton("+##addtag")) {
-      ImGui::OpenPopup("add_tag_popup");
-    }
-    if (ImGui::BeginPopup("add_tag_popup")) {
-      static char tag_buf[64] = "";
-      ImGui::InputText("##tagname", tag_buf, sizeof(tag_buf));
-      ImGui::SameLine();
-      if (ImGui::Button("Add") && tag_buf[0] != '\0') {
-        tag.AddTag(tag_buf);
-        tag_buf[0] = '\0';
-        ImGui::CloseCurrentPopup();
-      }
-      // Show existing tags with remove buttons
-      for (size_t i = 0; i < tag.tags.size(); i++) {
-        ImGui::PushID(static_cast<int>(i));
-        ImGui::Text("%s", tag.tags[i].c_str());
-        ImGui::SameLine();
-        if (ImGui::SmallButton("X")) {
-          tag.RemoveTag(tag.tags[i]);
-          ImGui::PopID();
-          break;
+  // The name and the tags are the Tag component, drawn up here instead of
+  // in a section of its own.
+  ObserveComponent(
+      selected_entity, ComponentRegistry::Find<TagComponent>(), [&] {
+        // Name input + type-icon badge on the right, 1:1 ratio, FrameBg themed.
+        const float badge_sz = ImGui::GetFrameHeight();
+        const float spacing = ImGui::GetStyle().ItemSpacing.x;
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - badge_sz -
+                                spacing);
+        if (ImGui::InputText("##name", &tag.name,
+                             ImGuiInputTextFlags_AutoSelectAll)) {
+          if (tag.name[0] == ' ') {
+            TrimLeft(tag.name);
+          }
+          if (tag.name.empty()) {
+            tag.name = "Entity";
+          }
         }
-        ImGui::PopID();
-      }
-      ImGui::EndPopup();
-    }
-  }
+        ImGui::SameLine();
+        const std::string_view ent_icon = GetEntityIcon(selected_entity);
+        const std::string ent_icon_str(ent_icon);
+        ui::field::TypeIconBadge(ent_icon_str.empty() ? ICON_LC_BOX
+                                                      : ent_icon_str.c_str());
+        // Game tags
+        {
+          std::string tags_display;
+          for (size_t i = 0; i < tag.tags.size(); i++) {
+            if (i > 0) {
+              tags_display += ", ";
+            }
+            tags_display += tag.tags[i];
+          }
+          if (tags_display.empty()) {
+            tags_display = "(no tags)";
+          }
+          ImGui::TextDisabled("Tags: %s", tags_display.c_str());
+          ImGui::SameLine();
+          if (ImGui::SmallButton("+##addtag")) {
+            ImGui::OpenPopup("add_tag_popup");
+          }
+          if (ImGui::BeginPopup("add_tag_popup")) {
+            static char tag_buf[64] = "";
+            ImGui::InputText("##tagname", tag_buf, sizeof(tag_buf));
+            ImGui::SameLine();
+            if (ImGui::Button("Add") && tag_buf[0] != '\0') {
+              tag.AddTag(tag_buf);
+              tag_buf[0] = '\0';
+              ImGui::CloseCurrentPopup();
+            }
+            // Show existing tags with remove buttons
+            for (size_t i = 0; i < tag.tags.size(); i++) {
+              ImGui::PushID(static_cast<int>(i));
+              ImGui::Text("%s", tag.tags[i].c_str());
+              ImGui::SameLine();
+              if (ImGui::SmallButton("X")) {
+                tag.RemoveTag(tag.tags[i]);
+                ImGui::PopID();
+                break;
+              }
+              ImGui::PopID();
+            }
+            ImGui::EndPopup();
+          }
+        }
+      });
 
   RenderModals(selected_entity);
-  SetInspectorCommandStack(&command_stack_);
   RenderExistingComponents(selected_entity);
-  SetInspectorCommandStack(nullptr);
 
   // "+ Add Component" button at the bottom: full content width, dashed
   // border by default, solid border + highlight + brighter text on hover.
@@ -253,6 +265,7 @@ void EditorLayer::RenderEntityInspector(Entity selected_entity) {
     RenderAddPopup(selected_entity);
     ImGui::EndPopup();
   }
+  SetInspectorCommandStack(nullptr);
 }
 
 }  // namespace wiesel::editor
