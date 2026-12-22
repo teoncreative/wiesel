@@ -1,15 +1,165 @@
-- editor: scripts dont render correctly after first one
+- editor: mcp support, so an agent can drive the editor and the running game:
+  read and change the scene, run it, read the log and validation output, take
+  screenshots
+- engine: rotation order changed to yaw, pitch, roll (Ry * Rx * Rz), so roll
+  turns an entity around its own forward. all conversions go through
+  math/w_math.h. the four example scenes were converted once (5291 rotations,
+  worst matrix difference 5e-6); rotations without roll read the same as
+  before. unrun in the editor: the gizmo no longer uses ImGuizmo's own
+  decomposition, grep TOCHECK. game scripts that pass a roll together with
+  another axis have to be adjusted by hand
+- engine: the headless runtime loads scenes with models and textures now.
+  still assuming a renderer or window where a headless frame could one day
+  reach: MultiScene::SetSceneIndex and GetRmlKeyModifiers in the ui event
+  system. headless frames do not wait for async loads, so a script test
+  reading model data has to poll for it
+- engine: selective bloom covers meshes, opaque and transparent
+  (Surface.glow), particle effects and lines (their glow setting), all unrun
+  on a gpu, grep TOCHECK. a layer that does not glow still adds a little to
+  the glow of a marked opaque mesh behind it, since the extract reads the
+  scene with the layers already in it. sprites cannot ask and do not hide
+  the glow behind them
+- engine: the transparency pass now runs under msaa, at the depth buffer's
+  sample count with a resolve. every pass now gets its color target and
+  resolve from the same helpers (RGColorTarget, SetupColorTarget). under msaa
+  the g-buffer's and the grid's multisampled images are no longer created as
+  sampled. all of it unrun on a gpu, grep TOCHECK
+- engine: a rig follows the model its skinned meshes draw and starts over on
+  another one, bone rotations from scripts included
+  (SkeletalAnimRuntime::SetModel). a script that kept bone indices of the old
+  model gets no signal to look them up again. unrun: a model reimported while
+  a rig plays it, and the bone buffer kept across models, grep TOCHECK
+- engine: a headless frame, and one with the window minimized, never reaches
+  SceneManager::EndFrame, since Application::Run skips OnPostPresent there.
+  destroyed entities stay alive and valid, and an unloaded scene is never
+  torn down, so its scripts get no OnDestroy. fixing it turns teardown on in
+  every headless test run
+- engine: scripts can load and unload scenes mid frame
+  (SceneManager::WalkLoadedScenes, UnloadScene queued to the next
+  BeginFrame). unrun: events, the frame end and editor play mode, grep
+  TOCHECK. no test in wiesel-tests, a second scene needs the vfs there
+- engine, later, each wants a gpu at hand:
+  planar reflections: a reflection plane component, the scene rendered
+  mirrored about it at half resolution into a mip chain, sampled by roughness
+  in the lighting pass with the environment map as fallback.
+  vertex displacement: an optional vertex function in a .wshader spliced into
+  geometry_shader.vert, with the same function in the shadow and selection
+  passes (a pipeline per shader there too) and bounds grown by a declared
+  maximum.
+  two bone ik: on top of Animator::ApplyOverrides, solve upper and lower bone
+  rotations for a target and pole after the animation
+- editor: scripts dont render correctly after first one. two readings, both
+  fixed without running the editor: grep TOCHECK. in the inspector every script
+  after the first shared the first one's frame and had no icon, now each is its
+  own section (w_editor_components.cc). in the code editor a second file kept
+  the first one's error markers and could be colored by its late semantic
+  tokens (w_editor_code.cc, w_lsp_client.cc)
 - engine: particle system, needed for the haul polish step (impact dust, rope
-  strain, footfalls). nothing exists today, so it is a build not an extension
+  strain, footfalls). done in wiesel/include/particles, effects are .wparticle
+  assets authored in the particle editor. billboards and trails have drawn with
+  one camera, and the c# calls ran headless through mono. the editor panel,
+  soft particles, msaa, two views, mesh particles and line renderers are still
+  unchecked: grep TOCHECK
 - engine: MeshRendererComponent has no C# binding, so a runtime-spawned entity
-  cannot be given a visual without going through a prefab
+  cannot be given a visual without going through a prefab. done in
+  scripts/components/MeshRendererComponent.cs: mesh, material, tint and shader
+  params per entity, with the shared material left alone
 - engine: json cache for prefabs and scenes, so a file read many times is parsed
   once. done in util/w_json_cache. measured 42.8us to parse a rope segment
   against 17.2us to turn it into an entity, so parsing was 71% of an instantiate
 - engine: Scene::RemoveEntity linear scans the destroy queue to dedupe, so
-  destroying n entities in a frame is O(n^2). fine for a rope, not for churn
+  destroying n entities in a frame is O(n^2). fine for a rope, not for churn.
+  done: a set dedupes and the queue unlinks in one pass per parent. in a debug
+  build, queueing 10000 removals went from 43ms to under 4ms, and processing
+  them from between 150 and 300ms to about 30ms
 - engine: entity pooling is NOT the answer for particles. those want a flat
   buffer simulated in bulk, one entity per emitter. revisit pooling only if
   gameplay objects start churning
-- engine: constraint with targets doesnt seem to work properly.
-- editor: unparenting entities doesnt seem to be possible anymore, you should be able to drag into a thin space between entities to place them out and between
+- engine: constraint with targets doesnt seem to work properly. two causes
+  found, which one this was is not known. a duplicated, pasted or instantiated
+  entity kept the id stored in its json, so a target resolved to whichever copy
+  was made last, sometimes the constraint's own entity. copies now get new ids
+  and references inside the copied tree follow (EntityIds in
+  scene/w_entity_serializer.h). and every type but distance pulls its two
+  anchors together, so default anchors dragged the bodies into each other. the
+  inspector now puts anchor b where the type needs it whenever the target or
+  the type changes (ConstraintComponent::ResetAnchorB), unverified in the
+  editor: grep TOCHECK.
+  scenes saved before this can hold two entities under one id, the second gets
+  a new one on load with a warning
+- editor: unparenting entities doesnt seem to be possible anymore, you should be able to drag into a thin space between entities to place them out and between.
+  done without running the editor: grep TOCHECK. the top and bottom quarter of
+  a hierarchy row place the dragged entity before or after it on that row's
+  level, the middle still makes it a child. Scene::PlaceEntity does the move,
+  and every move in the panel is an undo step (HierarchyMoveCommand)
+
+## web port
+
+- web: target is the runtime only, not the editor. imgui, vulkan, nfd, efsw and
+  in-editor c# compilation are all native-only and not worth dragging along
+- web: order is bake pipeline, de-vulkanize headers, split renderer, make
+  SwapDomain optional, emscripten build with rendering stubbed, webgpu backend,
+  networking. the first four improve the native engine on their own, so
+  stopping after them loses nothing. the renderer is the long pole, not c#
+- web: asset bake pipeline first. shaders to spirv (drops runtime glslang),
+  meshes to memcpy-able vertex/index blobs (drops assimp from the runtime,
+  several mb of wasm), textures to ktx2/basis. wpak already declares
+  compressed/compressed_size but the writer always emits 0 (wpak.cc:208) and the
+  reader returns kCompressionUnsupported (wpak.cc:138), so per-entry zstd is
+  unimplemented. zstd is already vendored under znet. do not double-compress
+  basis payloads, the per-entry flag is the right granularity
+- web: textures are the big win. currently png/jpg through stbi_load_from_memory
+  at load, which costs cpu decode in wasm and uncompressed vram. webgpu exposes
+  texture-compression-bc/-etc2/-astc as optional features so no single gpu
+  format is safe to ship, basis transcodes at load instead of shipping variants
+- web: de-vulkanize the public headers. w_pch.h includes vulkan.h globally and
+  Vk* types leak into w_renderer.h (110 mentions), w_pipeline.h (24),
+  util/w_utils.h (23), w_rendergraph.h/w_sampler.h/w_texture.h (12 each). needs
+  rhi enums for Format, ResourceState, ShaderStage, CmdBuffer. mechanical, no
+  behavior change, verifiable natively before any web work exists
+- web: split w_renderer.cc (4796 lines) into a device-agnostic front end and a
+  VulkanBackend. 98 unique vk* entry points, 377 call sites, ~12 files. the
+  render graph already did most of the work: 12 of 19 features contain zero raw
+  vk* calls and push constants already go through pipeline_->AddPushConstant
+- web: webgpu backend via dawn/emdawnwebgpu. gaps: no ray tracing, but
+  rt_shadow, w_rt_pipeline and w_acceleration_structure are already a gateable
+  feature. no push constants, backend maps them to dynamic-offset uniform
+  buffers and features stay untouched since they are wrapped. readback is
+  mapAsync only so the pick staging buffer (w_renderer.cc:2745) gains a frame or
+  two of latency. d32_sfloat_s8_uint is an optional webgpu feature.
+  dynamicRenderingLocalRead is requested at w_renderer.cc:1987 but never used,
+  no vkCmdSetRenderingAttachmentLocations anywhere, so lighting already samples
+  the gbuffer as textures and needs no subpass rewrite
+- web: c# goes through mono wasm aot (browser-wasm runtime pack), not a
+  pluggable scripting backend. unity does the same shape via il2cpp: c# to il to
+  c++ to wasm, one module, no dotnet runtime in the browser. zero aot-hostile
+  patterns across the 47 c# files, no Reflection.Emit, DynamicMethod,
+  MakeGenericType or Expression.Compile anywhere, which is the thing that
+  usually kills this kind of port
+- web: the only real mono blocker is appdomains, which modern mono does not
+  have. of the domain api, 21 mono_domain_set and 11 mono_domain_get are invoke
+  boilerplate that collapses to no-ops. the actual lifecycle is 5 calls confined
+  to ScriptManager::SwapDomain (w_scriptmanager.cc:976). make SwapDomain
+  optional and accept no hot reload on web. all 513 internal calls go through
+  one macro at w_scriptglue.cc:49 if the registration mechanism ever has to
+  change. nativeaot-llvm is the alternative but has no mono embedding api at
+  all, so not the first move
+- web: mono_field_get_value/set_value in w_script_field_registry.cc is metadata
+  reflection and survives aot. the risk is il trimming stripping fields, which
+  needs a roots descriptor, not a rewrite
+- web: threading needs emscripten pthreads, so SharedArrayBuffer, so coop/coep
+  headers from the host. the main thread cannot block and Application::Run
+  sleeps for the fps cap (w_application.cc:170). -sPROXY_TO_PTHREAD keeps the
+  while (is_running_) loop intact instead of forcing an emscripten_set_main_loop
+  rewrite
+- web: znet has only tcp and zdt backends and browsers have no raw sockets.
+  needs a websocket or webtransport backend plus a relay, and the p2p/rendezvous
+  path would have to become webrtc
+- web: small stuff. sdl3 has an emscripten backend and is confined to 3 files
+  (w_sdlwindow.cc/h, imgui_freetype.cc). entt, glm, jolt, recast, rmlui,
+  freetype and stb all compile to wasm. miniaudio has a web audio backend. efsw,
+  nfd, discord-rpc, tracy and the crash handler compile out. release flags use
+  -march=native which is invalid for wasm, swap for -msimd128. -pthread and
+  -rdynamic need guarding. GLM_FORCE_INTRINSICS needs simd128 or off.
+  props.headless is a good scaffold for proving the module boots before the
+  webgpu backend exists
