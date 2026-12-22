@@ -75,7 +75,9 @@ namespace WieselEngine
         }
 
         /// <summary>
-        /// Unload a specific additively-loaded scene by name (queued for end of frame).
+        /// Unload an additively loaded scene by name. Queued: the scene stays
+        /// loaded for the rest of the frame, still counted and found, and is
+        /// gone when the next frame begins.
         /// Cannot unload the active/primary scene.
         /// </summary>
         public static void UnloadScene(string name)

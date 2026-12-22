@@ -28,6 +28,7 @@
 #include "cursor/w_cursor.h"
 #include "events/w_keyevents.h"
 #include "events/w_mouseevents.h"
+#include "math/w_math.h"
 #include "rendering/features/w_canvas_feature.h"
 #include "rendering/w_camera.h"
 #include "rendering/w_mesh_renderer.h"
@@ -43,8 +44,9 @@
 #include "systems/w_behavior_system.h"
 #include "systems/w_camera_system.h"
 #include "systems/w_canvas_system.h"
-#include "systems/w_light_system.h"
 #include "systems/w_character_controller_system.h"
+#include "systems/w_light_system.h"
+#include "systems/w_particle_system.h"
 #include "systems/w_physics_system.h"
 #include "systems/w_replication_sync_system.h"
 #include "systems/w_skinned_mesh_system.h"
@@ -72,9 +74,11 @@ Scene::Scene() {
   AddSystem<PhysicsSimulationSystem>();
   AddSystem<ReplicationSyncSystem>();
   AddSystem<TransformSystem>();
+  AddSystem<ParticleSystem>();
   AddSystem<LightSystem>();
   AddSystem<SkinnedMeshSystem>();
   AddSystem<AnimationSystem>();
+  AddSystem<LateBehaviorSystem>();
   AddSystem<CameraSystem>();
   AddSystem<UIDocumentSystem>();
 }
@@ -103,14 +107,21 @@ std::shared_ptr<Skybox> Scene::GetSkybox() {
 
 void Scene::SetCursorSetAsset(AssetHandle handle) {
   cursor_set_asset_ = handle;
-  Engine::cursor_manager().SetCursorSet(handle);
+  if (Engine::has_cursor_manager()) {
+    Engine::cursor_manager().SetCursorSet(handle);
+  }
 }
 
 void Scene::SetSkyboxAsset(AssetHandle handle) {
   skybox_asset_ = handle;
   skybox_ = nullptr;
 
-  Engine::renderer()->SetRecreateResources(true);
+  // Headless the scene only remembers which skybox it has.
+  auto renderer = Engine::renderer();
+  if (!renderer) {
+    return;
+  }
+  renderer->SetRecreateResources(true);
   if (!handle.IsValid()) {
     return;
   }
@@ -132,7 +143,6 @@ void Scene::SetSkyboxAsset(AssetHandle handle) {
     auto j = nlohmann::json::parse(content);
 
     std::string type = j.value("type", "");
-    auto renderer = Engine::renderer();
     std::shared_ptr<Texture> tex;
 
     if (type == "panorama") {
@@ -185,6 +195,14 @@ Entity Scene::CreateEntity(const std::string& name) {
 }
 
 Entity Scene::CreateEntityWithUUID(urkern::UUID uuid, const std::string& name) {
+  if (!uuid.IsNil() && entities_.contains(uuid)) {
+    // Two entities under one id would make every lookup by id return
+    // whichever was created last. Seen in scenes saved while duplicating
+    // still kept the original's id.
+    LOG_WARN("Entity id {} is already in use, '{}' gets a new one",
+             uuid.ToString(), name);
+    uuid = urkern::UUID();
+  }
   if (uuid.IsNil()) {
     uuid = urkern::UUID::GenerateV4();
   }
@@ -200,10 +218,8 @@ Entity Scene::CreateEntityWithUUID(urkern::UUID uuid, const std::string& name) {
 
 void Scene::RemoveEntity(entt::entity entity) {
   // Skip if already queued
-  for (entt::entity& queued : destroy_queue_) {
-    if (queued == entity) {
-      return;
-    }
+  if (!destroy_queued_.insert(entity).second) {
+    return;
   }
 
   // Queue children recursively
@@ -419,6 +435,39 @@ void Scene::OnEvent(Event& event) {
   }
 }
 
+glm::mat4 Scene::GetWorldMatrix(entt::entity entity) const {
+  glm::mat4 world(1.0f);
+  // Parents are few levels deep, so walking up is cheap.
+  for (entt::entity current = entity; current != entt::null;) {
+    if (const auto* transform =
+            registry_.try_get<TransformComponent>(current)) {
+      world = transform->GetLocalMatrix() * world;
+    }
+    const auto* tree = registry_.try_get<TreeComponent>(current);
+    current = tree ? tree->parent : entt::entity{entt::null};
+  }
+  return world;
+}
+
+void Scene::SetWorldMatrix(entt::entity entity, const glm::mat4& world) {
+  auto* transform = registry_.try_get<TransformComponent>(entity);
+  if (!transform) {
+    return;
+  }
+  const auto* tree = registry_.try_get<TreeComponent>(entity);
+  entt::entity parent = tree ? tree->parent : entt::entity{entt::null};
+  if (parent == entt::null) {
+    transform->SetLocalMatrix(world);
+    return;
+  }
+  glm::mat4 parent_world = GetWorldMatrix(parent);
+  if (std::abs(glm::determinant(parent_world)) < 1e-12f) {
+    // A parent scaled to nothing has no inside to be placed in.
+    return;
+  }
+  transform->SetLocalMatrix(glm::inverse(parent_world) * world);
+}
+
 void Scene::LinkEntities(entt::entity parent, entt::entity child,
                          bool convert_to_local) {
   entt::entity loop_entity = parent;
@@ -432,23 +481,23 @@ void Scene::LinkEntities(entt::entity parent, entt::entity child,
     auto& tree = registry_.get_or_emplace<TreeComponent>(loop_entity);
     loop_entity = tree.parent;
   }
+  // Where the child is before anything changes.
+  glm::mat4 world = convert_to_local ? GetWorldMatrix(child) : glm::mat4(1.0f);
+
   auto& parent_tree = registry_.get_or_emplace<TreeComponent>(parent);
   auto& child_tree = registry_.get_or_emplace<TreeComponent>(child);
   if (child_tree.parent != entt::null) {
-    UnlinkEntities(child_tree.parent, child);
+    auto& old_tree = registry_.get_or_emplace<TreeComponent>(child_tree.parent);
+    std::erase(old_tree.children, child);
   }
   parent_tree.children.push_back(child);
   child_tree.parent = parent;
-  if (convert_to_local) {
-    auto& child_transform = registry_.get<TransformComponent>(child);
-    auto& parent_transform = registry_.get<TransformComponent>(parent);
-    glm::vec3 posDiff =
-        child_transform.GetPosition() - parent_transform.GetPosition();
-    glm::vec3 rotDiff =
-        child_transform.GetRotation() - parent_transform.GetRotation();
 
-    child_transform.SetPosition(posDiff);
-    child_transform.SetRotation(rotDiff);
+  if (convert_to_local) {
+    SetWorldMatrix(child, world);
+  } else if (auto* transform = registry_.try_get<TransformComponent>(child)) {
+    // Its world matrix changed with its parent all the same.
+    transform->MarkChanged();
   }
 }
 
@@ -458,19 +507,120 @@ void Scene::UnlinkEntities(entt::entity parent, entt::entity child) {
   if (child_tree.parent == entt::null) {
     return;
   }
-  parent_tree.children.erase(
-      std::ranges::remove(parent_tree.children, child).begin(),
-      parent_tree.children.end());
+  glm::mat4 world = GetWorldMatrix(child);
+  std::erase(parent_tree.children, child);
   child_tree.parent = entt::null;
-  auto& child_transform = registry_.get<TransformComponent>(child);
-  auto& parent_transform = registry_.get<TransformComponent>(parent);
-  glm::vec3 pos_diff =
-      child_transform.GetPosition() + parent_transform.GetPosition();
-  glm::vec3 rot_diff =
-      child_transform.GetRotation() + parent_transform.GetRotation();
+  SetWorldMatrix(child, world);
+}
 
-  child_transform.SetPosition(pos_diff);
-  child_transform.SetRotation(rot_diff);
+static entt::entity ParentOf(const entt::registry& registry,
+                             entt::entity entity) {
+  const TreeComponent* tree = registry.try_get<TreeComponent>(entity);
+  return tree ? tree->parent : entt::entity{entt::null};
+}
+
+bool Scene::PlaceEntity(entt::entity entity, entt::entity anchor,
+                        EntityPlacement placement) {
+  if (entity == anchor || !registry_.valid(entity) ||
+      !registry_.valid(anchor)) {
+    return false;
+  }
+  bool as_child = placement == EntityPlacement::FirstChild ||
+                  placement == EntityPlacement::LastChild;
+  entt::entity parent = as_child ? anchor : ParentOf(registry_, anchor);
+  for (entt::entity up = parent; up != entt::null;
+       up = ParentOf(registry_, up)) {
+    if (up == entity) {
+      return false;
+    }
+  }
+
+  entt::entity old_parent = ParentOf(registry_, entity);
+  if (old_parent != parent) {
+    if (parent != entt::null) {
+      // Takes it off its old parent first.
+      LinkEntities(parent, entity);
+    } else {
+      UnlinkEntities(old_parent, entity);
+    }
+  }
+
+  // A parent's child list orders its children. Roots are ordered by where
+  // they sit in the scene's list of all entities.
+  std::vector<entt::entity>& siblings =
+      parent != entt::null ? registry_.get<TreeComponent>(parent).children
+                           : scene_hierarchy_;
+  std::erase(siblings, entity);
+  auto position = siblings.end();
+  if (placement == EntityPlacement::FirstChild) {
+    position = siblings.begin();
+  } else if (placement != EntityPlacement::LastChild) {
+    position = std::ranges::find(siblings, anchor);
+    if (placement == EntityPlacement::After && position != siblings.end()) {
+      ++position;
+    }
+  }
+  siblings.insert(position, entity);
+  return true;
+}
+
+EntityPlace Scene::GetEntityPlace(entt::entity entity) const {
+  EntityPlace place;
+  place.parent = ParentOf(registry_, entity);
+  if (place.parent != entt::null) {
+    const std::vector<entt::entity>& siblings =
+        registry_.get<TreeComponent>(place.parent).children;
+    auto it = std::ranges::find(siblings, entity);
+    if (it != siblings.end()) {
+      if (it != siblings.begin()) {
+        place.previous = *(it - 1);
+      }
+      if (it + 1 != siblings.end()) {
+        place.next = *(it + 1);
+      }
+    }
+    return place;
+  }
+
+  // Its siblings are the other roots: what has no parent in the scene's list.
+  bool passed = false;
+  for (entt::entity other : scene_hierarchy_) {
+    if (other == entity) {
+      passed = true;
+      continue;
+    }
+    if (ParentOf(registry_, other) != entt::null) {
+      continue;
+    }
+    if (passed) {
+      place.next = other;
+      break;
+    }
+    place.previous = other;
+  }
+  return place;
+}
+
+bool Scene::PlaceEntity(entt::entity entity, const EntityPlace& place) {
+  // A sibling pins down the parent and the position at once.
+  if (registry_.valid(place.next)) {
+    return PlaceEntity(entity, place.next, EntityPlacement::Before);
+  }
+  if (registry_.valid(place.previous)) {
+    return PlaceEntity(entity, place.previous, EntityPlacement::After);
+  }
+  if (registry_.valid(place.parent)) {
+    return PlaceEntity(entity, place.parent, EntityPlacement::LastChild);
+  }
+  // It was the only root, so there is nothing to order it against.
+  if (!registry_.valid(entity)) {
+    return false;
+  }
+  entt::entity parent = ParentOf(registry_, entity);
+  if (parent != entt::null) {
+    UnlinkEntities(parent, entity);
+  }
+  return true;
 }
 
 void Scene::ProcessDestroyQueue() {
@@ -482,28 +632,38 @@ void Scene::ProcessDestroyQueue() {
   // Swap to local copy so new removals during cleanup don't corrupt iteration
   std::vector<entt::entity> queue;
   queue.swap(destroy_queue_);
+  std::unordered_set<entt::entity> removed;
+  removed.swap(destroy_queued_);
+  auto is_removed = [&removed](entt::entity entity) {
+    return removed.contains(entity);
+  };
+
+  // Unlink in one pass per list instead of one erase per entity, which is
+  // what made clearing a crowd quadratic. Parents that go too are pruned as
+  // well: their own destroy callbacks may still walk their children.
+  std::unordered_set<entt::entity> parents;
+  for (entt::entity handle : queue) {
+    if (!registry_.valid(handle) || !registry_.any_of<TreeComponent>(handle)) {
+      continue;
+    }
+    entt::entity parent = registry_.get<TreeComponent>(handle).parent;
+    if (parent != entt::null && registry_.valid(parent) &&
+        registry_.any_of<TreeComponent>(parent)) {
+      parents.insert(parent);
+    }
+  }
+  for (entt::entity parent : parents) {
+    std::erase_if(registry_.get<TreeComponent>(parent).children, is_removed);
+  }
+  std::erase_if(scene_hierarchy_, is_removed);
 
   for (entt::entity handle : queue) {
     if (!registry_.valid(handle)) {
       continue;
     }
-
-    // Unlink from parent
-    if (registry_.any_of<TreeComponent>(handle)) {
-      auto& tree = registry_.get<TreeComponent>(handle);
-      if (tree.parent != entt::null && registry_.valid(tree.parent) &&
-          registry_.any_of<TreeComponent>(tree.parent)) {
-        auto& parent_tree = registry_.get<TreeComponent>(tree.parent);
-        std::erase(parent_tree.children, handle);
-      }
-    }
-
-    // Remove from urkern::UUID map and hierarchy
     if (registry_.any_of<IdComponent>(handle)) {
       entities_.erase(registry_.get<IdComponent>(handle).Id);
     }
-    std::erase(scene_hierarchy_, handle);
-
     physics_world_->DestroyBody(handle);
     registry_.destroy(handle);
   }
@@ -603,7 +763,7 @@ Entity Scene::InstantiateModel(AssetHandle model_handle,
           pos = root_rot * pos;
         }
         tc.SetPosition(pos);
-        tc.SetRotation(glm::degrees(glm::eulerAngles(rot)));
+        tc.SetRotation(math::QuatToEuler(rot));
         tc.SetScale(scale);
       }
     }
@@ -676,7 +836,7 @@ Entity Scene::InstantiateModel(AssetHandle model_handle,
         // Columns: X=right, Y=up, Z=forward matches our camera convention
         glm::mat3 cam_rot(right, world_up, world_forward);
         glm::quat cam_quat = glm::quat_cast(cam_rot);
-        tc.SetRotation(glm::degrees(glm::eulerAngles(cam_quat)));
+        tc.SetRotation(math::QuatToEuler(cam_quat));
 
         break;
       }

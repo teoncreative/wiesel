@@ -12,6 +12,7 @@
 #pragma once
 
 #include <entt/entt.hpp>
+#include <unordered_set>
 
 #include "asset/w_asset_handle.h"
 #include "scene/w_scene_handle.h"
@@ -30,6 +31,24 @@ namespace wiesel {
 class Entity;
 class CanvasSystem;
 class MultiScene;
+
+// Where Scene::PlaceEntity puts an entity relative to another.
+enum class EntityPlacement {
+  FirstChild,
+  LastChild,
+  Before,
+  After,
+};
+
+// Where an entity sits in the hierarchy: its parent and the siblings on either
+// side of it, null where there is none. Enough to put it back after a move.
+struct EntityPlace {
+  entt::entity parent = entt::null;
+  entt::entity previous = entt::null;
+  entt::entity next = entt::null;
+
+  bool operator==(const EntityPlace&) const = default;
+};
 
 class Scene {
  public:
@@ -173,9 +192,36 @@ class Scene {
    */
   std::vector<entt::entity>& GetSceneHierarchy() { return scene_hierarchy_; }
 
+  // Puts `child` under `parent`. It stays where it is in the world, its
+  // local transform being rewritten for the new parent, unless
+  // `convert_to_local` is off: then its local values are kept as they are,
+  // for a caller that already has them relative to the parent.
   void LinkEntities(entt::entity parent, entt::entity child,
                     bool convert_to_local = true);
+  // Takes `child` off its parent, leaving it where it is in the world.
   void UnlinkEntities(entt::entity parent, entt::entity child);
+
+  // An entity's world matrix from the transforms as they are now. The one a
+  // TransformComponent holds is from the last transform update, and stale
+  // for anything made or moved since.
+  glm::mat4 GetWorldMatrix(entt::entity entity) const;
+  // Gives the entity the local transform that puts it at `world` under the
+  // parent it has. A parent that is rotated and scaled unevenly shears its
+  // children, which no local transform can undo: the entity then ends up as
+  // close as position, rotation and scale get.
+  void SetWorldMatrix(entt::entity entity, const glm::mat4& world);
+
+  // Moves `entity` in the hierarchy: under `anchor` as its first or last
+  // child, or next to `anchor` under whatever parent that has, which for a
+  // root is none. Returns false, changing nothing, when that would put the
+  // entity inside itself.
+  bool PlaceEntity(entt::entity entity, entt::entity anchor,
+                   EntityPlacement placement);
+
+  EntityPlace GetEntityPlace(entt::entity entity) const;
+  // Puts `entity` back at a place taken earlier: next to the sibling it
+  // names, else under its parent, else out at the root level.
+  bool PlaceEntity(entt::entity entity, const EntityPlace& place);
 
   // Instantiate a Model asset as an entity hierarchy.
   // Creates entities for each node, adds MeshRenderer/SkinnedMeshRenderer
@@ -227,7 +273,10 @@ class Scene {
   bool is_paused_{false};
   bool first_update_{true};
   std::vector<entt::entity> scene_hierarchy_;
+  // Entities to destroy, children before their parent. The set holds the
+  // same entities, so queueing and unlinking do not scan the vector.
   std::vector<entt::entity> destroy_queue_;
+  std::unordered_set<entt::entity> destroy_queued_;
   // This camera is used to render the scene to the current camera
   std::shared_ptr<CameraData> current_camera_;
   std::shared_ptr<Skybox> skybox_;
@@ -278,6 +327,16 @@ class MultiScene {
           func(scene, entity);
         }
       }
+    }
+  }
+
+  // Calls func(Scene&) for each scene, with the renderer's scene index set
+  // as in ForEach.
+  template <typename Func>
+  void ForEachScene(Func func) {
+    for (size_t i = 0; i < scenes_.size(); ++i) {
+      SetSceneIndex(static_cast<uint8_t>(i));
+      func(*scenes_[i]);
     }
   }
 

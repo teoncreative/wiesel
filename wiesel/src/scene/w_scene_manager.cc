@@ -17,26 +17,29 @@
 #include <unordered_set>
 
 #include "asset/w_asset_manager.h"
+#include "math/w_math.h"
 #include "rendering/features/w_billboard_feature.h"
 #include "rendering/features/w_bloom_feature.h"
 #include "rendering/features/w_canvas_feature.h"
 #include "rendering/features/w_composite_feature.h"
 #include "rendering/features/w_debug_collider_feature.h"
-#include "rendering/features/w_selection_outline_feature.h"
 #include "rendering/features/w_fxaa_feature.h"
 #include "rendering/features/w_geometry_feature.h"
 #include "rendering/features/w_grid_feature.h"
 #include "rendering/features/w_ibl_feature.h"
 #include "rendering/features/w_lighting_feature.h"
 #include "rendering/features/w_motion_blur_feature.h"
+#include "rendering/features/w_particle_feature.h"
 #include "rendering/features/w_rt_shadow_feature.h"
+#include "rendering/features/w_selection_outline_feature.h"
 #include "rendering/features/w_shadow_feature.h"
 #include "rendering/features/w_sprite_feature.h"
 #include "rendering/features/w_ssao_feature.h"
 #include "rendering/features/w_taa_feature.h"
+#include "rendering/features/w_toon_feature.h"
 #include "rendering/features/w_transparency_feature.h"
 #include "rendering/w_renderer.h"
-#include "scene/w_component_serializer.h"
+#include "scene/w_component_registry.h"
 #include "scene/w_lights.h"
 #include "scene/w_scene_serializer.h"
 #include "systems/w_canvas_system.h"
@@ -152,16 +155,20 @@ void SceneManager::UnloadScene(Scene* scene) {
         "replace it");
     return;
   }
-  // Find the unique_ptr in loaded_scenes_ and move it to pending_unloads_
-  for (auto it = loaded_scenes_.begin(); it != loaded_scenes_.end(); ++it) {
-    if (it->get() == scene) {
-      pending_unloads_.push_back(std::move(*it));
-      loaded_scenes_.erase(it);
-      LOG_INFO("Queued scene unload: '{}'", scene->GetName());
-      return;
-    }
+  auto loaded = std::ranges::find_if(
+      loaded_scenes_, [scene](const std::unique_ptr<Scene>& candidate) {
+        return candidate.get() == scene;
+      });
+  if (loaded == loaded_scenes_.end()) {
+    LOG_WARN("UnloadScene: scene not found in loaded scenes");
+    return;
   }
-  LOG_WARN("UnloadScene: scene not found in loaded scenes");
+  SceneHandle handle = scene->GetHandle();
+  if (std::ranges::find(unload_requests_, handle) != unload_requests_.end()) {
+    return;
+  }
+  unload_requests_.push_back(handle);
+  LOG_INFO("Queued scene unload: '{}'", scene->GetName());
 }
 
 void SceneManager::UnloadScene(const std::string& name) {
@@ -211,7 +218,9 @@ bool SceneManager::ReplacePrimaryScene(const std::string& vfs_path) {
   for (entt::entity entity :
        active_scene_->GetAllEntitiesWith<CameraComponent>()) {
     auto& cam = active_scene_->GetComponent<CameraComponent>(entity);
-    Engine::renderer()->SetupCameraComponent(cam);
+    if (auto renderer = Engine::renderer()) {
+      renderer->SetupCameraComponent(cam);
+    }
   }
 
   active_scene_->ResetFirstUpdate();
@@ -236,7 +245,9 @@ Scene* SceneManager::LoadAdditiveFromPath(const std::string& vfs_path,
   for (entt::entity entity :
        new_scene->GetAllEntitiesWith<CameraComponent>()) {
     auto& cam = new_scene->GetComponent<CameraComponent>(entity);
-    Engine::renderer()->SetupCameraComponent(cam);
+    if (auto renderer = Engine::renderer()) {
+      renderer->SetupCameraComponent(cam);
+    }
   }
 
   new_scene->ResetFirstUpdate();
@@ -266,6 +277,7 @@ bool SceneManager::BeginFrame() {
     ActivateLoadedScene();
   }
 
+  ProcessUnloadRequests();
   ProcessPendingAsyncLoads();
   return false;
 }
@@ -336,9 +348,9 @@ void SceneManager::ActivateLoadedScene() {
 }
 
 void SceneManager::EndFrame() {
-  for (auto& scene : loaded_scenes_) {
-    scene->ProcessDestroyQueue();
-  }
+  // Destroy callbacks are script code too.
+  // TOCHECK: unrun, no headless frame gets here.
+  WalkLoadedScenes([](Scene& scene) { scene.ProcessDestroyQueue(); });
   ProcessPendingUnloads();
 }
 
@@ -350,25 +362,37 @@ SceneManager::~SceneManager() {
   external_render_graph_ = nullptr;
 }
 
-void SceneManager::AccumulateLights() {
-  auto& lights = Engine::renderer()->lights_uniform_data_;
-  lights.direct_light_count = 0;
-  lights.point_light_count = 0;
+void SceneManager::AccumulateLights(const glm::vec3* focus) {
   for (auto& scene : loaded_scenes_) {
-    for (auto entity :
-         scene
-             ->GetAllEntitiesWith<LightDirectComponent, TransformComponent>()) {
-      auto& light = scene->GetComponent<LightDirectComponent>(entity);
-      auto& transform = scene->GetComponent<TransformComponent>(entity);
-      UpdateLight(lights, light.light_data, transform);
-    }
-    for (auto entity :
-         scene->GetAllEntitiesWith<LightPointComponent, TransformComponent>()) {
-      auto& light = scene->GetComponent<LightPointComponent>(entity);
-      auto& transform = scene->GetComponent<TransformComponent>(entity);
-      UpdateLight(lights, light.light_data, transform);
+    light_gatherer_.Add(*scene);
+  }
+  LightsSkipped skipped =
+      light_gatherer_.Write(Engine::renderer()->lights_uniform_data_, focus);
+  if (skipped != lights_skipped_) {
+    lights_skipped_ = skipped;
+    if (skipped.direct > 0 || skipped.point > 0) {
+      LOG_WARN(
+          "Over the limit of {} lights of a kind: {} directional and {} "
+          "point lights are not drawn. Point lights nearest the camera are "
+          "kept.",
+          MAX_LIGHTS, skipped.direct, skipped.point);
     }
   }
+}
+
+const glm::vec3* SceneManager::FindFirstCameraPosition(glm::vec3& position) {
+  for (auto& scene : loaded_scenes_) {
+    for (auto [entity, camera, transform] :
+         scene->GetRegistry()
+             .view<CameraComponent, TransformComponent>()
+             .each()) {
+      if (camera.enabled) {
+        position = transform.GetWorldPosition();
+        return &position;
+      }
+    }
+  }
+  return nullptr;
 }
 
 void SceneManager::EnsureDefaultResources() {
@@ -400,9 +424,13 @@ void SceneManager::CreateDefaultPipeline() {
   default_pipeline_->AddFeature<IBLFeature>(renderer);
   default_pipeline_->AddFeature<LightingFeature>(renderer);
   default_pipeline_->AddFeature<TransparencyFeature>(renderer);
+  default_pipeline_->AddFeature<ParticleFeature>(renderer);
   default_pipeline_->AddFeature<GridFeature>(renderer);
   default_pipeline_->AddFeature<SpriteFeature>(renderer);
   default_pipeline_->AddFeature<CompositeFeature>(renderer);
+  // Before the overlays and anti-aliasing: outlines get smoothed, and the
+  // selection outline and UI are not posterized.
+  default_pipeline_->AddFeature<ToonFeature>(renderer);
   default_pipeline_->AddFeature<SelectionOutlineFeature>(renderer);
   default_pipeline_->AddFeature<TAAFeature>(renderer);
   default_pipeline_->AddFeature<BloomFeature>(renderer);
@@ -421,7 +449,10 @@ bool SceneManager::RenderGameView() {
   PROFILE_ZONE_SCOPED_N("SceneManager::RenderGameView");
   auto renderer = Engine::renderer();
   EnsureDefaultResources();
-  AccumulateLights();
+  // One light list serves every camera, so the first one decides which
+  // point lights stay when there are too many.
+  glm::vec3 light_focus;
+  AccumulateLights(FindFirstCameraPosition(light_focus));
   auto& default_pipeline = *default_pipeline_;
   bool has_camera = false;
 
@@ -473,14 +504,11 @@ bool SceneManager::RenderGameView() {
       // Rebuild resources if pipeline version or viewport changed
       if (camera.resource_pipeline_version != pipeline_version_ ||
           camera.resource_viewport_size != camera.viewport_size) {
-        bool use_resolve =
-            renderer->options().msaa_mode > SamplingMode::DISABLED;
         RenderContext ctx{*renderer,
                           multi_scene_,
                           camera,
                           camera.resource_pool,
                           camera.viewport_size,
-                          use_resolve,
                           false,
                           false,
                           camera_entity};
@@ -503,14 +531,11 @@ bool SceneManager::RenderGameView() {
         camera.render_graph->Clear();
       }
       {
-        bool use_resolve =
-            renderer->options().msaa_mode > SamplingMode::DISABLED;
         RenderContext graph_ctx{*renderer,
                                 multi_scene_,
                                 camera,
                                 camera.resource_pool,
                                 camera.viewport_size,
-                                use_resolve,
                                 false,
                                 false,
                                 camera_entity};
@@ -546,26 +571,41 @@ bool SceneManager::RenderEditorView(CameraComponent& camera,
   if (loaded_scenes_.empty()) {
     return false;
   }
+  ExternalViewOptions options;
+  options.show_grid = show_grid;
+  return RenderExternalView(multi_scene_, *active_scene_, camera, transform,
+                            options, external_render_graph_);
+}
+
+bool SceneManager::RenderExternalView(MultiScene& scenes, Scene& camera_scene,
+                                      CameraComponent& camera,
+                                      TransformComponent& transform,
+                                      const ExternalViewOptions& options,
+                                      std::shared_ptr<RenderGraph>& graph) {
+  if (scenes.empty()) {
+    return false;
+  }
   if (camera.viewport_size.x <= 0 || camera.viewport_size.y <= 0) {
     return false;
   }
 
-  PROFILE_ZONE_SCOPED_N("SceneManager::RenderEditorView");
+  PROFILE_ZONE_SCOPED_N("SceneManager::RenderExternalView");
   auto renderer = Engine::renderer();
   EnsureDefaultResources();
-  AccumulateLights();
+  if (!default_pipeline_) {
+    return false;
+  }
+  AccumulateLights(&transform.GetPosition());
   auto& default_pipeline = *default_pipeline_;
 
-  // If the pipeline was recreated, the editor camera's resource pool
   // Compute canvas layout for all scenes
-  for (auto& scene : loaded_scenes_) {
+  scenes.ForEachScene([&camera](Scene& scene) {
     CanvasSystem canvas_system;
-    canvas_system.Update(*scene, camera.viewport_size);
-  }
+    canvas_system.Update(scene, camera.viewport_size);
+  });
 
   // Compute transform matrix (no entity hierarchy for external camera)
-  glm::vec3 rot_rad = glm::radians(transform.GetRotation());
-  glm::mat4 R = glm::toMat4(glm::quat(rot_rad));
+  glm::mat4 R = math::EulerToMatrix(transform.GetRotation());
   glm::mat4 T = glm::translate(glm::mat4(1.0f), transform.GetPosition());
   glm::mat4 S = glm::scale(glm::mat4(1.0f), transform.GetScale());
   transform.SetTransformMatrix(T * R * S);
@@ -578,7 +618,7 @@ bool SceneManager::RenderEditorView(CameraComponent& camera,
   camera.UpdateAll();
 
   auto& lights = renderer->lights_uniform_data_;
-  if (lights.direct_light_count > 0 && renderer->options().shadows_enabled) {
+  if (HasSun(lights) && renderer->options().shadows_enabled) {
     camera.ComputeCascades(-glm::normalize(lights.direct_lights[0].direction));
   } else {
     camera.does_shadow_pass = false;
@@ -587,46 +627,44 @@ bool SceneManager::RenderEditorView(CameraComponent& camera,
   // Rebuild resources if pipeline version or viewport changed
   if (camera.resource_pipeline_version != pipeline_version_ ||
       camera.resource_viewport_size != camera.viewport_size) {
-    bool use_resolve = renderer->options().msaa_mode > SamplingMode::DISABLED;
     RenderContext ctx{*renderer,
-                      multi_scene_,
+                      scenes,
                       camera,
                       camera.resource_pool,
                       camera.viewport_size,
-                      use_resolve,
                       true,
-                      show_grid};
+                      options.show_grid};
+    ctx.show_icons = options.show_icons;
     auto& pipeline =
         camera.render_pipeline ? *camera.render_pipeline : default_pipeline;
     pipeline.SetupResources(ctx);
     camera.resource_pipeline_version = pipeline_version_;
     camera.resource_viewport_size = camera.viewport_size;
-    external_render_graph_ = nullptr;
+    graph = nullptr;
   }
 
-  active_scene_->GetCurrentCamera()->TransferFrom(camera, transform);
-  renderer->SetCameraData(active_scene_->GetCurrentCamera());
+  camera_scene.GetCurrentCamera()->TransferFrom(camera, transform);
+  renderer->SetCameraData(camera_scene.GetCurrentCamera());
   renderer->UpdateUniformData();
 
-  if (!external_render_graph_) {
-    external_render_graph_ = std::make_shared<RenderGraph>(*renderer);
+  if (!graph) {
+    graph = std::make_shared<RenderGraph>(*renderer);
   } else {
-    external_render_graph_->Clear();
+    graph->Clear();
   }
-  bool use_resolve = renderer->options().msaa_mode > SamplingMode::DISABLED;
   RenderContext ctx{*renderer,
-                    multi_scene_,
+                    scenes,
                     camera,
                     camera.resource_pool,
                     camera.viewport_size,
-                    use_resolve,
                     true,
-                    show_grid};
+                    options.show_grid};
+  ctx.show_icons = options.show_icons;
   auto& pipeline =
       camera.render_pipeline ? *camera.render_pipeline : default_pipeline;
-  pipeline.BuildRenderGraph(*external_render_graph_, ctx);
-  external_render_graph_->Compile();
-  external_render_graph_->Execute(renderer->GetCommandBuffer().handle_);
+  pipeline.BuildRenderGraph(*graph, ctx);
+  graph->Compile();
+  graph->Execute(renderer->GetCommandBuffer().handle_);
 
   if (auto out = camera.resource_pool.GetTexture("PipelineOutput");
       out && !out->images_.empty() &&
@@ -641,16 +679,29 @@ bool SceneManager::RenderEditorView(CameraComponent& camera,
   return true;
 }
 
-void SceneManager::OnUpdate(float_t delta_time) {
-  for (auto& loaded_scene : loaded_scenes_) {
-    loaded_scene->OnUpdate(delta_time);
+Scene* SceneManager::NextLoadedScene(uint32_t after, uint32_t end) const {
+  Scene* next = nullptr;
+  for (const std::unique_ptr<Scene>& scene : loaded_scenes_) {
+    uint32_t id = scene->GetHandle().id;
+    if (id > after && id < end && (!next || id < next->GetHandle().id)) {
+      next = scene.get();
+    }
   }
+  return next;
+}
+
+void SceneManager::OnUpdate(float_t delta_time) {
+  WalkLoadedScenes([delta_time](Scene& scene) { scene.OnUpdate(delta_time); });
 }
 
 void SceneManager::OnUpdateEditor(float_t delta_time) {
-  for (auto& loaded_scene : loaded_scenes_) {
-    loaded_scene->OnUpdateEditor(delta_time);
-  }
+  WalkLoadedScenes(
+      [delta_time](Scene& scene) { scene.OnUpdateEditor(delta_time); });
+}
+
+void SceneManager::OnEvent(Event& event) {
+  // TOCHECK: unrun, a headless run has no input events.
+  WalkLoadedScenes([&event](Scene& scene) { scene.OnEvent(event); }, false);
 }
 
 void SceneManager::UnloadUnusedAssets(
@@ -745,12 +796,28 @@ void SceneManager::ProcessPendingAsyncLoads() {
   }
 }
 
-void SceneManager::ProcessPendingUnloads() {
-  if (pending_unloads_.empty()) {
-    return;
+void SceneManager::ProcessUnloadRequests() {
+  std::vector<SceneHandle> requests;
+  requests.swap(unload_requests_);
+  for (SceneHandle handle : requests) {
+    auto loaded = std::ranges::find_if(
+        loaded_scenes_, [handle](const std::unique_ptr<Scene>& candidate) {
+          return candidate->GetHandle() == handle;
+        });
+    // Gone already when a load replaced the scenes since the request.
+    if (loaded == loaded_scenes_.end() || loaded->get() == active_scene_) {
+      continue;
+    }
+    pending_unloads_.push_back(std::move(*loaded));
+    loaded_scenes_.erase(loaded);
   }
-  // Clearing the vector destroys the unique_ptrs, which destroy the scenes
-  pending_unloads_.clear();
+}
+
+void SceneManager::ProcessPendingUnloads() {
+  // Destroying a scene runs its scripts' destroy callbacks, which can retire
+  // more scenes, so the list is taken first.
+  std::vector<std::unique_ptr<Scene>> unloads;
+  unloads.swap(pending_unloads_);
 }
 
 Entity SceneManager::MoveEntityToScene(Entity entity, Scene* target_scene,
@@ -785,7 +852,7 @@ Entity SceneManager::MoveEntityToScene(Entity entity, Scene* target_scene,
     data.parent_uuid = parent_uuid;
 
     Entity ent{handle, source_scene};
-    ComponentSerializerRegistry::SerializeAll(ent, data.components);
+    ComponentRegistry::SerializeAll(ent, data.components);
 
     entity_list.push_back(std::move(data));
 
@@ -800,32 +867,9 @@ Entity SceneManager::MoveEntityToScene(Entity entity, Scene* target_scene,
   urkern::UUID root_uuid = entity.GetUUID();
   collect(entity.handle(), urkern::UUID());
 
-  // Compute world-space transform for the root entity
-  glm::vec3 world_position = {};
-  glm::vec3 world_rotation = {};
-  glm::vec3 world_scale = {1.0f, 1.0f, 1.0f};
-  {
-    auto& transform =
-        source_scene->GetComponent<TransformComponent>(entity.handle());
-    world_position = transform.GetPosition();
-    world_rotation = transform.GetRotation();
-    world_scale = transform.GetScale();
-
-    // Walk up the parent chain to get world-space values
-    entt::entity current = entity.handle();
-    while (source_scene->HasComponent<TreeComponent>(current)) {
-      auto& tree = source_scene->GetComponent<TreeComponent>(current);
-      if (tree.parent == entt::null) {
-        break;
-      }
-      auto& parent_t =
-          source_scene->GetComponent<TransformComponent>(tree.parent);
-      world_position += parent_t.GetPosition();
-      world_rotation += parent_t.GetRotation();
-      world_scale *= parent_t.GetScale();
-      current = tree.parent;
-    }
-  }
+  // Where the root is in the world. It arrives in the target scene without
+  // a parent, so this becomes its local transform there.
+  glm::mat4 root_world = source_scene->GetWorldMatrix(entity.handle());
 
   // Remove entities from source scene
   {
@@ -860,15 +904,11 @@ Entity SceneManager::MoveEntityToScene(Entity entity, Scene* target_scene,
     tag_comp.tags = data.tags;
 
     // Deserialize components
-    ComponentSerializerRegistry::DeserializeAll(new_entity, data.components,
-                                                target_scene);
+    ComponentRegistry::DeserializeAll(new_entity, data.components,
+                                      target_scene);
 
-    // Set world-space transform for root
     if (i == 0) {
-      auto& transform = new_entity.GetComponent<TransformComponent>();
-      transform.SetPosition(world_position);
-      transform.SetRotation(world_rotation);
-      transform.SetScale(world_scale);
+      target_scene->SetWorldMatrix(new_entity.handle(), root_world);
       new_root = new_entity;
     }
 

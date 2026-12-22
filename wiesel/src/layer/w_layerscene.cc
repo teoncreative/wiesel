@@ -30,15 +30,11 @@ void SceneLayer::OnDetach() {}
 void SceneLayer::OnUpdate(float_t delta_time) {
   auto& sm = Engine::scene_manager();
   sm.BeginFrame();
-  for (auto& scene : sm.GetLoadedScenes()) {
-    scene->OnUpdate(delta_time);
-  }
+  sm.OnUpdate(delta_time);
 }
 
 void SceneLayer::OnEvent(Event& event) {
-  for (auto& scene : Engine::scene_manager().GetLoadedScenes()) {
-    scene->OnEvent(event);
-  }
+  Engine::scene_manager().OnEvent(event);
 }
 
 void SceneLayer::OnBeginPresent() {}

@@ -15,6 +15,7 @@
 #pragma once
 
 #include "scene/w_entity.h"
+#include "scene/w_lights.h"
 #include "scene/w_scene.h"
 #include "scene/w_scene_handle.h"
 #include "w_pch.h"
@@ -105,7 +106,9 @@ class SceneManager {
   void LoadSceneAsyncFromPath(const std::string& vfs_path,
                               LoadSceneMode mode = LoadSceneMode::Single);
 
-  // Unload a specific additively-loaded scene (queued for end of frame)
+  // Unloads an additively loaded scene. Queued: the scene stays loaded for
+  // the rest of the frame and leaves before the next one begins, so this is
+  // safe to call from scripts during update.
   void UnloadScene(Scene* scene);
   void UnloadScene(const std::string& name);
 
@@ -137,12 +140,30 @@ class SceneManager {
   bool RenderEditorView(CameraComponent& camera, TransformComponent& transform,
                         bool show_grid = false);
 
+  struct ExternalViewOptions {
+    bool show_grid = false;
+    // Editor icons for cameras, lights and emitters.
+    bool show_icons = true;
+  };
+
+  // Renders any set of scenes through a camera that lives outside them, with
+  // the default pipeline. `camera_scene` lends its per-view camera buffer and
+  // `graph` is the caller's to keep between frames. RenderEditorView is this
+  // over the loaded scenes; an editor tool with its own preview scene calls it
+  // directly.
+  bool RenderExternalView(MultiScene& scenes, Scene& camera_scene,
+                          CameraComponent& camera,
+                          TransformComponent& transform,
+                          const ExternalViewOptions& options,
+                          std::shared_ptr<RenderGraph>& graph);
+
   // Per-frame lifecycle
   bool BeginFrame();
   void EndFrame();
 
   void ClearPending() {
     pending_async_loads_.clear();
+    unload_requests_.clear();
     pending_unloads_.clear();
     target_scene_path_.clear();
     target_scene_.reset();
@@ -154,8 +175,13 @@ class SceneManager {
   void UnloadUnusedAssets(const std::vector<AssetHandle>& old_assets,
                           const std::vector<AssetHandle>& new_assets);
 
+  // These reach every loaded scene through WalkLoadedScenes, so a script may
+  // load and unload scenes from inside them.
   void OnUpdate(float_t delta_time);
   void OnUpdateEditor(float_t delta_time);
+  // Goes to the scenes loaded when the event arrived. A scene a handler
+  // loads does not get the event that loaded it.
+  void OnEvent(Event& event);
 
   std::shared_ptr<RenderPipeline> GetDefaultPipeline() {
     return default_pipeline_;
@@ -169,8 +195,32 @@ class SceneManager {
 
  private:
   void ProcessPendingAsyncLoads();
+  void ProcessUnloadRequests();
   void ProcessPendingUnloads();
-  void AccumulateLights();
+
+  // The loaded scene that comes next in load order after the one with
+  // handle id `after`, among those with an id below `end`. Null at the end.
+  Scene* NextLoadedScene(uint32_t after, uint32_t end) const;
+
+  // Calls `visit` for each loaded scene in load order. Nothing is held
+  // across a call, which may load and unload scenes: a scene that is gone by
+  // its turn is skipped, and one loaded on the way is visited too unless
+  // `include_new` is false.
+  template <typename Visit>
+  void WalkLoadedScenes(Visit&& visit, bool include_new = true) {
+    uint32_t end = include_new ? UINT32_MAX : next_scene_id_;
+    uint32_t last = 0;
+    while (Scene* scene = NextLoadedScene(last, end)) {
+      last = scene->GetHandle().id;
+      visit(*scene);
+    }
+  }
+
+  // Gathers the lights of every loaded scene for the frame. Over the light
+  // limit, the point lights nearest `focus` are the ones kept.
+  void AccumulateLights(const glm::vec3* focus);
+  // Fills `position` and returns it, or null with no enabled camera.
+  const glm::vec3* FindFirstCameraPosition(glm::vec3& position);
   void EnsureDefaultResources();
   void CreateDefaultPipeline();
 
@@ -197,6 +247,8 @@ class SceneManager {
   };
 
   std::vector<PendingAsyncLoad> pending_async_loads_;
+  // Scenes UnloadScene asked for, taken out at the next BeginFrame.
+  std::vector<SceneHandle> unload_requests_;
   // Old scenes kept alive until end of frame, then destroyed
   std::vector<std::unique_ptr<Scene>> pending_unloads_;
 
@@ -211,6 +263,8 @@ class SceneManager {
   std::shared_ptr<RenderPipeline> default_pipeline_;
   std::shared_ptr<RenderGraph> external_render_graph_;
   uint32_t pipeline_version_ = 0;
+  LightGatherer light_gatherer_;
+  LightsSkipped lights_skipped_;
 };
 
 }  // namespace wiesel
