@@ -56,7 +56,8 @@ class SdlAppWindow : public AppWindow {
 
   WindowSize window_size_;
   WindowSize framebuffer_size_;
-  WindowSize scale_;
+  // Framebuffer pixels per window unit, fractional on scaled displays.
+  glm::vec2 scale_ = {1.0f, 1.0f};
 
   SDL_Window* handle_{};
   SDL_Cursor* custom_cursor_ = nullptr;

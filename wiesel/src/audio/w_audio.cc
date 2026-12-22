@@ -306,7 +306,8 @@ SoundHandle AudioManager::Play(const std::string& path,
   }
 
   auto* sound = new ma_sound;
-  ma_uint32 flags = MA_SOUND_FLAG_DECODE;  // decode upfront for low latency
+  // Short clips decode upfront for low latency.
+  ma_uint32 flags = params.stream ? MA_SOUND_FLAG_STREAM : MA_SOUND_FLAG_DECODE;
   ma_result result = ma_sound_init_from_file(&impl_->engine, path.c_str(),
                                              flags, nullptr, nullptr, sound);
   if (result != MA_SUCCESS) {
@@ -400,6 +401,7 @@ void AudioManager::PlayMusic(const std::string& path, float volume) {
   params.bus = AudioBus::Music;
   params.volume = volume;
   params.loop = true;
+  params.stream = true;
   impl_->current_music = Play(path, params);
 }
 

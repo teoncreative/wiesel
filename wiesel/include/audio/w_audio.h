@@ -47,6 +47,8 @@ struct SoundParams {
   glm::vec3 position = {0, 0, 0};
   float min_distance = 1.0f;
   float max_distance = 100.0f;
+  // Decodes while playing instead of up front. For long clips.
+  bool stream = false;
 };
 
 // Audio backend is entirely hidden behind the implementation.

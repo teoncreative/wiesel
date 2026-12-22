@@ -165,10 +165,8 @@ SdlAppWindow::SdlAppWindow(const WindowProperties&& properties)
   framebuffer_size_ = {w, h};
   SDL_GetWindowSize(handle_, &w, &h);
   window_size_ = {w, h};
-  scale_.width =
-      framebuffer_size_.width / static_cast<float>(window_size_.width);
-  scale_.height =
-      framebuffer_size_.height / static_cast<float>(window_size_.height);
+  scale_.x = framebuffer_size_.width / static_cast<float>(window_size_.width);
+  scale_.y = framebuffer_size_.height / static_cast<float>(window_size_.height);
 
   // Enable text input events (SDL3 doesn't enable by default)
   SDL_StartTextInput(handle_);
@@ -226,10 +224,10 @@ void SdlAppWindow::OnUpdate() {
           framebuffer_size_ = {w, h};
           SDL_GetWindowSize(handle_, &w, &h);
           window_size_ = {w, h};
-          scale_.width =
+          scale_.x =
               framebuffer_size_.width / static_cast<float>(window_size_.width);
-          scale_.height = framebuffer_size_.height /
-                          static_cast<float>(window_size_.height);
+          scale_.y = framebuffer_size_.height /
+                     static_cast<float>(window_size_.height);
 
           WindowResizedEvent event({w, h}, w / static_cast<float>(h));
           GetEventHandler()(event);
@@ -371,8 +369,8 @@ void SdlAppWindow::OnUpdate() {
     } else {
       float mx, my;
       SDL_GetMouseState(&mx, &my);
-      double x = static_cast<double>(mx) * scale_.width;
-      double y = static_cast<double>(my) * scale_.height;
+      double x = static_cast<double>(mx) * scale_.x;
+      double y = static_cast<double>(my) * scale_.y;
       MouseMovedEvent event(x, y, norm_dx, norm_dy, cursor_mode_);
       GetEventHandler()(event);
     }
