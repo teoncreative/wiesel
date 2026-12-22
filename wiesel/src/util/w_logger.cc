@@ -143,6 +143,10 @@ void LogLine(LogLevel level, const char* func, std::string_view message) {
         LevelConsoleFormat(level),
         std::make_format_args(tag, func_view, message));
     std::fputs(line.c_str(), stdout);
+    // like the file below, for when the console is one or a pipe
+    if (level >= LogLevel::Warn) {
+      std::fflush(stdout);
+    }
   }
 
   if (state.file.is_open()) {
