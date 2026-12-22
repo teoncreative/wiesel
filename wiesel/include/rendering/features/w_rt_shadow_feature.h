@@ -14,14 +14,17 @@
 #include "rendering/w_acceleration_structure.h"
 #include "rendering/w_render_feature.h"
 #include "rendering/w_rt_pipeline.h"
+#include "scene/w_lights.h"
 
 namespace wiesel {
 
-static constexpr int kMaxRTShadowLights = 32;
+// Every light of a frame's list gets a ray and a bit in the mask.
+static constexpr int kMaxRTShadowLights = 2 * MAX_LIGHTS;
 
 struct alignas(16) RTShadowLight {
   glm::vec4 pos_or_dir;  // xyz = direction/position, w = 0 for dir, 1 for point
-  glm::vec4 params;      // x = range (point lights), yzw = unused
+  // x = range (point lights), y = 1 when the light casts no shadow
+  glm::vec4 params;
 };
 
 struct RTShadowLightUBO {

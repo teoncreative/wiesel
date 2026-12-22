@@ -119,36 +119,29 @@ void RTShadowFeature::AddPasses(RenderGraph& graph,
           return;
         }
 
-        // Collect shadow lights (directional + point)
+        // The lighting pass reads bit i of the mask for light i of the
+        // frame's list, directional lights first, so the rays have to follow
+        // that same list.
+        // TOCHECK: not run on a GPU. Check ray traced shadows still fall
+        // from the right lights.
+        const LightsUniformData& lights = renderer->lights_data();
         RTShadowLightUBO ubo_data{};
         ubo_data.count = 0;
-
-        scenes.ForEach<LightDirectComponent, TransformComponent>(
-            [&](Scene& scene, entt::entity entity) {
-              if (ubo_data.count >= kMaxRTShadowLights) {
-                return;
-              }
-              auto& transform = scene.GetComponent<TransformComponent>(entity);
-              glm::vec3 worldDir = -glm::normalize(glm::vec3(
-                  transform.GetTransformMatrix() * glm::vec4(0, 0, -1, 0)));
-              ubo_data.lights[ubo_data.count].pos_or_dir =
-                  glm::vec4(worldDir, 0.0f);
-              ubo_data.lights[ubo_data.count].params = glm::vec4(0.0f);
-              ubo_data.count++;
-            });
-
-        scenes.ForEach<LightPointComponent, TransformComponent>(
-            [&](Scene& scene, entt::entity entity) {
-              if (ubo_data.count >= kMaxRTShadowLights) {
-                return;
-              }
-              auto& transform = scene.GetComponent<TransformComponent>(entity);
-              glm::vec3 worldPos = transform.GetWorldPosition();
-              ubo_data.lights[ubo_data.count].pos_or_dir =
-                  glm::vec4(worldPos, 1.0f);
-              ubo_data.lights[ubo_data.count].params = glm::vec4(0.0f);
-              ubo_data.count++;
-            });
+        for (uint32_t i = 0; i < lights.direct_light_count; i++) {
+          ubo_data.lights[ubo_data.count].pos_or_dir = glm::vec4(
+              -glm::normalize(glm::vec3(lights.direct_lights[i].direction)),
+              0.0f);
+          ubo_data.lights[ubo_data.count].params = glm::vec4(
+              0.0f, lights.direct_lights[i].cast_shadows != 0 ? 0.0f : 1.0f,
+              0.0f, 0.0f);
+          ubo_data.count++;
+        }
+        for (uint32_t i = 0; i < lights.point_light_count; i++) {
+          ubo_data.lights[ubo_data.count].pos_or_dir =
+              glm::vec4(glm::vec3(lights.point_lights[i].base.position), 1.0f);
+          ubo_data.lights[ubo_data.count].params = glm::vec4(0.0f);
+          ubo_data.count++;
+        }
 
         vkCmdUpdateBuffer(cmd, lights_ubo->buffer_handle_, 0,
                           sizeof(RTShadowLightUBO), &ubo_data);

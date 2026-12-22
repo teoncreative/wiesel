@@ -207,4 +207,66 @@ void Animator::BlendAndSkin(const Model& model,
   }
 }
 
+void Animator::ApplyOverrides(const Model& model,
+                              std::span<const BonePoseOverride> overrides,
+                              std::vector<glm::mat4>& node_transforms,
+                              std::vector<glm::mat4>& bone_matrices) {
+  const NodeHierarchy& hierarchy = model.node_hierarchy;
+  const Skeleton& skeleton = model.skeleton;
+  size_t count = std::min(hierarchy.nodes.size(), node_transforms.size());
+  if (overrides.empty() || count == 0) {
+    return;
+  }
+
+  std::vector<const BonePoseOverride*> by_node(count, nullptr);
+  for (const BonePoseOverride& override : overrides) {
+    if (override.node >= 0 && static_cast<size_t>(override.node) < count) {
+      by_node[override.node] = &override;
+    }
+  }
+
+  // Nodes come parents first. A node moves when it is overridden or its
+  // parent moved; its place under the parent is the animated one, read off
+  // the pose as it came in.
+  std::vector<glm::mat4> animated(node_transforms.begin(),
+                                  node_transforms.begin() + count);
+  std::vector<bool> moved(count, false);
+  for (size_t i = 0; i < count; i++) {
+    const NodeInfo& node = hierarchy.nodes[i];
+    bool has_parent =
+        node.parent_index >= 0 && static_cast<size_t>(node.parent_index) < i;
+    bool parent_moved = has_parent && moved[node.parent_index];
+    const BonePoseOverride* override = by_node[i];
+    if (!override && !parent_moved) {
+      continue;
+    }
+    moved[i] = true;
+
+    glm::mat4 local =
+        has_parent ? glm::inverse(animated[node.parent_index]) * animated[i]
+                   : animated[i];
+    if (override) {
+      glm::vec3 position;
+      glm::vec3 scale;
+      glm::vec3 skew;
+      glm::quat rotation;
+      glm::vec4 perspective;
+      glm::decompose(local, scale, rotation, position, skew, perspective);
+      glm::quat extra = glm::slerp(glm::quat(1.0f, 0.0f, 0.0f, 0.0f),
+                                   glm::normalize(override->rotation),
+                                   glm::clamp(override->weight, 0.0f, 1.0f));
+      local = MakeTransform(position, rotation * extra, scale);
+    }
+    node_transforms[i] =
+        has_parent ? node_transforms[node.parent_index] * local : local;
+
+    int32_t bone = node.bone_index;
+    if (bone >= 0 && static_cast<size_t>(bone) < bone_matrices.size() &&
+        static_cast<size_t>(bone) < skeleton.bones.size()) {
+      bone_matrices[bone] =
+          node_transforms[i] * skeleton.bones[bone].inverse_bind_matrix;
+    }
+  }
+}
+
 }  // namespace wiesel

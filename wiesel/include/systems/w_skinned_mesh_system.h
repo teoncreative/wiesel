@@ -10,16 +10,22 @@
 
 #pragma once
 
+#include <entt/entt.hpp>
+
 #include "systems/w_system.h"
 
 namespace wiesel {
 
-// Ensures SkeletalAnimRuntime exists and is initialized for all entities
-// that have SkinnedMeshRendererComponent pointing to a skeleton root.
-// Runs before rendering so render features never need to create components.
+// Keeps a SkeletalAnimRuntime on every entity skinned meshes name as their
+// skeleton root, on the model those meshes draw. Runs before rendering so
+// render features never need to create components.
 class SkinnedMeshSystem : public ISystem {
  public:
   void Update(Scene& scene, float delta_time) override;
+
+  // Puts each rig on the model of the skinned meshes that name it. A rig
+  // keeps the model it is on while any of them still draws it.
+  static void BindRigs(entt::registry& registry);
 
   const char* GetName() const override { return "SkinnedMesh"; }
 

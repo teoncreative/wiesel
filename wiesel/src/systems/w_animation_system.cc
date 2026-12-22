@@ -25,6 +25,60 @@
 
 namespace wiesel {
 
+SkeletalAnimRuntime* AnimationSystem::EnsureSkeletalRuntime(
+    entt::registry& registry, entt::entity entity) {
+  if (auto* existing = registry.try_get<SkeletalAnimRuntime>(entity)) {
+    return existing;
+  }
+  for (auto smr_entity : registry.view<SkinnedMeshRendererComponent>()) {
+    auto& smr = registry.get<SkinnedMeshRendererComponent>(smr_entity);
+    if (smr.skeleton_root == entity && smr.model_handle.IsValid()) {
+      auto& skel = registry.emplace<SkeletalAnimRuntime>(entity);
+      skel.SetModel(smr.model_handle);
+      skel.SyncModel();
+      return &skel;
+    }
+  }
+  return nullptr;
+}
+
+namespace {
+
+// Lays the script's bone rotations over the pose the animation produced and
+// uploads the result. `node_transforms` holds the animated pose on entry.
+void FinishSkeletalPose(SkeletalAnimRuntime& skel, const Model& model) {
+  if (skel.bone_overrides.empty()) {
+    skel.animated_node_transforms.clear();
+  } else {
+    skel.animated_node_transforms = skel.node_transforms;
+    Animator::ApplyOverrides(model, skel.bone_overrides, skel.node_transforms,
+                             skel.bone_matrices);
+  }
+  skel.pose_dirty = false;
+  skel.UploadBones();
+}
+
+// A rig no clip posed this frame: its pose stays what it was, the rest pose
+// or the last animated one, with the current bone rotations over it.
+void RefreshIdlePose(SkeletalAnimRuntime& skel, const Model& model) {
+  if (!skel.animated_node_transforms.empty()) {
+    skel.node_transforms = skel.animated_node_transforms;
+  }
+  const NodeHierarchy& hierarchy = model.node_hierarchy;
+  size_t count = std::min(hierarchy.nodes.size(), skel.node_transforms.size());
+  for (size_t i = 0; i < count; i++) {
+    int32_t bone = hierarchy.nodes[i].bone_index;
+    if (bone >= 0 && static_cast<size_t>(bone) < skel.bone_matrices.size() &&
+        static_cast<size_t>(bone) < model.skeleton.bones.size()) {
+      skel.bone_matrices[bone] = skel.node_transforms[i] *
+                                 model.skeleton.bones[bone].inverse_bind_matrix;
+    }
+  }
+  FinishSkeletalPose(skel, model);
+}
+
+}  // namespace
+
 void AnimationSystem::Update(Scene& scene, float delta_time) {
   PROFILE_ZONE_SCOPED_N("AnimationSystem::Update");
   entt::registry& registry = scene.GetRegistry();
@@ -32,25 +86,15 @@ void AnimationSystem::Update(Scene& scene, float delta_time) {
   // --- Pass 1: Common (all AnimatorComponent entities) ---
   for (auto entity : registry.view<AnimatorComponent>()) {
     auto& animator = registry.get<AnimatorComponent>(entity);
+    // Before the early outs: a rig can be posed by scripts with no clip
+    // playing.
+    EnsureSkeletalRuntime(registry, entity);
     if (!animator.playing || !animator.controller_handle.IsValid()) {
       continue;
     }
 
     // Emplace runtime components if missing
     bool has_sprite = registry.all_of<SpriteRendererComponent>(entity);
-
-    // Ensure SkeletalAnimRuntime exists for new-style hierarchy roots
-    if (!registry.all_of<SkeletalAnimRuntime>(entity)) {
-      for (auto smr_entity : registry.view<SkinnedMeshRendererComponent>()) {
-        auto& smr = registry.get<SkinnedMeshRendererComponent>(smr_entity);
-        if (smr.skeleton_root == entity) {
-          auto& skel = registry.emplace<SkeletalAnimRuntime>(entity);
-          skel.model_handle = smr.model_handle;
-          skel.Initialize();
-          break;
-        }
-      }
-    }
 
     if (has_sprite && !registry.all_of<SpriteAnimRuntime>(entity)) {
       registry.emplace<SpriteAnimRuntime>(entity);
@@ -136,7 +180,9 @@ void AnimationSystem::Update(Scene& scene, float delta_time) {
 
         if (blend_dur > 0.0f && !skel.bone_matrices.empty()) {
           skel.prev_bone_matrices = skel.bone_matrices;
-          skel.prev_node_transforms = skel.node_transforms;
+          skel.prev_node_transforms = skel.animated_node_transforms.empty()
+                                          ? skel.node_transforms
+                                          : skel.animated_node_transforms;
           skel.prev_clip_time = animator.state_machine.state_time;
           skel.is_blending = true;
           skel.blend_duration = blend_dur;
@@ -191,75 +237,7 @@ void AnimationSystem::Update(Scene& scene, float delta_time) {
         }
       }
 
-      // Bone overrides
-      if (!skel.bone_overrides.empty()) {
-        const auto& hierarchy = model_data->node_hierarchy;
-        const auto& skeleton = model_data->skeleton;
-
-        for (auto& ovr : skel.bone_overrides) {
-          if (!ovr.enabled) {
-            continue;
-          }
-
-          if (ovr.cached_node_index < 0) {
-            ovr.cached_node_index = hierarchy.FindNode(ovr.bone_name);
-            ovr.cached_bone_index = skeleton.FindBone(ovr.bone_name);
-          }
-          int ni = ovr.cached_node_index;
-          int bi = ovr.cached_bone_index;
-          if (ni < 0 || bi < 0 ||
-              ni >= static_cast<int>(skel.node_transforms.size()) ||
-              bi >= static_cast<int>(skel.bone_matrices.size())) {
-            continue;
-          }
-
-          glm::vec3 pos, scale, skew;
-          glm::quat rot;
-          glm::vec4 persp;
-          glm::decompose(skel.node_transforms[ni], scale, rot, pos, skew,
-                         persp);
-
-          glm::quat new_rot = rot * ovr.additional_rotation;
-          skel.node_transforms[ni] = glm::translate(glm::mat4(1.0f), pos) *
-                                     glm::mat4_cast(new_rot) *
-                                     glm::scale(glm::mat4(1.0f), scale);
-
-          skel.bone_matrices[bi] =
-              skel.node_transforms[ni] * skeleton.bones[bi].inverse_bind_matrix;
-
-          const auto& node = hierarchy.nodes[ni];
-          for (int32_t child_idx : node.children) {
-            if (child_idx < 0 ||
-                child_idx >= static_cast<int>(skel.node_transforms.size())) {
-              continue;
-            }
-
-            skel.node_transforms[child_idx] =
-                skel.node_transforms[ni] *
-                hierarchy.nodes[child_idx].local_transform;
-
-            int32_t child_bone = hierarchy.nodes[child_idx].bone_index;
-            if (child_bone >= 0 &&
-                child_bone < static_cast<int>(skel.bone_matrices.size())) {
-              skel.bone_matrices[child_bone] =
-                  skel.node_transforms[child_idx] *
-                  skeleton.bones[child_bone].inverse_bind_matrix;
-            }
-          }
-        }
-      }
-
-      // Upload bone matrices to GPU
-      std::shared_ptr<UniformBuffer> bone_ubo = skel.bone_ubo;
-      if (bone_ubo && bone_ubo->data_) {
-        BoneMatricesUniformData gpu_data{};
-        size_t count = std::min(skel.bone_matrices.size(),
-                                static_cast<size_t>(WIESEL_MAX_BONES));
-        for (size_t b = 0; b < count; b++) {
-          gpu_data.bone_matrices[b] = skel.bone_matrices[b];
-        }
-        memcpy(bone_ubo->data_, &gpu_data, sizeof(BoneMatricesUniformData));
-      }
+      FinishSkeletalPose(skel, *model_data);
     }
 
     // --- Pass 3: Property curves (any WPROPERTY(Animatable) field) ---
@@ -291,6 +269,22 @@ void AnimationSystem::Update(Scene& scene, float delta_time) {
 
       EvaluatePropertyCurves(scene, entity, clip_data->property_curves,
                              prop_time);
+    }
+  }
+
+  // Rigs whose bone rotations changed while no clip posed them.
+  // Bone rotations from scripts ran headless on a real rig with a clip
+  // playing: what hangs below a turned bone follows in the same frame.
+  // TOCHECK: unrun on a rig with no clip playing, and nothing of it has
+  // been drawn.
+  for (auto [entity, skel] : registry.view<SkeletalAnimRuntime>().each()) {
+    if (!skel.pose_dirty || skel.node_transforms.empty()) {
+      continue;
+    }
+    auto model =
+        Engine::asset_manager().GetOrStartLoad<Model>(skel.model_handle);
+    if (model) {
+      RefreshIdlePose(skel, *model);
     }
   }
 }

@@ -1,0 +1,75 @@
+#version 450
+#extension GL_EXT_buffer_reference : require
+
+// Poses a skinned mesh for ray tracing: reads Vertex3D vertices, applies the
+// bone palette and writes tightly packed xyz positions. Same math as the
+// skinning in geometry_shader.vert, so traced and rasterized poses agree.
+
+#define MAX_BONES 256
+
+layout(local_size_x = 256) in;
+
+// The vertex buffer as raw words. Field offsets come in as push constants so
+// the C++ Vertex3D layout is the only place that defines them.
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer VertexWords {
+    uint words[];
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 4) writeonly buffer SkinnedPositions {
+    float values[];
+};
+
+layout(set = 0, binding = 0, std140) uniform BoneMatrices {
+    mat4 bones[MAX_BONES];
+} boneData;
+
+layout(push_constant) uniform Push {
+    VertexWords vertices;
+    SkinnedPositions positions;
+    uint vertexCount;
+    uint strideWords;
+    uint positionWord;
+    uint boneIndicesWord;
+    uint boneWeightsWord;
+} pc;
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= pc.vertexCount) {
+        return;
+    }
+    uint base = index * pc.strideWords;
+
+    uint p = base + pc.positionWord;
+    vec4 localPos = vec4(uintBitsToFloat(pc.vertices.words[p]),
+                         uintBitsToFloat(pc.vertices.words[p + 1]),
+                         uintBitsToFloat(pc.vertices.words[p + 2]),
+                         1.0);
+
+    uint b = base + pc.boneIndicesWord;
+    ivec4 boneIndices = ivec4(pc.vertices.words[b],
+                              pc.vertices.words[b + 1],
+                              pc.vertices.words[b + 2],
+                              pc.vertices.words[b + 3]);
+
+    uint w = base + pc.boneWeightsWord;
+    vec4 boneWeights = vec4(uintBitsToFloat(pc.vertices.words[w]),
+                            uintBitsToFloat(pc.vertices.words[w + 1]),
+                            uintBitsToFloat(pc.vertices.words[w + 2]),
+                            uintBitsToFloat(pc.vertices.words[w + 3]));
+
+    float totalWeight = boneWeights.x + boneWeights.y
+                      + boneWeights.z + boneWeights.w;
+    if (totalWeight > 0.0) {
+        mat4 skin = boneWeights.x * boneData.bones[boneIndices.x]
+                  + boneWeights.y * boneData.bones[boneIndices.y]
+                  + boneWeights.z * boneData.bones[boneIndices.z]
+                  + boneWeights.w * boneData.bones[boneIndices.w];
+        localPos = skin * localPos;
+    }
+
+    uint o = index * 3;
+    pc.positions.values[o] = localPos.x;
+    pc.positions.values[o + 1] = localPos.y;
+    pc.positions.values[o + 2] = localPos.z;
+}

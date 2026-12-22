@@ -10,9 +10,13 @@
 
 #pragma once
 
+#include <entt/entt.hpp>
+
 #include "systems/w_system.h"
 
 namespace wiesel {
+
+struct SkeletalAnimRuntime;
 
 class AnimationSystem : public ISystem {
  public:
@@ -23,6 +27,12 @@ class AnimationSystem : public ISystem {
   int GetPriority() const override { return 1050; }
 
   bool RunOnFirstUpdate() const override { return true; }
+
+  // The skeletal state of an animator entity, made on first use from the
+  // skinned meshes that name it as their skeleton root. Null when there are
+  // none.
+  static SkeletalAnimRuntime* EnsureSkeletalRuntime(entt::registry& registry,
+                                                    entt::entity entity);
 };
 
 }  // namespace wiesel

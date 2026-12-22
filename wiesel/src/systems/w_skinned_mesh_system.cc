@@ -15,28 +15,45 @@
 
 namespace wiesel {
 
+namespace {
+
+// Whether a skinned mesh naming `rig` draws `model`.
+bool RigDraws(entt::registry& registry, entt::entity rig, AssetHandle model) {
+  if (!model.IsValid()) {
+    return false;
+  }
+  for (auto [entity, mr] :
+       registry.view<SkinnedMeshRendererComponent>().each()) {
+    if (mr.skeleton_root == rig && mr.model_handle == model) {
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+void SkinnedMeshSystem::BindRigs(entt::registry& registry) {
+  for (auto [entity, mr] :
+       registry.view<SkinnedMeshRendererComponent>().each()) {
+    if (!registry.valid(mr.skeleton_root) || !mr.model_handle.IsValid()) {
+      continue;
+    }
+    auto& skel = registry.get_or_emplace<SkeletalAnimRuntime>(mr.skeleton_root);
+    if (skel.model_handle != mr.model_handle &&
+        !RigDraws(registry, mr.skeleton_root, skel.model_handle)) {
+      skel.SetModel(mr.model_handle);
+    }
+  }
+}
+
 void SkinnedMeshSystem::Update(Scene& scene, float /*delta_time*/) {
   PROFILE_ZONE_SCOPED_N("SkinnedMeshSystem::Update");
   entt::registry& registry = scene.GetRegistry();
+  BindRigs(registry);
 
-  // For every SkinnedMeshRendererComponent, ensure its skeleton_root
-  // has a properly initialized SkeletalAnimRuntime.
-  for (auto entity : registry.view<SkinnedMeshRendererComponent>()) {
-    auto& mr = registry.get<SkinnedMeshRendererComponent>(entity);
-    if (mr.skeleton_root == entt::null || !registry.valid(mr.skeleton_root)) {
-      continue;
-    }
-
-    if (!registry.all_of<SkeletalAnimRuntime>(mr.skeleton_root)) {
-      auto& skel = registry.emplace<SkeletalAnimRuntime>(mr.skeleton_root);
-      skel.model_handle = mr.model_handle;
-      skel.Initialize();
-    } else {
-      auto& skel = registry.get<SkeletalAnimRuntime>(mr.skeleton_root);
-      if (!skel.initialized) {
-        skel.Initialize();
-      }
-    }
+  for (auto [entity, skel] : registry.view<SkeletalAnimRuntime>().each()) {
+    skel.SyncModel();
   }
 }
 

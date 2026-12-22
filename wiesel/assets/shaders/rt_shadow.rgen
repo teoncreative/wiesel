@@ -10,7 +10,7 @@ layout(binding = 3, set = 0) uniform sampler2D worldNormalTex;
 
 struct ShadowLight {
   vec4 posOrDir;  // xyz = direction (directional) or position (point), w = type (0=dir, 1=point)
-  vec4 params;    // x = range (point light max distance), yzw = unused
+  vec4 params;    // x = range (point light max distance), y = 1: casts no shadow
 };
 
 const int MAX_LIGHTS = 32;
@@ -41,6 +41,11 @@ void main() {
   int lightCount = min(shadowLights.count, MAX_LIGHTS);
 
   for (int i = 0; i < lightCount; i++) {
+    if (shadowLights.lights[i].params.y > 0.5) {
+      // A fill light: lit everywhere, no ray.
+      mask |= (1u << i);
+      continue;
+    }
     float type = shadowLights.lights[i].posOrDir.w;
     vec3 direction;
     float tmax;
@@ -54,6 +59,12 @@ void main() {
       vec3 lightPos = shadowLights.lights[i].posOrDir.xyz;
       direction = normalize(lightPos - worldPos);
       tmax = length(lightPos - worldPos);
+    }
+
+    // A surface facing away gets nothing from the light that a shadow could
+    // take, so it needs no ray.
+    if (dot(normal, direction) <= 0.0) {
+      continue;
     }
 
     // Offset origin along normal to avoid self-intersection
