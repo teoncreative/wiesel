@@ -68,6 +68,9 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
       "project", "Path to project file (editor)",
       cxxopts::value<std::string>())("game-info", "Path to gameinfo.wgame file",
                                      cxxopts::value<std::string>())(
+      "game-data",
+      "Directory for the game's user:// files, instead of the per-user one",
+      cxxopts::value<std::string>())(
       "enable-stdio", "Keep console window visible (runtime)",
       cxxopts::value<bool>()->default_value("false"))(
       "headless", "Run with no window or renderer",
@@ -77,8 +80,8 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
       "fixed-delta",
       "Headless: seconds per frame instead of wall clock, for reproducible "
       "runs (0 = wall clock)",
-      cxxopts::value<float>()->default_value("0"))(
-      "h,help", "Print usage information");
+      cxxopts::value<float>()->default_value("0"))("h,help",
+                                                   "Print usage information");
 
   try {
     auto result = options.parse(argc, argv);
@@ -115,6 +118,10 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
 
     if (result.count("game-info")) {
       config.game_info_path = result["game-info"].as<std::string>();
+    }
+
+    if (result.count("game-data")) {
+      config.game_data_path = result["game-data"].as<std::string>();
     }
 
   } catch (const cxxopts::exceptions::exception& e) {
@@ -341,7 +348,7 @@ void Engine::InitializeVfs() {
     mount_dir("editor://", properties_.editor_assets_path, 90);
   }
   mount_dir("app://", properties_.app_assets_path, 80);
-  mount_dir("user://", properties_.user_data_path, 0);
+  // user:// is the game's own directory, mounted once the game is known.
 
   // Scan executable directory for .wpak files (release mode bootstrap)
   fs::path exe_dir = urkern::GetExecutableDirectory();
@@ -482,6 +489,13 @@ void Engine::CleanupEngine() {
 
 void Engine::CleanupApplication() {
   LOG_INFO("Cleaning up application...");
+  // A loader on a worker thread hands its last step to the application's
+  // main thread queue. Let the loads in flight finish while there still is
+  // an application to hand it to.
+  // TOCHECK: run headless only. Close the window in the middle of a load.
+  if (asset_manager_) {
+    asset_manager_->WaitForAsyncLoads();
+  }
   delete application_;
   application_ = nullptr;
 }
@@ -497,6 +511,26 @@ void Engine::InitGameConfig(const std::string& game_name) {
 
 void Engine::SetGameInfo(std::shared_ptr<GameInfo> info) {
   game_info_ = std::move(info);
+  if (!vfs_ || !game_info_) {
+    return;
+  }
+  // Named after the game alone, so the editor and a built game share it.
+  // TOCHECK: run from the runtime only. The editor calls this when it opens
+  // or creates a project; check a save written in one shows up in the other.
+  vfs_->Unmount(VirtualFileSystem::kUserMount);
+  try {
+    std::filesystem::path directory = properties_.game_data_path;
+    if (directory.empty()) {
+      directory =
+          urkern::GetUserDataDirectory(game_info_->DataDirectoryName()) /
+          "user";
+    }
+    std::filesystem::create_directories(directory);
+    vfs_->Mount(VirtualFileSystem::kUserMount, directory);
+    LOG_INFO("Game data directory: {}", directory.string());
+  } catch (const std::exception& e) {
+    LOG_WARN("No writable game data directory, saving will fail: {}", e.what());
+  }
 }
 
 }  // namespace wiesel

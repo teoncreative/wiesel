@@ -48,6 +48,10 @@ struct EngineProperties {
   std::filesystem::path game_info_path;  // runtime: gameinfo.wgame file
   std::filesystem::path user_data_path;
 
+  // Where the game's user:// files go instead of the per-user default. A
+  // test run sets this to keep its saves apart from the player's.
+  std::filesystem::path game_data_path;
+
   // Run with no window and no renderer, for automated tests and servers.
   // Scripts, physics, audio and networking all still run.
   bool headless = false;
@@ -137,6 +141,11 @@ class Engine {
 
   WIESEL_GETTER_FN static UIManager& ui_manager() { return *ui_manager_; }
 
+  // False in a headless run, which has no window to show a cursor in.
+  WIESEL_GETTER_FN static bool has_cursor_manager() {
+    return cursor_manager_ != nullptr;
+  }
+
   WIESEL_GETTER_FN static CursorManager& cursor_manager() {
     return *cursor_manager_;
   }
@@ -145,6 +154,7 @@ class Engine {
     return game_info_;
   }
 
+  // Also mounts the game's writable directory at user://.
   static void SetGameInfo(std::shared_ptr<GameInfo> info);
 
   // Returns nullptr if no game is loaded yet.

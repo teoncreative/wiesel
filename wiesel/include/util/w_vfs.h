@@ -140,6 +140,16 @@ class VirtualFileSystem {
   // Only works for physical (non-archive) mounts.
   bool WriteFile(const std::string& vfs_path, const std::string& content);
 
+  // The game's own writable directory. Engine::SetGameInfo mounts it, at the
+  // same place for the editor and for a built game.
+  static constexpr const char* kUserMount = "user://";
+
+  // What a running game may change: a file under user://, by a path that
+  // does not climb out of it. Writing leaves the old content whole until the
+  // new one is fully on disk.
+  bool WriteUserFile(const std::string& vfs_path, const std::string& content);
+  bool DeleteUserFile(const std::string& vfs_path);
+
   // Register a virtual file entry so ListDirectory can show assets that
   // only exist in memory (e.g. built-in primitives). Creates intermediate
   // virtual directories automatically.

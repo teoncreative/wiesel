@@ -23,6 +23,9 @@ struct RenderOptionsSerialized {
   glm::vec3 ambient_color = {1.0f, 1.0f, 1.0f};
   float ambient_intensity = 0.3f;
   bool ssao_enabled = true;
+  float ssao_radius = 1.5f;
+  float ssao_bias = 0.01f;
+  float ssao_strength = 1.5f;
   bool ibl_enabled = true;
   bool bloom_enabled = true;
   float bloom_threshold = 0.9f;
@@ -31,9 +34,14 @@ struct RenderOptionsSerialized {
   glm::vec3 bloom_tint = glm::vec3(1.0f);
   float bloom_clamp = 65472.0f;
   bool bloom_high_quality = false;
+  bool bloom_selective = false;
   bool motion_blur_enabled = false;
   float motion_blur_strength = 1.0f;
   int motion_blur_samples = 8;
+  bool toon_enabled = false;
+  int toon_bands = 4;
+  float toon_edge_threshold = 0.1f;
+  float toon_edge_strength = 0.8f;
   bool shadows_enabled = true;
   bool vsync = false;
   int aa_mode = 0;    // 0=None, 1=FXAA, 2=TAA
@@ -86,6 +94,9 @@ struct GameInfo {
   RenderOptionsSerialized render_options;
   InputSettings input;
   std::vector<std::string> search_paths;  // ordered pak search directories
+
+  // The game's name as one safe directory name, for its per-user data.
+  std::string DataDirectoryName() const;
 
   static std::unique_ptr<GameInfo> Load(const std::filesystem::path& path);
   bool Save(const std::filesystem::path& path) const;

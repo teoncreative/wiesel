@@ -154,6 +154,9 @@ static void SerializeRenderOptions(nlohmann::json& j,
        {opts.ambient_color.x, opts.ambient_color.y, opts.ambient_color.z}},
       {"ambient_intensity", opts.ambient_intensity},
       {"ssao_enabled", opts.ssao_enabled},
+      {"ssao_radius", opts.ssao_radius},
+      {"ssao_bias", opts.ssao_bias},
+      {"ssao_strength", opts.ssao_strength},
       {"ibl_enabled", opts.ibl_enabled},
       {"bloom_enabled", opts.bloom_enabled},
       {"bloom_threshold", opts.bloom_threshold},
@@ -162,9 +165,14 @@ static void SerializeRenderOptions(nlohmann::json& j,
       {"bloom_tint", {opts.bloom_tint.x, opts.bloom_tint.y, opts.bloom_tint.z}},
       {"bloom_clamp", opts.bloom_clamp},
       {"bloom_high_quality", opts.bloom_high_quality},
+      {"bloom_selective", opts.bloom_selective},
       {"motion_blur_enabled", opts.motion_blur_enabled},
       {"motion_blur_strength", opts.motion_blur_strength},
       {"motion_blur_samples", opts.motion_blur_samples},
+      {"toon_enabled", opts.toon_enabled},
+      {"toon_bands", opts.toon_bands},
+      {"toon_edge_threshold", opts.toon_edge_threshold},
+      {"toon_edge_strength", opts.toon_edge_strength},
       {"shadows_enabled", opts.shadows_enabled},
       {"vsync", opts.vsync},
       {"aa_mode", opts.aa_mode},
@@ -187,6 +195,9 @@ static void DeserializeRenderOptions(const nlohmann::json& j,
   }
   opts.ambient_intensity = ro.value("ambient_intensity", 0.3f);
   opts.ssao_enabled = ro.value("ssao_enabled", true);
+  opts.ssao_radius = ro.value("ssao_radius", 1.5f);
+  opts.ssao_bias = ro.value("ssao_bias", 0.01f);
+  opts.ssao_strength = ro.value("ssao_strength", 1.5f);
   opts.ibl_enabled = ro.value("ibl_enabled", true);
   opts.bloom_enabled = ro.value("bloom_enabled", false);
   opts.bloom_threshold = ro.value("bloom_threshold", 0.7f);
@@ -198,9 +209,14 @@ static void DeserializeRenderOptions(const nlohmann::json& j,
   }
   opts.bloom_clamp = ro.value("bloom_clamp", 65535.0f);
   opts.bloom_high_quality = ro.value("bloom_high_quality", false);
+  opts.bloom_selective = ro.value("bloom_selective", false);
   opts.motion_blur_enabled = ro.value("motion_blur_enabled", false);
   opts.motion_blur_strength = ro.value("motion_blur_strength", 1.0f);
   opts.motion_blur_samples = ro.value("motion_blur_samples", 8);
+  opts.toon_enabled = ro.value("toon_enabled", false);
+  opts.toon_bands = ro.value("toon_bands", 4);
+  opts.toon_edge_threshold = ro.value("toon_edge_threshold", 0.1f);
+  opts.toon_edge_strength = ro.value("toon_edge_strength", 0.8f);
   opts.shadows_enabled = ro.value("shadows_enabled", true);
   opts.vsync = ro.value("vsync", false);
   opts.aa_mode = ro.value("aa_mode", 0);
@@ -300,6 +316,23 @@ static void DeserializeInputSettings(const nlohmann::json& j,
 }
 
 // --- GameInfo ---
+
+std::string GameInfo::DataDirectoryName() const {
+  std::string result;
+  for (char c : name) {
+    bool keep = std::isalnum(static_cast<unsigned char>(c)) || c == ' ' ||
+                c == '-' || c == '_' || c == '.';
+    result += keep ? c : '_';
+  }
+  // Windows refuses names that end in a dot or a space, and a name of dots
+  // alone would point at a parent directory.
+  size_t first = result.find_first_not_of(" .");
+  if (first == std::string::npos) {
+    return "Game";
+  }
+  size_t last = result.find_last_not_of(" .");
+  return result.substr(first, last - first + 1);
+}
 
 std::unique_ptr<GameInfo> GameInfo::Load(const std::filesystem::path& path) {
   std::ifstream file(path);

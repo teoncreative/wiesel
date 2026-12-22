@@ -117,6 +117,13 @@ void UIDocumentSystem::Update(Scene& scene, float delta_time) {
             rt2.rml_document->Show();
             LOG_INFO("Created RmlUi context '{}' with document '{}'",
                      rt2.context_name, doc_asset->vfs_path);
+            // Layout and drawing both go by the entity's rectangle.
+            if (!registry.any_of<RectangleTransformComponent>(entity)) {
+              LOG_WARN(
+                  "UI document '{}' on entity '{}' will not be drawn: the "
+                  "entity has no RectangleTransform.",
+                  doc_asset->vfs_path, registry.get<TagComponent>(entity).name);
+            }
           } else {
             LOG_ERROR("Failed to load RmlUi document: {}",
                       doc_asset->vfs_path);

@@ -554,6 +554,74 @@ bool VirtualFileSystem::WriteFile(const std::string& vfs_path,
   return out.good();
 }
 
+// Whether a normalized path names something inside user://.
+static bool IsUserPath(const std::string& normalized) {
+  std::string_view rest = normalized;
+  std::string_view mount = VirtualFileSystem::kUserMount;
+  if (!rest.starts_with(mount)) {
+    return false;
+  }
+  rest.remove_prefix(mount.size());
+  if (rest.empty()) {
+    return false;
+  }
+  for (auto segment : std::views::split(rest, '/')) {
+    if (std::string_view(segment.begin(), segment.end()) == "..") {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool VirtualFileSystem::WriteUserFile(const std::string& vfs_path,
+                                      const std::string& content) {
+  std::string normalized = NormalizePath(vfs_path);
+  if (!IsUserPath(normalized)) {
+    LOG_WARN("Not written, a game can only write under {}: {}", kUserMount,
+             vfs_path);
+    return false;
+  }
+  auto physical = ResolvePhysicalPath(normalized);
+  if (!physical) {
+    return false;
+  }
+  std::error_code ec;
+  std::filesystem::create_directories(physical->parent_path(), ec);
+  std::filesystem::path temp = *physical;
+  temp += ".tmp";
+  {
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out << content;
+    out.flush();
+    if (!out.good()) {
+      out.close();
+      std::filesystem::remove(temp, ec);
+      return false;
+    }
+  }
+  std::filesystem::rename(temp, *physical, ec);
+  if (ec) {
+    std::filesystem::remove(temp, ec);
+    return false;
+  }
+  return true;
+}
+
+bool VirtualFileSystem::DeleteUserFile(const std::string& vfs_path) {
+  std::string normalized = NormalizePath(vfs_path);
+  if (!IsUserPath(normalized)) {
+    LOG_WARN("Not deleted, a game can only delete under {}: {}", kUserMount,
+             vfs_path);
+    return false;
+  }
+  auto physical = GetPhysicalPath(normalized);
+  if (!physical || !std::filesystem::is_regular_file(*physical)) {
+    return false;
+  }
+  std::error_code ec;
+  return std::filesystem::remove(*physical, ec) && !ec;
+}
+
 void VirtualFileSystem::RegisterVirtualEntry(const std::string& vfs_path) {
   virtual_entries_.insert(NormalizePath(vfs_path));
 }

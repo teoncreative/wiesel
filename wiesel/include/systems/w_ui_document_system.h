@@ -23,6 +23,9 @@ class UIDocumentSystem : public ISystem {
   int GetPriority() const override { return 1300; }
 
   bool RunOnFirstUpdate() const override { return true; }
+
+  // Documents live in RmlUi contexts, which need the renderer.
+  bool RunHeadless() const override { return false; }
 };
 
 }  // namespace wiesel
