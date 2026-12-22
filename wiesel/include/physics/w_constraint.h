@@ -96,6 +96,30 @@ struct ConstraintComponent : public IComponent {
   // Falls back to marking the constraint dirty when there is nothing live yet,
   // so the values still take effect once it is built.
   void SetDistanceRuntime(float min, float max);
+
+  // Moves anchor B onto anchor A as the two entities stand now, so the
+  // constraint starts at rest. With the anchors apart, every type but
+  // Distance pulls the bodies until they meet. `target` is null for the world.
+  void MeetAnchors(const TransformComponent& own,
+                   const TransformComponent* target);
+
+  // Puts anchor B where the type wants it by default, as the two entities
+  // stand now. For authoring: call it when the target or the type changes,
+  // since anchor B is measured in the target's local space and in the world
+  // without one, and a value from before means something else after.
+  // Distance is meant to span a gap, so with a target its anchor B goes to
+  // the target's origin. Everything else gets MeetAnchors.
+  void ResetAnchorB(const TransformComponent& own,
+                    const TransformComponent* target);
 };
+
+// A constraint anchor, authored in an entity's local space, as a world point.
+// Scale counts, the same as it does for the collider: an anchor at (0.5, 0, 0)
+// on a unit cube sits on the face whatever the cube is scaled to.
+glm::vec3 ConstraintAnchorToWorld(const TransformComponent& transform,
+                                  const glm::vec3& anchor);
+// The local anchor that sits at `world_point`.
+glm::vec3 ConstraintAnchorToLocal(const TransformComponent& transform,
+                                  const glm::vec3& world_point);
 
 }  // namespace wiesel

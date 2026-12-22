@@ -17,6 +17,7 @@
 #include <nlohmann/json.hpp>
 
 #include "asset/w_asset_handle.h"
+#include "scene/w_entity_serializer.h"
 #include "scene/w_scene.h"
 #include "w_pch.h"
 
@@ -29,16 +30,21 @@ class Prefab {
   // Create a prefab from an existing entity (and its children)
   static bool SaveToFile(Entity entity, const std::filesystem::path& path);
 
-  // Instantiate a prefab into a scene, returns the root entity
+  // A new instance of the prefab in a scene, returns the root entity. Every
+  // entity gets a new id, see EntityIds::Fresh.
   static Entity Instantiate(Scene& target_scene, AssetHandle handle);
+
+  // The prefab's own entities, with the ids the file stores, for editing it
+  // in place. Saving them back leaves the file's ids as they were.
+  static Entity LoadForEditing(Scene& target_scene, AssetHandle handle);
 
   // Serialize an entity subtree to JSON (used internally and by the editor)
   static nlohmann::json SerializeEntityTree(Entity entity);
 
-  // Deserialize an entity subtree from JSON into a scene
-  // Generates new UUIDs so each instance is unique
+  // Deserialize an entity subtree from JSON into a scene.
   static Entity DeserializeEntityTree(Scene& target_scene,
-                                      const nlohmann::json& json);
+                                      const nlohmann::json& json,
+                                      EntityIds ids);
 };
 
 }  // namespace wiesel

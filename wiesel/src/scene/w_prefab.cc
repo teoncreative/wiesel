@@ -27,12 +27,13 @@ nlohmann::json Prefab::SerializeEntityTree(Entity entity) {
 }
 
 Entity Prefab::DeserializeEntityTree(Scene& target_scene,
-                                     const nlohmann::json& json) {
+                                     const nlohmann::json& json,
+                                     EntityIds ids) {
   if (json.contains("root")) {
-    return entity_serializer::Deserialize(target_scene, json["root"]);
+    return entity_serializer::Deserialize(target_scene, json["root"], ids);
   }
   // If no wrapper, treat the json itself as the entity tree
-  return entity_serializer::Deserialize(target_scene, json);
+  return entity_serializer::Deserialize(target_scene, json, ids);
 }
 
 bool Prefab::SaveToFile(Entity entity, const std::filesystem::path& path) {
@@ -51,15 +52,15 @@ bool Prefab::SaveToFile(Entity entity, const std::filesystem::path& path) {
   return true;
 }
 
-Entity Prefab::Instantiate(Scene& target_scene, AssetHandle handle) {
+static Entity Load(Scene& target_scene, AssetHandle handle, EntityIds ids) {
   if (!handle.IsValid()) {
-    LOG_ERROR("Prefab::Instantiate: invalid asset handle");
+    LOG_ERROR("Prefab: invalid asset handle");
     return Entity{};
   }
 
   const auto* meta = Engine::asset_manager().GetMetadata(handle);
   if (!meta) {
-    LOG_ERROR("Prefab::Instantiate: asset not found: {}", handle.ToString());
+    LOG_ERROR("Prefab: asset not found: {}", handle.ToString());
     return Entity{};
   }
 
@@ -72,7 +73,15 @@ Entity Prefab::Instantiate(Scene& target_scene, AssetHandle handle) {
     return Entity{};
   }
 
-  return DeserializeEntityTree(target_scene, *j);
+  return Prefab::DeserializeEntityTree(target_scene, *j, ids);
+}
+
+Entity Prefab::Instantiate(Scene& target_scene, AssetHandle handle) {
+  return Load(target_scene, handle, EntityIds::Fresh);
+}
+
+Entity Prefab::LoadForEditing(Scene& target_scene, AssetHandle handle) {
+  return Load(target_scene, handle, EntityIds::Keep);
 }
 
 }  // namespace wiesel

@@ -56,6 +56,7 @@
 #include "script/mono/w_monobehavior.h"
 #include "script/w_scriptmanager.h"
 #include "w_engine.h"
+#include "math/w_math.h"
 
 JPH_SUPPRESS_WARNINGS
 
@@ -573,7 +574,7 @@ void PhysicsWorld::CreateBody(entt::entity entity) {
 
   // Get initial transform
   auto& tc = registry.get<TransformComponent>(entity);
-  glm::quat q = glm::quat(glm::radians(tc.GetRotation()));
+  glm::quat q = math::EulerToQuat(tc.GetRotation());
 
   BodyCreationSettings body_settings(
       shape, RVec3(tc.GetPosition().x, tc.GetPosition().y, tc.GetPosition().z),
@@ -798,6 +799,11 @@ bool PhysicsWorld::BuildConstraint(entt::entity entity) {
       // The target may simply not have spawned yet; stay pending.
       return false;
     }
+    if (target_entity == entity) {
+      // A body cannot be constrained to itself, and locking it twice below
+      // would not end well.
+      return false;
+    }
     auto target_it = bodies_.find(target_entity);
     if (target_it == bodies_.end()) {
       return false;
@@ -811,23 +817,16 @@ bool PhysicsWorld::BuildConstraint(entt::entity entity) {
   // Anchors are authored in each entity's local space, so convert with the
   // current transforms. Doing it here rather than at author time keeps the
   // values independent of where the bodies happen to be at load.
-  //
-  // Scale counts, the same as it does for the collider: an anchor at (0.5, 0,
-  // 0) on a unit cube sits on the face whatever the cube is scaled to.
   auto& tc_a = registry.get<TransformComponent>(entity);
-  glm::vec3 world_a = tc_a.GetPosition() +
-                      glm::quat(glm::radians(tc_a.GetRotation())) *
-                          (tc_a.GetScale() * constraint.anchor_a);
+  glm::vec3 world_a = ConstraintAnchorToWorld(tc_a, constraint.anchor_a);
 
   glm::vec3 world_b = constraint.anchor_b;
   if (!to_world) {
-    auto& tc_b = registry.get<TransformComponent>(target_entity);
-    world_b = tc_b.GetPosition() +
-              glm::quat(glm::radians(tc_b.GetRotation())) *
-                  (tc_b.GetScale() * constraint.anchor_b);
+    world_b = ConstraintAnchorToWorld(
+        registry.get<TransformComponent>(target_entity), constraint.anchor_b);
   }
 
-  glm::quat rot_a = glm::quat(glm::radians(tc_a.GetRotation()));
+  glm::quat rot_a = math::EulerToQuat(tc_a.GetRotation());
   glm::vec3 world_axis = glm::normalize(rot_a * constraint.axis);
   if (!std::isfinite(world_axis.x) || glm::length(world_axis) < 0.5f) {
     world_axis = glm::vec3(0.0f, 1.0f, 0.0f);
@@ -962,6 +961,45 @@ void PhysicsWorld::DestroyConstraint(entt::entity entity) {
     registry.get<ConstraintComponent>(entity).constraint_ptr = nullptr;
   }
   constraints_.erase(it);
+}
+
+glm::vec3 ConstraintAnchorToWorld(const TransformComponent& transform,
+                                  const glm::vec3& anchor) {
+  return transform.GetPosition() +
+         math::EulerToQuat(transform.GetRotation()) *
+             (transform.GetScale() * anchor);
+}
+
+glm::vec3 ConstraintAnchorToLocal(const TransformComponent& transform,
+                                  const glm::vec3& world_point) {
+  glm::vec3 local =
+      glm::inverse(math::EulerToQuat(transform.GetRotation())) *
+      (world_point - transform.GetPosition());
+  glm::vec3 scale = transform.GetScale();
+  for (int axis = 0; axis < 3; axis++) {
+    // A flattened axis has no anchor that reaches off it.
+    local[axis] = std::abs(scale[axis]) > 1e-6f ? local[axis] / scale[axis]
+                                                : 0.0f;
+  }
+  return local;
+}
+
+void ConstraintComponent::MeetAnchors(const TransformComponent& own,
+                                      const TransformComponent* target) {
+  glm::vec3 world_a = ConstraintAnchorToWorld(own, anchor_a);
+  // Against the world, anchor B is a world point already.
+  anchor_b = target ? ConstraintAnchorToLocal(*target, world_a) : world_a;
+  needs_rebuild = true;
+}
+
+void ConstraintComponent::ResetAnchorB(const TransformComponent& own,
+                                       const TransformComponent* target) {
+  if (type == ConstraintType::Distance && target) {
+    anchor_b = glm::vec3(0.0f);
+    needs_rebuild = true;
+    return;
+  }
+  MeetAnchors(own, target);
 }
 
 void ConstraintComponent::SetDistanceRuntime(float min, float max) {
@@ -1192,7 +1230,7 @@ void PhysicsWorld::SyncTransformsFromECS() {
     }
 
     auto& tc = registry.get<TransformComponent>(entity);
-    glm::quat q = glm::quat(glm::radians(tc.GetRotation()));
+    glm::quat q = math::EulerToQuat(tc.GetRotation());
 
     EActivation activation =
         data.is_sensor ? EActivation::DontActivate : EActivation::Activate;
@@ -1305,7 +1343,7 @@ void PhysicsWorld::InterpolateTransformsToECS() {
       glm::quat blended =
           glm::slerp(data.prev_rotation, data.curr_rotation,
                      interpolation_alpha_);
-      tc.SetRotation(glm::degrees(glm::eulerAngles(blended)));
+      tc.SetRotation(math::QuatToEuler(blended));
     }
     tc.MarkChanged();
 

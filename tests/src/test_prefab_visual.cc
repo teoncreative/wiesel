@@ -66,13 +66,19 @@ nlohmann::json RopeSegmentJson() {
   })");
 }
 
+// What Prefab::Instantiate does with the file.
+Entity InstantiateRopeSegment(Scene& scene) {
+  return Prefab::DeserializeEntityTree(scene, RopeSegmentJson(),
+                                       EntityIds::Fresh);
+}
+
 }  // namespace
 
 WIESEL_TEST(PrefabCarriesMeshRenderer) {
   Scene scene;
   SetUpScene(scene);
 
-  Entity entity = Prefab::DeserializeEntityTree(scene, RopeSegmentJson());
+  Entity entity = InstantiateRopeSegment(scene);
   EXPECT_TRUE(entity);
 
   // Without this the entity simulates perfectly and draws nothing, which is
@@ -86,11 +92,31 @@ WIESEL_TEST(PrefabCarriesMeshRenderer) {
   EXPECT_TRUE(mr.enable_rendering);
 }
 
+// A script tints one enemy to flash it. Every instance of the prefab shares
+// the material asset, so the tint has to live on the instance alone.
+WIESEL_TEST(TintingOnePrefabInstanceLeavesTheOthersAlone) {
+  Scene scene;
+  SetUpScene(scene);
+
+  Entity first = InstantiateRopeSegment(scene);
+  Entity second = InstantiateRopeSegment(scene);
+  auto& first_mr = first.GetComponent<MeshRendererComponent>();
+  auto& second_mr = second.GetComponent<MeshRendererComponent>();
+
+  EnsureMaterialInstance(first_mr).SetColorTint({1.0f, 0.0f, 0.0f, 1.0f});
+
+  EXPECT_TRUE(first_mr.material_instance->HasOverride("color_tint"));
+  EXPECT_NEAR(first_mr.material_instance->GetColorTint().g, 0.0f, 1e-5f);
+  EXPECT_TRUE(second_mr.material_instance != first_mr.material_instance);
+  EXPECT_TRUE(!EnsureMaterialInstance(second_mr).HasOverride("color_tint"));
+  EXPECT_NEAR(EnsureMaterialInstance(second_mr).GetColorTint().g, 1.0f, 1e-5f);
+}
+
 WIESEL_TEST(PrefabCarriesBodyAndCollider) {
   Scene scene;
   SetUpScene(scene);
 
-  Entity entity = Prefab::DeserializeEntityTree(scene, RopeSegmentJson());
+  Entity entity = InstantiateRopeSegment(scene);
   EXPECT_TRUE(entity.HasComponent<SphereColliderComponent>());
   EXPECT_TRUE(entity.HasComponent<RigidBodyComponent>());
 
