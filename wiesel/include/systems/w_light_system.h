@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "scene/w_lights.h"
 #include "systems/w_system.h"
 
 namespace wiesel {
@@ -29,6 +30,9 @@ class LightSystem : public ISystem {
   // Writes the renderer's light buffer, which does not exist without a
   // renderer.
   WIESEL_NODISCARD bool RunHeadless() const override { return false; }
+
+ private:
+  LightGatherer gatherer_;
 };
 
 }  // namespace wiesel

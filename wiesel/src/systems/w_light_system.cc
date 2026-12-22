@@ -19,20 +19,11 @@ namespace wiesel {
 
 void LightSystem::Update(Scene& scene, float delta_time) {
   PROFILE_ZONE_SCOPED_N("LightSystem::Update");
-  entt::registry& registry = scene.GetRegistry();
-  auto& lights = Engine::renderer()->lights_data();
-  lights.direct_light_count = 0;
-  lights.point_light_count = 0;
-  for (const auto& entity : registry.view<LightDirectComponent>()) {
-    auto& light = registry.get<LightDirectComponent>(entity);
-    auto& transform = registry.get<TransformComponent>(entity);
-    UpdateLight(lights, light.light_data, transform);
-  }
-  for (const auto& entity : registry.view<LightPointComponent>()) {
-    auto& light = registry.get<LightPointComponent>(entity);
-    auto& transform = registry.get<TransformComponent>(entity);
-    UpdateLight(lights, light.light_data, transform);
-  }
+  // The camera system reads the sun from this list for its cascades. The
+  // list a frame draws with is gathered again across all scenes when it
+  // renders.
+  gatherer_.Add(scene);
+  gatherer_.Write(Engine::renderer()->lights_data());
 }
 
 }  // namespace wiesel

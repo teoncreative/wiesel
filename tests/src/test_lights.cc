@@ -1,0 +1,241 @@
+//
+//   Copyright 2026 Metehan Gezer
+//
+//    Licensed under the Apache License, Version 2.0 (the "License");
+//    you may not use this file except in compliance with the License.
+//    You may obtain a copy of the License at
+//
+//        http://www.apache.org/licenses/LICENSE-2.0
+//
+
+#include "scene/w_lights.h"
+#include "scene/w_scene.h"
+#include "scene/w_scene_serializer.h"
+#include "w_test.h"
+
+using namespace wiesel;
+
+namespace {
+
+LightPoint PointWithDensity(float density) {
+  LightPoint light;
+  light.base.density = density;
+  return light;
+}
+
+}  // namespace
+
+WIESEL_TEST(LightsUnderTheLimitKeepTheirOrder) {
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  for (int i = 0; i < 5; i++) {
+    gatherer.AddPoint(PointWithDensity(static_cast<float>(i)),
+                      {static_cast<float>(10 - i), 0, 0});
+  }
+  glm::vec3 focus = {0, 0, 0};
+  LightsSkipped skipped = gatherer.Write(lights, &focus);
+
+  EXPECT_TRUE(skipped == LightsSkipped{});
+  EXPECT_TRUE(lights.point_light_count == 5);
+  // Nothing is sorted while everything fits.
+  for (int i = 0; i < 5; i++) {
+    EXPECT_NEAR(lights.point_lights[i].base.density, static_cast<float>(i),
+                1e-6f);
+  }
+}
+
+// One light past the limit used to be written past the end of the list.
+WIESEL_TEST(PointLightsOverTheLimitKeepTheNearest) {
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  // Light i sits i units from the focus, added farthest first.
+  const int total = MAX_LIGHTS + 9;
+  for (int i = total - 1; i >= 0; i--) {
+    gatherer.AddPoint(PointWithDensity(static_cast<float>(i)),
+                      {0, static_cast<float>(i), 0});
+  }
+  glm::vec3 focus = {0, 0, 0};
+  LightsSkipped skipped = gatherer.Write(lights, &focus);
+
+  EXPECT_TRUE(skipped.point == 9);
+  EXPECT_TRUE(skipped.direct == 0);
+  EXPECT_TRUE(lights.point_light_count == MAX_LIGHTS);
+  for (int i = 0; i < MAX_LIGHTS; i++) {
+    EXPECT_NEAR(lights.point_lights[i].base.density, static_cast<float>(i),
+                1e-6f);
+  }
+}
+
+WIESEL_TEST(PointLightsOverTheLimitWithoutFocusKeepTheFirst) {
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  for (int i = 0; i < MAX_LIGHTS + 3; i++) {
+    gatherer.AddPoint(PointWithDensity(static_cast<float>(i)),
+                      {0, static_cast<float>(100 - i), 0});
+  }
+  LightsSkipped skipped = gatherer.Write(lights);
+
+  EXPECT_TRUE(skipped.point == 3);
+  EXPECT_TRUE(lights.point_light_count == MAX_LIGHTS);
+  EXPECT_NEAR(lights.point_lights[0].base.density, 0.0f, 1e-6f);
+  EXPECT_NEAR(lights.point_lights[MAX_LIGHTS - 1].base.density,
+              static_cast<float>(MAX_LIGHTS - 1), 1e-6f);
+}
+
+// The first directional light casts the cascaded shadows, so it has to stay
+// first whatever the focus is.
+WIESEL_TEST(DirectionalLightsKeepTheirOrder) {
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  for (int i = 0; i < MAX_LIGHTS + 2; i++) {
+    LightDirect light;
+    light.shadow_softness = static_cast<float>(i);
+    gatherer.AddDirect(light, {0, static_cast<float>(100 - i), 0}, {0, -1, 0});
+  }
+  glm::vec3 focus = {0, 0, 0};
+  LightsSkipped skipped = gatherer.Write(lights, &focus);
+
+  EXPECT_TRUE(skipped.direct == 2);
+  EXPECT_TRUE(lights.direct_light_count == MAX_LIGHTS);
+  for (int i = 0; i < MAX_LIGHTS; i++) {
+    EXPECT_NEAR(lights.direct_lights[i].shadow_softness, static_cast<float>(i),
+                1e-6f);
+  }
+}
+
+WIESEL_TEST(WriteStartsTheNextListEmpty) {
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  gatherer.AddPoint(LightPoint{}, {1, 2, 3});
+  gatherer.AddDirect(LightDirect{}, {0, 0, 0}, {0, -1, 0});
+  gatherer.Write(lights);
+  EXPECT_TRUE(lights.point_light_count == 1);
+  EXPECT_TRUE(lights.direct_light_count == 1);
+  EXPECT_NEAR(lights.point_lights[0].base.position.y, 2.0f, 1e-6f);
+  EXPECT_NEAR(lights.direct_lights[0].direction.y, -1.0f, 1e-6f);
+
+  gatherer.Write(lights);
+  EXPECT_TRUE(lights.point_light_count == 0);
+  EXPECT_TRUE(lights.direct_light_count == 0);
+}
+
+WIESEL_TEST(GathererReadsTheLightsOfAScene) {
+  Scene scene;
+  Entity sun = scene.CreateEntity("sun");
+  sun.AddComponent<LightDirectComponent>().light_data.shadow_softness = 2.5f;
+  Entity lamp = scene.CreateEntity("lamp");
+  lamp.AddComponent<LightPointComponent>().light_data.linear = 0.5f;
+  scene.CreateEntity("neither");
+
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  gatherer.Add(scene);
+  gatherer.Write(lights);
+
+  EXPECT_TRUE(lights.direct_light_count == 1);
+  EXPECT_TRUE(lights.point_light_count == 1);
+  EXPECT_NEAR(lights.direct_lights[0].shadow_softness, 2.5f, 1e-6f);
+  EXPECT_NEAR(lights.point_lights[0].linear, 0.5f, 1e-6f);
+}
+
+namespace {
+
+// The directional lights of a scene as the frame lists them, by the
+// softness each test gives them as a name.
+std::vector<float> SunOrder(Scene& scene, bool* has_sun = nullptr) {
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  gatherer.Add(scene);
+  gatherer.Write(lights);
+  if (has_sun) {
+    *has_sun = HasSun(lights);
+  }
+  std::vector<float> order;
+  for (uint32_t i = 0; i < lights.direct_light_count; i++) {
+    order.push_back(lights.direct_lights[i].shadow_softness);
+  }
+  return order;
+}
+
+Entity AddDirectional(Scene& scene, float softness, bool cast_shadows) {
+  Entity entity = scene.CreateEntity("light");
+  LightDirect& light = entity.AddComponent<LightDirectComponent>().light_data;
+  light.shadow_softness = softness;
+  light.cast_shadows = cast_shadows ? 1 : 0;
+  return entity;
+}
+
+}  // namespace
+
+// Adding a light later must not make it the one that casts the shadows.
+WIESEL_TEST(FirstDirectionalLightMadeIsTheSun) {
+  Scene scene;
+  AddDirectional(scene, 1.0f, true);
+  scene.CreateEntity("something else");
+  AddDirectional(scene, 2.0f, true);
+  AddDirectional(scene, 3.0f, true);
+
+  bool has_sun = false;
+  EXPECT_TRUE(SunOrder(scene, &has_sun) == (std::vector<float>{1, 2, 3}));
+  EXPECT_TRUE(has_sun);
+}
+
+WIESEL_TEST(FillLightNeverLeadsTheList) {
+  Scene scene;
+  AddDirectional(scene, 1.0f, false);
+  AddDirectional(scene, 2.0f, true);
+  AddDirectional(scene, 3.0f, false);
+  AddDirectional(scene, 4.0f, true);
+
+  bool has_sun = false;
+  EXPECT_TRUE(SunOrder(scene, &has_sun) == (std::vector<float>{2, 4, 1, 3}));
+  EXPECT_TRUE(has_sun);
+
+  // With fill lights only there is no sun, so no cascades are set up.
+  Scene fills;
+  AddDirectional(fills, 1.0f, false);
+  AddDirectional(fills, 2.0f, false);
+  EXPECT_TRUE(SunOrder(fills, &has_sun) == (std::vector<float>{1, 2}));
+  EXPECT_TRUE(!has_sun);
+
+  Scene empty;
+  SunOrder(empty, &has_sun);
+  EXPECT_TRUE(!has_sun);
+}
+
+WIESEL_TEST(SunStaysTheSunThroughSaveAndReload) {
+  Scene scene;
+  AddDirectional(scene, 1.0f, false);
+  AddDirectional(scene, 2.0f, true);
+  AddDirectional(scene, 3.0f, true);
+  std::vector<float> before = SunOrder(scene);
+
+  Scene loaded;
+  EXPECT_TRUE(scene_serializer::DeserializeFromString(
+      loaded, scene_serializer::SerializeToString(scene)));
+  EXPECT_TRUE(SunOrder(loaded) == before);
+
+  Scene twice;
+  EXPECT_TRUE(scene_serializer::DeserializeFromString(
+      twice, scene_serializer::SerializeToString(loaded)));
+  EXPECT_TRUE(SunOrder(twice) == before);
+}
+
+// With several scenes loaded, the first scene's sun leads.
+WIESEL_TEST(ScenesAddTheirLightsInLoadOrder) {
+  Scene first;
+  AddDirectional(first, 1.0f, true);
+  Scene second;
+  AddDirectional(second, 2.0f, true);
+  AddDirectional(second, 3.0f, false);
+
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  gatherer.Add(first);
+  gatherer.Add(second);
+  gatherer.Write(lights);
+  EXPECT_TRUE(lights.direct_light_count == 3);
+  EXPECT_NEAR(lights.direct_lights[0].shadow_softness, 1.0f, 1e-6f);
+  EXPECT_NEAR(lights.direct_lights[1].shadow_softness, 2.0f, 1e-6f);
+  EXPECT_NEAR(lights.direct_lights[2].shadow_softness, 3.0f, 1e-6f);
+}

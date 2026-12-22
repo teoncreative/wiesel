@@ -10,47 +10,73 @@
 
 #include "scene/w_lights.h"
 
+#include <glm/gtx/norm.hpp>
+
+#include "scene/w_components.h"
+#include "scene/w_scene.h"
+
 namespace wiesel {
 
-glm::vec3 EulerToDirection(glm::vec3 euler) {
-  float pitch = glm::radians(euler.x);
-  float yaw = glm::radians(euler.y);
-
-  return glm::normalize(
-      glm::vec3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw)));
+void LightGatherer::Add(Scene& scene) {
+  entt::registry& registry = scene.GetRegistry();
+  // A view hands out the newest component first. Oldest first is the order
+  // the lights were made in, and the order a saved scene loads them in.
+  size_t first = direct_.size();
+  for (auto [entity, light, transform] :
+       registry.view<LightDirectComponent, TransformComponent>().each()) {
+    AddDirect(light.light_data, transform.GetWorldPosition(),
+              transform.LocalToWorldDirection({0, 0, -1}));
+  }
+  std::reverse(direct_.begin() + first, direct_.end());
+  for (auto [entity, light, transform] :
+       registry.view<LightPointComponent, TransformComponent>().each()) {
+    AddPoint(light.light_data, transform.GetWorldPosition());
+  }
 }
 
-void UpdateLight(LightsUniformData& lights, const LightDirect& light,
-                 const TransformComponent& transform) {
-  // world position is the 4th column
-  glm::vec3 worldPos = transform.GetWorldPosition();
-
-  glm::vec3 worldDir = transform.LocalToWorldDirection({0, 0, -1});
-
-  LightDirect& dst = lights.direct_lights[lights.direct_light_count++];
-  dst.direction = worldDir;
-  dst.base.position = worldPos;
-  dst.base.color = light.base.color;
-  dst.base.ambient = light.base.ambient;
-  dst.base.diffuse = light.base.diffuse;
-  dst.base.specular = light.base.specular;
-  dst.base.density = light.base.density;
+void LightGatherer::AddDirect(const LightDirect& light,
+                              const glm::vec3& position,
+                              const glm::vec3& direction) {
+  LightDirect& added = direct_.emplace_back(light);
+  added.base.position = position;
+  added.direction = direction;
 }
 
-void UpdateLight(LightsUniformData& lights, const LightPoint& light,
-                 const TransformComponent& transform) {
-  glm::vec3 worldPos = transform.GetWorldPosition();
+void LightGatherer::AddPoint(const LightPoint& light,
+                             const glm::vec3& position) {
+  LightPoint& added = point_.emplace_back(light);
+  added.base.position = position;
+}
 
-  LightPoint& dst = lights.point_lights[lights.point_light_count++];
-  dst.base.position = worldPos;
-  dst.base.color = light.base.color;
-  dst.base.ambient = light.base.ambient;
-  dst.base.diffuse = light.base.diffuse;
-  dst.base.specular = light.base.specular;
-  dst.base.density = light.base.density;
-  dst.constant = light.constant;
-  dst.linear = light.linear;
-  dst.exp = light.exp;
+LightsSkipped LightGatherer::Write(LightsUniformData& lights,
+                                   const glm::vec3* focus) {
+  LightsSkipped skipped;
+  std::stable_partition(
+      direct_.begin(), direct_.end(),
+      [](const LightDirect& light) { return light.cast_shadows != 0; });
+  if (direct_.size() > MAX_LIGHTS) {
+    skipped.direct = static_cast<uint32_t>(direct_.size() - MAX_LIGHTS);
+    direct_.resize(MAX_LIGHTS);
+  }
+  if (point_.size() > MAX_LIGHTS) {
+    skipped.point = static_cast<uint32_t>(point_.size() - MAX_LIGHTS);
+    if (focus) {
+      std::partial_sort(point_.begin(), point_.begin() + MAX_LIGHTS,
+                        point_.end(),
+                        [focus](const LightPoint& a, const LightPoint& b) {
+                          return glm::distance2(a.base.position, *focus) <
+                                 glm::distance2(b.base.position, *focus);
+                        });
+    }
+    point_.resize(MAX_LIGHTS);
+  }
+  lights.direct_light_count = static_cast<uint32_t>(direct_.size());
+  lights.point_light_count = static_cast<uint32_t>(point_.size());
+  std::copy(direct_.begin(), direct_.end(), lights.direct_lights);
+  std::copy(point_.begin(), point_.end(), lights.point_lights);
+  direct_.clear();
+  point_.clear();
+  return skipped;
 }
 
 }  // namespace wiesel

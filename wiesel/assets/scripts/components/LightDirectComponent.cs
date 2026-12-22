@@ -45,5 +45,32 @@ namespace WieselEngine
             get { return Internals.LightDirect_GetDensity(entity.ScenePtr, entity.Id); }
             set { Internals.LightDirect_SetDensity(entity.ScenePtr, entity.Id, value); }
         }
+
+        /// <summary>
+        /// Whether the light casts shadows. Off makes it a fill light.
+        /// </summary>
+        /// <remarks>
+        /// Cascaded shadows have room for one caster: the sun, which is the
+        /// first directional light in the scene that casts shadows. Ray
+        /// traced shadows fall from every light that casts them.
+        /// </remarks>
+        public bool CastShadows
+        {
+            get { return Internals.LightDirect_GetCastShadows(entity.ScenePtr, entity.Id); }
+            set { Internals.LightDirect_SetCastShadows(entity.ScenePtr, entity.Id, value); }
+        }
+
+        /// <summary>
+        /// Blur of this light's shadow edges. 1 is the default, 0 a hard edge.
+        /// </summary>
+        /// <remarks>
+        /// Applies to cascaded shadows, so to the sun (see
+        /// <see cref="CastShadows"/>). Ray traced shadows stay hard.
+        /// </remarks>
+        public float ShadowSoftness
+        {
+            get { return Internals.LightDirect_GetShadowSoftness(entity.ScenePtr, entity.Id); }
+            set { Internals.LightDirect_SetShadowSoftness(entity.ScenePtr, entity.Id, value); }
+        }
     }
 }
