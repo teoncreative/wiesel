@@ -11,6 +11,8 @@
 
 #pragma once
 #include <SPIRV/GlslangToSpv.h>
+#include <functional>
+#include <string>
 #include "glslang/Include/ResourceLimits.h"
 #include "glslang/Public/ShaderLang.h"
 #include "rendering/w_shader.h"
@@ -20,7 +22,16 @@ void Init();
 void Cleanup();
 void InitResources(TBuiltInResource& resources);
 EShLanguage FindLanguage(ShaderType type);
+// Supplies the text of a file named by #include "name". Returns false when
+// there is no such file.
+using IncludeResolver =
+    std::function<bool(const std::string& name, std::string& out)>;
+
+// Compiles GLSL to SPIR-V. Without a resolver an #include is an error. On
+// failure the compiler's messages go to `log` when given, to stdout otherwise.
 bool ShaderToSPV(ShaderType type, bool debug, const std::vector<char>& input,
                  const std::vector<std::string>& defines,
-                 std::vector<uint32_t>& output);
+                 std::vector<uint32_t>& output,
+                 const IncludeResolver& include = nullptr,
+                 std::string* log = nullptr);
 }  // namespace wiesel::spirv

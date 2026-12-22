@@ -46,8 +46,11 @@ ToonFeature::ToonFeature(std::shared_ptr<Renderer> renderer)
   pipeline_->Bake();
 }
 
+// TOCHECK: was never part of the default pipeline before, and has not run on
+// a GPU since it joined it.
+
 bool ToonFeature::IsEnabled(const RenderContext& ctx) const {
-  return true;
+  return ctx.renderer.options().toon_enabled;
 }
 
 void ToonFeature::SetupResources(RenderContext& /*ctx*/) {}
@@ -80,6 +83,10 @@ void ToonFeature::AddPasses(RenderGraph& graph,
   auto input_layout = toon_input_layout_;
   uint32_t toon_pass = graph.AddPass(
       "Toon", [this, renderer, pipeline, push_constants](VkCommandBuffer) {
+        const RendererOptions& options = renderer->options();
+        push_constants->bands = options.toon_bands;
+        push_constants->edge_threshold = options.toon_edge_threshold;
+        push_constants->edge_strength = options.toon_edge_strength;
         pipeline->Bind();
         renderer->DrawFullscreen(pipeline, {input_desc_});
       });

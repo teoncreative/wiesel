@@ -35,8 +35,6 @@ class ToonFeature : public RenderFeature {
                  RenderContext& ctx) override;
   bool IsEnabled(const RenderContext& ctx) const override;
 
-  ToonPushConstants& GetParams() { return *push_constants_; }
-
  private:
   static inline std::string name_ = "Toon";
   std::shared_ptr<Renderer> renderer_;

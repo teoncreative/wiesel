@@ -141,6 +141,9 @@ struct Material {
   std::string name;
   AssetHandle asset_handle;  // handle in AssetManager (set during registration)
   uint32_t version = 0;      // bumped when textures/properties change
+  // Bumped when a slot resolves to another texture. Renderers sharing this
+  // material compare it to tell that their descriptors are stale.
+  uint32_t texture_version = 0;
 
   void MarkDirty() { version++; }
 
@@ -158,6 +161,29 @@ struct Material {
   std::unordered_map<std::string, MaterialPropertyValue> properties;
 
   bool double_sided = false;  // disable backface culling for this material
+  // Blend in the transparent pass even without a translucent texture. For
+  // materials faded by tint alpha or by a surface shader.
+  bool transparent = false;
+
+  // A .wshader asset whose surface() function edits what the mesh passes
+  // draw. Its per-entity input is the "shader_params" property.
+  AssetHandle surface_shader;
+
+  // The slots in descriptor binding order (binding = index + 1).
+  std::array<const TextureSlot*, kMaterialTextureCount> GetTextureSlots() const;
+
+  // Resolves every slot. A texture that is not in memory yet starts loading
+  // and shows up in a later call.
+  void ResolveTextures();
+
+  // MaterialTextureFlag bits for the slots that hold a loaded texture right
+  // now. Goes to the shaders per instance, so what a mesh samples follows the
+  // material it is drawn with.
+  uint32_t GetTextureFlags() const;
+
+  // True when the material blends: a color texture with partial alpha, or an
+  // opacity map. Such meshes go to the transparent pass.
+  bool IsTransparent() const;
 
   // Active features
   std::set<std::string> enabled_features;
@@ -185,6 +211,10 @@ struct Material {
   void SetRoughness(float value);
   void SetMetallic(float value);
   void SetSpecular(float value);
+
+  // Default input of the surface shader, for entities that set none.
+  glm::vec4 GetShaderParams() const;
+  void SetShaderParams(const glm::vec4& params);
 
   // Initialize with default PBR properties
   void InitDefaults();
@@ -214,9 +244,11 @@ struct MaterialInstance {
     float metallic = 0.0f;
     float specular = 0.5f;
     float alpha_cutoff = 0.5f;
+    glm::vec4 shader_params{0.0f};
   };
 
   std::shared_ptr<Material> GetBaseMaterial() const;
+  void SetBaseMaterial(AssetHandle handle);
 
   MaterialPropertyValue GetEffectiveProperty(const std::string& name) const;
   float GetEffectiveFloat(const std::string& name) const;
@@ -228,9 +260,17 @@ struct MaterialInstance {
   const ResolvedProps& GetResolvedProps() const;
   void InvalidateResolvedProps() { resolved_dirty_ = true; }
 
+  // Tells the instance which material it draws on this frame. Edits to that
+  // material, or another object taking its place, drop the cached values.
+  void SyncBase(const Material* base);
+
   void SetOverride(const std::string& name, MaterialPropertyValue value);
   void ClearOverride(const std::string& name);
   bool HasOverride(const std::string& name) const;
+
+  // Per-entity input of the material's surface shader.
+  glm::vec4 GetShaderParams() const;
+  void SetShaderParams(const glm::vec4& params);
 
   glm::vec4 GetColorTint() const;
   float GetRoughness() const;
@@ -245,6 +285,8 @@ struct MaterialInstance {
  private:
   mutable ResolvedProps resolved_{};
   mutable bool resolved_dirty_ = true;
+  const Material* synced_base_ = nullptr;
+  uint32_t synced_base_version_ = 0;
 };
 
 }  // namespace wiesel

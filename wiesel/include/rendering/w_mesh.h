@@ -52,7 +52,6 @@ struct Mesh {
   std::shared_ptr<MemoryBuffer> vertex_buffer;
   std::shared_ptr<IndexBuffer> index_buffer;
 
-  bool has_transparency = false;
   bool allocated_;
 };
 
@@ -117,7 +116,6 @@ struct Model {
   std::vector<AnimationClip> animation_clips;
   bool has_skeleton = false;
   bool has_animations = false;
-  bool has_transparent_meshes = false;
 
   // Cameras and lights from the imported scene (e.g. FBX)
   struct ImportedCamera {

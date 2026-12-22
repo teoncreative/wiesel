@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "view_direction.glsl"
 
 #define MAX_BONES 256
 
@@ -6,8 +9,10 @@ struct InstanceData {
     mat4 modelMatrix;
     mat3 normalMatrix;
     uint entityId;
+    uint materialFlags;
     vec4 colorTint;
     vec4 materialParams;
+    vec4 shaderParams;
 };
 
 layout(set = 0, binding = 0, std140) readonly buffer Instances {
@@ -40,9 +45,8 @@ layout(location = 2) in vec2 inUV;
 layout(location = 3) in vec3 inVertexNormal;
 layout(location = 4) in vec3 inTangent;
 layout(location = 5) in vec3 inBiTangent;
-layout(location = 6) in uint inFlags;
-layout(location = 7) in ivec4 inBoneIndices;
-layout(location = 8) in vec4 inBoneWeights;
+layout(location = 6) in ivec4 inBoneIndices;
+layout(location = 7) in vec4 inBoneWeights;
 
 layout(location = 0) out vec3 outWorldPos;
 layout(location = 1) out vec3 outColor;
@@ -57,6 +61,13 @@ layout(location = 9) out mat3 outTBN;
 layout (location = 12) out flat uint outEntityId;
 layout (location = 13) out flat vec4 outColorTint;
 layout (location = 14) out flat vec4 outMaterialParams;
+layout (location = 15) out flat vec4 outShaderParams;
+
+// A mesh without tangents has zero vectors there, which must stay zero.
+vec3 safeNormalize(vec3 v) {
+    float len = length(v);
+    return len > 1e-8 ? v / len : vec3(0.0);
+}
 
 void main() {
     InstanceData inst = instances[gl_InstanceIndex];
@@ -90,17 +101,32 @@ void main() {
     vec4 viewPos4   = cam.viewMatrix * worldPos4;
     outViewPos      = viewPos4.xyz;
 
-    outNormal       = mat3(modelMatrix) * localNormal;
-    outTangent      = mat3(modelMatrix) * localTangent;
-    outBiTangent    = mat3(modelMatrix) * localBiTangent;
+    // Normals go by the inverse transpose of the model matrix, which keeps
+    // them perpendicular to a surface scaled differently per axis. Tangents
+    // lie in the surface and follow the matrix itself; they are then squared
+    // up against the normal. The bitangent keeps the side it came out on, so
+    // a mirrored mesh keeps its handedness.
+    // TOCHECK: not run on a GPU. A plane scaled along one axis under a
+    // turned parent should light like the same shape with the scale baked in.
+    vec3 worldNormal = safeNormalize(inst.normalMatrix * localNormal);
+    vec3 worldTangent = mat3(modelMatrix) * localTangent;
+    worldTangent = safeNormalize(worldTangent - worldNormal * dot(worldNormal, worldTangent));
+    vec3 worldBiTangent = mat3(modelMatrix) * localBiTangent;
+    worldBiTangent = safeNormalize(worldBiTangent
+        - worldNormal * dot(worldNormal, worldBiTangent)
+        - worldTangent * dot(worldTangent, worldBiTangent));
+    outNormal       = worldNormal;
+    outTangent      = worldTangent;
+    outBiTangent    = worldBiTangent;
     outTBN          = mat3(outTangent, outBiTangent, outNormal);
     outColor = inColor;
     outUV = inUV;
-    outFlags = inFlags;
-    outViewDir = normalize(cam.position - outWorldPos);
+    outFlags = inst.materialFlags;
+    outViewDir = viewDirection(cam.viewMatrix, cam.projection, cam.position, outWorldPos);
     outEntityId = inst.entityId;
     outColorTint = inst.colorTint;
     outMaterialParams = inst.materialParams;
+    outShaderParams = inst.shaderParams;
 
     gl_Position    = cam.projection * viewPos4;
 }

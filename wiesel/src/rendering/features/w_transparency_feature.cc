@@ -21,70 +21,65 @@
 namespace wiesel {
 
 TransparencyFeature::TransparencyFeature(std::shared_ptr<Renderer> renderer)
-    : renderer_(std::move(renderer)) {
-  // Pipeline: alpha blend on, depth test on, depth write off, no culling
-  auto vert = renderer_->CreateShader(
+    : renderer_(std::move(renderer)), msaa_(renderer_->options().msaa_mode) {
+  vertex_shader_ = renderer_->CreateShader(
       {ShaderTypeVertex, ShaderLangGLSL, "main", ShaderSourceSource,
        "engine://shaders/geometry_shader.vert"});
-  auto frag = renderer_->CreateShader(
-      {ShaderTypeFragment, ShaderLangGLSL, "main", ShaderSourceSource,
-       "engine://shaders/transparency_shader.frag"});
-  pipeline_ = std::make_shared<Pipeline>(PipelineProperties{
-      SamplingMode::DISABLED, CullModeNone, false, true, true, false});
-  pipeline_->SetVertexData(Vertex3D::GetBindingDescription(),
-                           Vertex3D::GetAttributeDescriptions());
-  pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
-  pipeline_->SetDepthAttachment(renderer_->FindDepthFormat());
-  pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("GeometryMesh"));
-  pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Global"));
-  pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Bone"));
-  pipeline_->AddShader(vert);
-  pipeline_->AddShader(frag);
-  pipeline_->Bake();
+  // The two a frame without selective bloom draws with.
+  GetPipelines(false, false);
+  GetPipelines(true, false);
+}
 
-  // IBL variant: same but with irradiance/prefilter/brdfLUT samplers
-  auto ibl_frag =
-      renderer_->CreateShader({ShaderTypeFragment,
-                               ShaderLangGLSL,
-                               "main",
-                               ShaderSourceSource,
-                               "engine://shaders/transparency_shader.frag",
-                               {"USE_IBL"}});
-  ibl_pipeline_ = std::make_shared<Pipeline>(PipelineProperties{
-      SamplingMode::DISABLED, CullModeNone, false, true, true, false});
-  ibl_pipeline_->SetVertexData(Vertex3D::GetBindingDescription(),
-                               Vertex3D::GetAttributeDescriptions());
-  ibl_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
-  ibl_pipeline_->SetDepthAttachment(renderer_->FindDepthFormat());
-  ibl_pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("GeometryMesh"));
-  ibl_pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Global"));
-  ibl_pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Bone"));
-  ibl_pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("IBL"));
-  ibl_pipeline_->AddShader(vert);
-  ibl_pipeline_->AddShader(ibl_frag);
-  ibl_pipeline_->Bake();
+SurfacePipelineSet* TransparencyFeature::GetPipelines(bool ibl, bool glow) {
+  std::unique_ptr<SurfacePipelineSet>& set =
+      pipelines_[(ibl ? 1 : 0) | (glow ? 2 : 0)];
+  if (set) {
+    return set.get();
+  }
+
+  ShaderProperties fragment{ShaderTypeFragment, ShaderLangGLSL, "main",
+                            ShaderSourceSource,
+                            "engine://shaders/transparency_shader.frag"};
+  if (ibl) {
+    fragment.defines.push_back("USE_IBL");
+  }
+  if (glow) {
+    fragment.defines.push_back("USE_GLOW_TARGET");
+  }
+  // Pipeline: alpha blend on, depth test on, depth write off, no culling.
+  // The IBL variant adds the irradiance/prefilter/brdfLUT samplers, the glow
+  // variant a second color target blended like the first.
+  set = std::make_unique<SurfacePipelineSet>(
+      renderer_, std::move(fragment),
+      [renderer = renderer_, vert = vertex_shader_, msaa = msaa_, ibl, glow](
+          std::shared_ptr<Shader> frag, bool) {
+        auto pipeline = std::make_shared<Pipeline>(
+            PipelineProperties{msaa, CullModeNone, false, true, true, false});
+        pipeline->SetVertexData(Vertex3D::GetBindingDescription(),
+                                Vertex3D::GetAttributeDescriptions());
+        pipeline->AddColorAttachment(renderer->GetSwapChainImageFormat());
+        if (glow) {
+          pipeline->AddColorAttachment(renderer->GetSwapChainImageFormat());
+        }
+        pipeline->SetDepthAttachment(renderer->FindDepthFormat());
+        pipeline->AddInputLayout(renderer->GetDescriptorLayout("GeometryMesh"));
+        pipeline->AddInputLayout(renderer->GetDescriptorLayout("Global"));
+        pipeline->AddInputLayout(renderer->GetDescriptorLayout("Bone"));
+        if (ibl) {
+          pipeline->AddInputLayout(renderer->GetDescriptorLayout("IBL"));
+        }
+        pipeline->AddShader(vert);
+        pipeline->AddShader(std::move(frag));
+        pipeline->Bake();
+        return pipeline;
+      });
+  return set.get();
 }
 
 void TransparencyFeature::SetupResources(RenderContext& ctx) {
   PROFILE_ZONE_SCOPED_N("TransparencyFeature::SetupResources");
-  auto& pool = ctx.resources;
-  auto& renderer = *renderer_;
-  uint32_t rw = static_cast<uint32_t>(ctx.viewport_size.x);
-  uint32_t rh = static_cast<uint32_t>(ctx.viewport_size.y);
-
-  pool.SetTexture(
-      "transparency.color",
-      renderer.CreateAttachmentTexture(
-          {rw, rh, AttachmentTextureType::Offscreen, 1,
-           renderer.GetSwapChainImageFormat(), SamplingMode::DISABLED, true}));
-
-  auto output_desc = std::make_shared<DescriptorSet>();
-  output_desc->SetLayout(renderer.GetDescriptorLayout("Present"));
-  output_desc->AddCombinedImageSampler(
-      0, pool.GetTexture("transparency.color")->image_views_[0],
-      renderer.GetDefaultLinearSampler());
-  output_desc->Bake();
-  pool.SetDescriptor("transparency.output", output_desc);
+  SetupColorLayer(ctx.resources, *renderer_, "transparency", ctx.viewport_size,
+                  msaa_);
 }
 
 void TransparencyFeature::AddPasses(RenderGraph& graph,
@@ -95,8 +90,12 @@ void TransparencyFeature::AddPasses(RenderGraph& graph,
   auto renderer = renderer_;
   MultiScene& scenes = ctx.scenes;
 
-  RGResource transparency_out = graph.ImportTexture(
-      "TransparencyOut", pool->GetTexture("transparency.color"));
+  // TOCHECK: under MSAA the pass has not been drawn. Check each MSAA level
+  // with validation on, a transparent mesh in front of and behind opaque
+  // geometry, switching MSAA while running, and selective bloom with MSAA on.
+  RGColorTarget color = graph.ImportColor(
+      "TransparencyColor", pool->GetTexture("transparency.color"),
+      pool->GetTexture("transparency.color_resolve"));
   RGResource transparency_depth = graph.ImportTexture(
       "TransparencyDepth", pool->GetTexture("geometry.depth_stencil"));
 
@@ -104,20 +103,39 @@ void TransparencyFeature::AddPasses(RenderGraph& graph,
 
   bool use_ibl =
       pool->HasDescriptor("ibl.descriptor") && renderer_->options().ibl_enabled;
-  auto active_pipeline = use_ibl ? ibl_pipeline_ : pipeline_;
+
+  // With selective bloom a second target takes what each surface sends to
+  // bloom. Off, the pass is exactly what it was.
+  // TOCHECK: not run on a GPU. Of two transparent meshes only the one whose
+  // surface shader sets glow should get a halo, it should lose it behind a
+  // wall, and particles in front should cover it.
+  bool write_glow = renderer_->options().SelectiveBloom();
+  RGColorTarget glow;
+  if (write_glow) {
+    glow = graph.DeclareTransientColor(
+        "transparency.glow", static_cast<uint32_t>(ctx.viewport_size.x),
+        static_cast<uint32_t>(ctx.viewport_size.y),
+        renderer_->GetSwapChainImageFormat(), msaa_);
+  }
+  SurfacePipelineSet* pipelines = GetPipelines(use_ibl, write_glow);
   auto ibl_desc = use_ibl ? pool->GetDescriptor("ibl.descriptor") : nullptr;
 
   uint32_t pass = graph.AddPass(
       "Transparency",
-      [active_pipeline, &scenes, renderer, ibl_desc](VkCommandBuffer cmd) {
-        active_pipeline->Bind(cmd);
-
+      [pipelines, &scenes, renderer, ibl_desc](VkCommandBuffer cmd) {
         auto global_desc =
             renderer->GetCameraData()->resource_pool->GetDescriptor(
                 "GlobalDescriptor");
         auto bone_desc = renderer->GetIdentityBoneDescriptor();
 
-        MeshInstanceBatcher batcher(renderer.get());
+        // Nothing is culled by facing here, so a pipeline has one variant.
+        MeshPassPhases phases;
+        auto phase_for =
+            [&](const std::shared_ptr<Material>& material) -> MeshPassPhase& {
+          Pipeline* pipeline = pipelines->Get(material.get(), false);
+          return phases.try_emplace(pipeline, renderer.get()).first->second;
+        };
+
         scenes.ForEach<MeshRendererComponent, TransformComponent>(
             [&](Scene& scene, uint8_t scene_idx, entt::entity entity) {
               auto& mr = scene.GetComponent<MeshRendererComponent>(entity);
@@ -128,17 +146,16 @@ void TransparencyFeature::AddPasses(RenderGraph& graph,
               if (!renderer->PrepareMesh(mr, prep)) {
                 return;
               }
-              if (!prep.mesh->has_transparency) {
+              if (!prep.transparent) {
                 return;
               }
               auto& transform = scene.GetComponent<TransformComponent>(entity);
-              MatricesUniformData data =
-                  BuildInstanceData(mr, transform, entity, scene_idx);
-              batcher.Add(prep.mesh, prep.material, prep.geometry_descriptor,
-                          data);
+              MatricesUniformData data = BuildInstanceData(
+                  mr, prep.material, transform, entity, scene_idx);
+              phase_for(prep.material)
+                  .batcher.Add(prep.mesh, prep.material,
+                               prep.geometry_descriptor, data);
             });
-        batcher.Flush(cmd, active_pipeline.get(), global_desc, bone_desc,
-                      ibl_desc);
 
         scenes.ForEach<SkinnedMeshRendererComponent, TransformComponent>(
             [&](Scene& scene, entt::entity entity) {
@@ -147,16 +164,48 @@ void TransparencyFeature::AddPasses(RenderGraph& graph,
               if (!mr.enable_rendering || !mr.model_handle.IsValid()) {
                 return;
               }
+              Renderer::MeshDrawPrep prep;
+              if (!renderer->PrepareMesh(mr, prep) || !prep.transparent) {
+                return;
+              }
               const TransformComponent* draw_transform =
                   &scene.GetComponent<TransformComponent>(entity);
               const SkeletalAnimRuntime* skel = nullptr;
               ResolveSkeletonRoot(scene, mr, draw_transform, skel);
-              renderer->DrawSkinnedMeshRenderer(mr, *draw_transform, skel,
-                                                false, true, entity, ibl_desc);
+              phase_for(prep.material)
+                  .skinned.push_back({&mr, draw_transform, skel, entity});
             });
+
+        ForEachParticleMeshBatch(
+            scenes, *renderer,
+            [&](ParticleMeshBatch& batch, const Renderer::MeshDrawPrep& prep) {
+              if (!prep.transparent) {
+                return;
+              }
+              MeshPassPhase& phase = phase_for(prep.material);
+              ForEachParticleMeshInstance(
+                  batch, prep, [&](const MatricesUniformData& data) {
+                    phase.batcher.Add(prep.mesh, prep.material,
+                                      prep.geometry_descriptor, data);
+                  });
+            });
+
+        for (auto& [pipeline, phase] : phases) {
+          pipeline->Bind(cmd);
+          phase.batcher.Flush(cmd, pipeline, global_desc, bone_desc, ibl_desc);
+          for (const SkinnedMeshDraw& draw : phase.skinned) {
+            renderer->DrawSkinnedMeshRenderer(*draw.renderer, *draw.transform,
+                                              draw.skeleton, false, true,
+                                              draw.entity, ibl_desc);
+          }
+        }
       });
 
-  graph.PassWritesColor(pass, transparency_out);
+  // Color first: the order here is the order of the shader's outputs.
+  graph.PassWritesColor(pass, color);
+  if (write_glow) {
+    graph.PassWritesColor(pass, glow);
+  }
   graph.PassWritesDepthLoad(pass, transparency_depth);
   if (lighting_out.IsValid()) {
     graph.PassReadsTexture(pass, lighting_out);
@@ -164,12 +213,10 @@ void TransparencyFeature::AddPasses(RenderGraph& graph,
   graph.SetPassViewport(pass, ctx.viewport_size);
   graph.SetPassClearColor(pass, {0, 0, 0, 0});
 
-  registry.Register("TransparencyOut", transparency_out);
-}
-
-bool TransparencyFeature::IsEnabled(const RenderContext& ctx) const {
-  // Disabled when MSAA is active (depth buffer format mismatch)
-  return ctx.renderer.options().msaa_mode == SamplingMode::DISABLED;
+  registry.Register("TransparencyOut", color.resolve);
+  if (write_glow) {
+    registry.Register("TransparencyGlow", glow.resolve);
+  }
 }
 
 }  // namespace wiesel

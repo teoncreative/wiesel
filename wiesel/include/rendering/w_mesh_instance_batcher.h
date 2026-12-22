@@ -17,6 +17,8 @@
 #include "rendering/w_pipeline.h"
 #include "rendering/w_renderer.h"
 #include "scene/w_components.h"
+#include "scene/w_scene.h"
+#include "systems/w_particle_system.h"
 #include "util/w_utils.h"
 
 namespace wiesel {
@@ -65,7 +67,11 @@ class MeshInstanceBatcher {
       total += static_cast<uint32_t>(kv.second.instances.size());
     }
     MatricesUniformData* dst = nullptr;
-    uint32_t base_instance = renderer_->ReserveInstanceRange(total, dst);
+    uint32_t base_instance = 0;
+    if (!renderer_->ReserveInstanceRange(total, base_instance, dst)) {
+      batches_.clear();
+      return;
+    }
 
     uint32_t offset = 0;
     for (auto& kv : batches_) {
@@ -117,45 +123,105 @@ class MeshInstanceBatcher {
   std::unordered_map<uintptr_t, Batch> batches_;
 };
 
-inline MatricesUniformData BuildInstanceData(
-    const MeshRendererComponent& mr, const TransformComponent& transform,
-    entt::entity entity_handle, uint32_t scene_index) {
-  PROFILE_ZONE_SCOPED();
+// One skinned mesh waiting for its pipeline to be bound.
+struct SkinnedMeshDraw {
+  SkinnedMeshRendererComponent* renderer;
+  const TransformComponent* transform;
+  const SkeletalAnimRuntime* skeleton;
+  entt::entity entity;
+};
+
+// What one pipeline of a mesh pass draws.
+struct MeshPassPhase {
+  explicit MeshPassPhase(Renderer* renderer) : batcher(renderer) {}
+
+  MeshInstanceBatcher batcher;
+  std::vector<SkinnedMeshDraw> skinned;
+};
+
+// The draws of a mesh pass grouped by pipeline: the engine's own, or one per
+// surface shader, each single and double sided (see SurfacePipelineSet).
+using MeshPassPhases = std::map<Pipeline*, MeshPassPhase>;
+
+// The material part of a renderer's per-instance data: texture flags, tint,
+// surface parameters. `material` is the one its descriptors were built from.
+template <typename T>
+MatricesUniformData BuildMaterialInstanceData(
+    const T& mr, const std::shared_ptr<Material>& material) {
   MatricesUniformData m{};
-  m.model_matrix = transform.GetTransformMatrix();
-  m.normal_matrix = transform.GetNormalMatrix();
-  if (entity_handle != entt::null) {
-    m.entity_id = (scene_index << 24) |
-                  (static_cast<uint32_t>(entity_handle) + 1);
+  if (material) {
+    m.material_flags = material->GetTextureFlags();
   }
   if (mr.material_instance) {
     const auto& props = mr.material_instance->GetResolvedProps();
     m.color_tint = props.color_tint;
     m.material_params = glm::vec4(props.roughness, props.metallic,
                                   props.specular, props.alpha_cutoff);
+    m.shader_params = props.shader_params;
   }
   return m;
 }
 
-inline MatricesUniformData BuildInstanceData(
-    const SkinnedMeshRendererComponent& mr,
+// Per-instance data for a mesh or skinned mesh renderer on an entity.
+template <typename T>
+MatricesUniformData BuildInstanceData(
+    const T& mr, const std::shared_ptr<Material>& material,
     const TransformComponent& transform, entt::entity entity_handle,
     uint32_t scene_index) {
   PROFILE_ZONE_SCOPED();
-  MatricesUniformData m{};
+  MatricesUniformData m = BuildMaterialInstanceData(mr, material);
   m.model_matrix = transform.GetTransformMatrix();
   m.normal_matrix = transform.GetNormalMatrix();
   if (entity_handle != entt::null) {
     m.entity_id = (scene_index << 24) |
                   (static_cast<uint32_t>(entity_handle) + 1);
   }
-  if (mr.material_instance) {
-    const auto& props = mr.material_instance->GetResolvedProps();
-    m.color_tint = props.color_tint;
-    m.material_params = glm::vec4(props.roughness, props.metallic,
-                                  props.specular, props.alpha_cutoff);
-  }
   return m;
+}
+
+// TOCHECK: mesh particles have not been drawn on a GPU yet. Their transforms
+// and batching are covered by tests; the geometry, transparency, shadow and
+// ray tracing passes that consume them through the two helpers below are not.
+
+// Calls fn(ParticleMeshBatch&, const Renderer::MeshDrawPrep&) for each mesh
+// particle batch of the scenes whose mesh is ready to draw.
+template <typename Fn>
+void ForEachParticleMeshBatch(MultiScene& scenes, Renderer& renderer,
+                              Fn&& fn) {
+  scenes.ForEachScene([&](Scene& scene) {
+    auto* particles = scene.GetSystem<ParticleSystem>();
+    if (!particles) {
+      return;
+    }
+    for (ParticleMeshBatch* batch :
+         particles->GetMeshBatches(scene, renderer.GetFrameCounter())) {
+      Renderer::MeshDrawPrep prep;
+      if (renderer.PrepareMesh(batch->binding, prep)) {
+        fn(*batch, prep);
+      }
+    }
+  });
+}
+
+// Calls add(const MatricesUniformData&) for each particle of a batch.
+template <typename Fn>
+void ForEachParticleMeshInstance(const ParticleMeshBatch& batch,
+                                 const Renderer::MeshDrawPrep& prep,
+                                 Fn&& add) {
+  MatricesUniformData data =
+      BuildMaterialInstanceData(batch.binding, prep.material);
+  glm::vec4 material_tint = data.color_tint;
+  for (const ParticleMeshInstance& instance : batch.instances) {
+    data.model_matrix = instance.transform;
+    data.normal_matrix = math::NormalMatrix(instance.transform);
+    data.color_tint = material_tint * instance.color;
+    if (!prep.transparent) {
+      // The opaque passes cut out below half alpha, so a particle fading
+      // its alpha would pop out of existence instead.
+      data.color_tint.a = material_tint.a;
+    }
+    add(data);
+  }
 }
 
 }  // namespace wiesel

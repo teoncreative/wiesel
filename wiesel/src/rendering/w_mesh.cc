@@ -36,11 +36,15 @@ void Mesh::Allocate() {
   if (allocated_) {
     Deallocate();
   }
+  // Headless there is nothing to draw with. The vertices stay, for
+  // colliders and bounds.
+  auto renderer = Engine::renderer();
+  if (!renderer) {
+    return;
+  }
 
-  vertex_buffer =
-      Engine::renderer()->CreateVertexBuffer("Mesh::vertex_buffer", vertices);
-  index_buffer =
-      Engine::renderer()->CreateIndexBuffer("Mesh::index_buffer", indices);
+  vertex_buffer = renderer->CreateVertexBuffer("Mesh::vertex_buffer", vertices);
+  index_buffer = renderer->CreateIndexBuffer("Mesh::index_buffer", indices);
   allocated_ = true;
 }
 

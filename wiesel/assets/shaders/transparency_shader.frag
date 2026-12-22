@@ -1,13 +1,5 @@
 #version 450
-
-uint kVertexFlagHasTexture = 1 << 0;
-uint kVertexFlagHasNormalMap = 1 << 1;
-uint kVertexFlagHasSpecularMap = 1 << 2;
-uint kVertexFlagHasHeightMap = 1 << 3;
-uint kVertexFlagHasAlbedoMap = 1 << 4;
-uint kVertexFlagHasRoughnessMap = 1 << 5;
-uint kVertexFlagHasMetallicMap = 1 << 6;
-uint kVertexFlagHasOpacityMap = 1 << 7;
+#extension GL_GOOGLE_include_directive : require
 
 struct LightBase {
     vec3 position;
@@ -23,6 +15,8 @@ struct LightBase {
 struct LightDirect {
     vec3 direction;
     float _pad;
+    float shadowSoftness;
+    int castShadows;
     LightBase base;
 };
 
@@ -72,6 +66,7 @@ layout(set = 1, binding = 1, std140) uniform Camera {
     mat4 prevViewProjection;
     vec2 taaJitterOffset;
     vec4 ambient; // xyz=color, w=intensity
+    float time;
 } cam;
 
 layout(location = 0) in vec3 inWorldPos;
@@ -87,61 +82,34 @@ layout(location = 9) in mat3 inTBN;
 layout (location = 12) in flat uint inEntityId;
 layout (location = 13) in flat vec4 inColorTint;
 layout (location = 14) in flat vec4 inMaterialParams;
+layout (location = 15) in flat vec4 inShaderParams;
 
 layout(location = 0) out vec4 outFragColor;
+#ifdef USE_GLOW_TARGET
+// What the surface sends to bloom in its selective mode. It carries the same
+// coverage as the color, so a surface that does not glow hides the glow of
+// the ones behind it.
+layout(location = 1) out vec4 outGlow;
+#endif
 
-vec3 getSurfaceNormal() {
-    if ((inFlags & kVertexFlagHasNormalMap) > 0) {
-        vec3 localNormal = 2.0 * texture(normalMap, inUV).rgb - 1.0;
-        return normalize(inTBN * localNormal);
-    }
-    return normalize(inNormal);
-}
+#include "mesh_surface.glsl"
+//@surface
 
 void main() {
-    // Sample base color with alpha
-    vec4 baseColor;
-    if ((inFlags & kVertexFlagHasTexture) > 0) {
-        baseColor = texture(baseTexture, inUV);
-    } else if ((inFlags & kVertexFlagHasAlbedoMap) > 0) {
-        baseColor = texture(albedoMap, inUV);
-    } else if ((inFlags & kVertexFlagHasOpacityMap) > 0) {
-        baseColor = texture(opacityMap, inUV);
-    } else {
-        baseColor = vec4(1.0, 1.0, 1.0, 1.0);
-    }
-    baseColor *= inColorTint;
-
-    if (baseColor.a < 0.01) {
+    Surface s = baseSurface();
+#ifdef WIESEL_SURFACE
+    surface(s, surfaceInput());
+#endif
+    if (s.alpha < 0.01) {
         discard;
     }
 
-    // Material properties
-    float matSpecular;
-    if ((inFlags & kVertexFlagHasSpecularMap) > 0) {
-        matSpecular = texture(specularMap, inUV).r * inMaterialParams.z;
-    } else {
-        matSpecular = inMaterialParams.z;
-    }
-    float matRoughness;
-    if ((inFlags & kVertexFlagHasRoughnessMap) > 0) {
-        matRoughness = texture(roughnessMap, inUV).r * inMaterialParams.x;
-    } else {
-        matRoughness = inMaterialParams.x;
-    }
-    float matMetallic;
-    if ((inFlags & kVertexFlagHasMetallicMap) > 0) {
-        matMetallic = texture(metallicMap, inUV).r * inMaterialParams.y;
-    } else {
-        matMetallic = inMaterialParams.y;
-    }
-
-    vec3 normal = getSurfaceNormal();
-    if (!gl_FrontFacing) {
-        normal = -normal;
-    }
-    vec3 albedo = inColor * baseColor.rgb;
-    vec3 viewDir = normalize(cam.position - inWorldPos);
+    float matSpecular = s.specular;
+    float matRoughness = s.roughness;
+    float matMetallic = s.metallic;
+    vec3 normal = s.normal;
+    vec3 albedo = s.albedo;
+    vec3 viewDir = viewDirection(cam.viewMatrix, cam.projection, cam.position, inWorldPos);
 
     float shininess = max(2.0, pow(2.0, 10.0 * (1.0 - matRoughness)));
 
@@ -215,6 +183,10 @@ void main() {
     // Premultiplied alpha: composite blend is src*1 + dst*(1-srcAlpha),
     // so RGB must be pre-multiplied by alpha. Pixels with alpha=0 on the
     // cleared (0,0,0,0) background contribute nothing.
-    vec3 finalColor = clamp(result + sceneAmbient, 0.0, 1.0);
-    outFragColor = vec4(finalColor * baseColor.a, baseColor.a);
+    vec3 finalColor =
+        clamp(result + sceneAmbient + albedo * s.emissive, 0.0, 1.0);
+    outFragColor = vec4(finalColor * s.alpha, s.alpha);
+#ifdef USE_GLOW_TARGET
+    outGlow = vec4(finalColor * s.alpha * clamp(s.glow, 0.0, 1.0), s.alpha);
+#endif
 }

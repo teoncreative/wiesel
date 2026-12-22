@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "rendering/w_render_feature.h"
 
 namespace wiesel {
@@ -17,6 +19,12 @@ namespace wiesel {
 struct BloomExtractPushConstants {
   float threshold;
   float clamp_value;
+};
+
+struct BloomSelectivePushConstants {
+  float clamp_value;
+  float has_transparent;
+  float has_effects;
 };
 
 struct BloomBlurPushConstants {
@@ -46,6 +54,8 @@ class BloomFeature : public RenderFeature {
   std::shared_ptr<Renderer> renderer_;
 
   std::shared_ptr<Pipeline> extract_pipeline_;
+  // The extract of the selective mode (RendererOptions::bloom_selective).
+  std::shared_ptr<Pipeline> selective_extract_pipeline_;
   std::shared_ptr<Pipeline> blur_h_pipeline_;
   std::shared_ptr<Pipeline> blur_v_pipeline_;
   std::shared_ptr<Pipeline> composite_pipeline_;
@@ -55,6 +65,7 @@ class BloomFeature : public RenderFeature {
   std::shared_ptr<Pipeline> blur_v2_pipeline_;
 
   std::shared_ptr<BloomExtractPushConstants> extract_push_;
+  std::shared_ptr<BloomSelectivePushConstants> selective_push_;
   std::shared_ptr<BloomBlurPushConstants> blur_push_;
   std::shared_ptr<BloomCompositePushConstants> composite_push_;
 
@@ -66,6 +77,23 @@ class BloomFeature : public RenderFeature {
     AttachmentTexture* input_key = nullptr;
   };
   StageBindings extract_bindings_;
+
+  // The selective extract reads the scene and the glow of opaque meshes in
+  // one set, then a set each for what is laid over them, back to front:
+  // transparent meshes ("TransparencyGlow") and effects ("ParticleGlow").
+  struct SelectiveBindings {
+    struct Layer {
+      std::shared_ptr<DescriptorSet> desc;
+      AttachmentTexture* key = nullptr;
+    };
+
+    std::shared_ptr<DescriptorSet> scene_desc;
+    AttachmentTexture* scene_key = nullptr;
+    AttachmentTexture* glow_key = nullptr;
+    std::array<Layer, 2> layers;
+  };
+
+  SelectiveBindings selective_bindings_;
   StageBindings blur_h_bindings_;
   StageBindings blur_v_bindings_;
   StageBindings blur_h2_bindings_;

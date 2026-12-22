@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "view_direction.glsl"
 
 #define SHADOW_MAP_CASCADE_COUNT 4
 
@@ -28,6 +31,8 @@ struct LightBase {
 struct LightDirect {
     vec3 direction;
     float _pad;
+    float shadowSoftness;
+    int castShadows;
     LightBase base;
 };
 
@@ -164,10 +169,11 @@ void main() {
     if (albedo.a < 0.5) {
         discard;
     }
-    vec3 material = texture(samplerMaterial, inUV).rgb; // specular, roughness, metallic
+    vec4 material = texture(samplerMaterial, inUV); // specular, roughness, metallic, emissive
     float matSpecular = material.r;
     float matRoughness = material.g;
     float matMetallic = material.b;
+    float matEmissive = material.a;
 
     // Derive shininess from roughness: rough surfaces have broad, dim highlights
     float shininess = max(2.0, pow(2.0, 10.0 * (1.0 - matRoughness)));
@@ -183,7 +189,7 @@ void main() {
     } else {
         ambientOcclusion = 1.0f;
     }
-    vec3 viewDir = normalize(cam.position - worldPos);
+    vec3 viewDir = viewDirection(cam.viewMatrix, cam.projection, cam.position, worldPos);
 
     // Debug views (early out before lighting)
     // 3=normals, 4=world pos, 5=raw G-buffer normal, 6=albedo, 7=depth
@@ -291,7 +297,8 @@ void main() {
     cam.ambient.rgb * cam.ambient.w * ambientOcclusion;
     #endif
 
-    vec3 finalColor = clamp(dirResult + pointResult + sceneAmbient, 0.0, 1.0);
+    vec3 finalColor = clamp(dirResult + pointResult + sceneAmbient
+        + albedo.rgb * matEmissive, 0.0, 1.0);
 
     if (cam.debugCascades == 2) {
         finalColor = vec3(matRoughness, matMetallic, matSpecular);
@@ -299,21 +306,27 @@ void main() {
 
     outFragColor = vec4(finalColor, albedo.a);
 #else
-    // Cascaded shadow map path (shadow only on first directional light)
+    // Cascaded shadow map path. The renderer puts the directional lights
+    // that cast shadows first. The first of them is the sun and gets the
+    // cascades; every other light adds to the scene without shadows.
+    // TOCHECK: not run on a GPU. Check a second directional light adds to
+    // the scene, that the sun's shadow softness widens its shadow edges, and
+    // that a light with shadows off never takes over the cascades.
     vec3 sunAmbientContrib = vec3(0.0);
     vec3 sunDiffSpecContrib = vec3(0.0);
-    float sunAmbient = 0.0;
+    vec3 fillResult = vec3(0.0);
     vec3 sunDir = vec3(0.0);
+    float sunSoftness = 1.0;
+    bool hasSun = false;
     for (int i = 0; i < lights.directLightCount; i++) {
         LightDirect light = lights.directLights[i];
-        sunDir = -normalize(light.direction);
-        sunAmbient = light.base.ambient;
-        float NdotL = max(dot(normal, sunDir), 0.0);
+        vec3 lDir = -normalize(light.direction);
+        float NdotL = max(dot(normal, lDir), 0.0);
 
         vec3 specContrib = vec3(0.0);
         vec3 kD = vec3(1.0);
         if (NdotL > 0.0) {
-            vec3 halfwayDir = normalize(sunDir + viewDir);
+            vec3 halfwayDir = normalize(lDir + viewDir);
             float NdotH = max(dot(normal, halfwayDir), 0.0);
             float HdotV = max(dot(halfwayDir, viewDir), 0.0);
             vec3 F = F0 + (1.0 - F0) * pow(1.0 - HdotV, 5.0);
@@ -322,9 +335,17 @@ void main() {
             specContrib = F * specPower * light.base.specular;
         }
 
-        sunAmbientContrib = sunAmbient * diffuseColor * ambientOcclusion * light.base.color * light.base.density;
-        sunDiffSpecContrib = (kD * diffuseColor * light.base.diffuse * NdotL + specContrib) * light.base.color * light.base.density;
-        break;
+        vec3 ambientContrib = light.base.ambient * diffuseColor * ambientOcclusion * light.base.color * light.base.density;
+        vec3 diffSpecContrib = (kD * diffuseColor * light.base.diffuse * NdotL + specContrib) * light.base.color * light.base.density;
+        if (i == 0 && light.castShadows != 0) {
+            hasSun = true;
+            sunDir = lDir;
+            sunSoftness = light.shadowSoftness;
+            sunAmbientContrib = ambientContrib;
+            sunDiffSpecContrib = diffSpecContrib;
+        } else {
+            fillResult += ambientContrib + diffSpecContrib;
+        }
     }
 
     vec3 pointResult = vec3(0.0);
@@ -355,7 +376,7 @@ void main() {
 
     float shadow = 1.0;
     uint cascadeIndex = 0;
-    if (shadowMatrices.enableShadows != 0 && sunAmbient > 0.0) {
+    if (shadowMatrices.enableShadows != 0 && hasSun) {
         for(uint i = 0; i < SHADOW_MAP_CASCADE_COUNT - 1; ++i) {
             if (viewPos.z > cam.cascadeSplits[i]) {
                 cascadeIndex = i + 1;
@@ -366,7 +387,7 @@ void main() {
         float nSin = sqrt(1.0 - nCos * nCos);
         vec3 shadowWorldPos = worldPos + normal * (0.008 * nSin + 0.001);
 
-        float filterRadius = 1.5 + float(cascadeIndex) * 0.5;
+        float filterRadius = (1.5 + float(cascadeIndex) * 0.5) * sunSoftness;
 
         vec4 shadowCoord = biasMat * shadowMatrices.viewProjectionMatrix[cascadeIndex] * vec4(shadowWorldPos, 1.0);
         shadow = sampleShadowCascade(shadowCoord, cascadeIndex, filterRadius, 0.0);
@@ -381,7 +402,7 @@ void main() {
             if (distToEdge > -blendZone && distToEdge < 0.0) {
                 float blendFactor = smoothstep(0.0, 1.0, (distToEdge + blendZone) / blendZone);
                 uint nextCascade = cascadeIndex + 1;
-                float nextFilterRadius = 1.5 + float(nextCascade) * 0.5;
+                float nextFilterRadius = (1.5 + float(nextCascade) * 0.5) * sunSoftness;
                 vec4 nextShadowCoord = biasMat * shadowMatrices.viewProjectionMatrix[nextCascade] * vec4(shadowWorldPos, 1.0);
                 float nextShadow = sampleShadowCascade(nextShadowCoord, nextCascade, nextFilterRadius, 0.0);
                 shadow = mix(shadow, nextShadow, blendFactor);
@@ -410,7 +431,8 @@ void main() {
     cam.ambient.rgb * cam.ambient.w * ambientOcclusion;
     #endif
 
-    vec3 finalColor = clamp(sunAmbientContrib + sunDiffSpecContrib * shadow + pointResult + sceneAmbient, 0.0, 1.0);
+    vec3 finalColor = clamp(sunAmbientContrib + sunDiffSpecContrib * shadow + fillResult + pointResult + sceneAmbient
+        + albedo.rgb * matEmissive, 0.0, 1.0);
 
     if (cam.debugCascades == 1) {
         const vec3 cascadeColors[4] = vec3[](

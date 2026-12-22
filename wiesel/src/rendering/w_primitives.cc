@@ -33,7 +33,6 @@ static Vertex3D MakeVertex(glm::vec3 pos, glm::vec3 normal, glm::vec2 uv) {
   v.normal = normal;
   v.tangent = tangent;
   v.bi_tangent = bitangent;
-  v.flags = 0;
   return v;
 }
 

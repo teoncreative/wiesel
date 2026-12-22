@@ -33,6 +33,11 @@ bool TextureSlot::Resolve(std::shared_ptr<Texture>& out) const {
     return old != cached;  // true if texture actually changed
   }
 
+  if (!cached) {
+    // Nothing else loads a texture that only a material refers to. The
+    // version bump on arrival brings it in through the branch above.
+    Engine::asset_manager().GetOrStartLoad<Texture>(handle);
+  }
   out = cached;
   return false;
 }
@@ -50,6 +55,7 @@ void Material::InitDefaults() {
   properties["roughness"] = 0.5f;
   properties["metallic"] = 0.0f;
   properties["specular"] = 0.5f;
+  properties["shader_params"] = glm::vec4(0.0f);
 }
 
 void Material::SetProperty(const std::string& name,
@@ -156,6 +162,60 @@ void Material::SetSpecular(float value) {
   MarkDirty();
 }
 
+glm::vec4 Material::GetShaderParams() const {
+  auto it = properties.find("shader_params");
+  if (it != properties.end() && std::holds_alternative<glm::vec4>(it->second)) {
+    return std::get<glm::vec4>(it->second);
+  }
+  return glm::vec4(0.0f);
+}
+
+void Material::SetShaderParams(const glm::vec4& params) {
+  properties["shader_params"] = params;
+  MarkDirty();
+}
+
+std::array<const TextureSlot*, kMaterialTextureCount>
+Material::GetTextureSlots() const {
+  return {&base_texture, &normal_map,    &specular_map, &height_map,
+          &albedo_map,   &roughness_map, &metallic_map, &opacity_map};
+}
+
+void Material::ResolveTextures() {
+  for (const TextureSlot* slot : GetTextureSlots()) {
+    std::shared_ptr<Texture> texture;
+    if (slot->Resolve(texture)) {
+      texture_version++;
+    }
+  }
+}
+
+uint32_t Material::GetTextureFlags() const {
+  uint32_t flags = 0;
+  auto add = [&flags](const TextureSlot& slot, uint32_t bit) {
+    if (slot.cached) {
+      flags |= bit;
+    }
+  };
+  add(base_texture, MaterialFlagHasTexture);
+  add(normal_map, MaterialFlagHasNormalMap);
+  add(specular_map, MaterialFlagHasSpecularMap);
+  add(height_map, MaterialFlagHasHeightMap);
+  add(albedo_map, MaterialFlagHasAlbedoMap);
+  add(roughness_map, MaterialFlagHasRoughnessMap);
+  add(metallic_map, MaterialFlagHasMetallicMap);
+  add(opacity_map, MaterialFlagHasOpacityMap);
+  return flags;
+}
+
+bool Material::IsTransparent() const {
+  if (transparent || opacity_map.cached) {
+    return true;
+  }
+  const TextureSlot& color = base_texture.cached ? base_texture : albedo_map;
+  return color.cached && color.cached->has_semi_transparency_;
+}
+
 nlohmann::json Material::Serialize() const {
   nlohmann::json j;
   j["version"] = 1;
@@ -187,6 +247,18 @@ nlohmann::json Material::Serialize() const {
 
   if (double_sided) {
     j["double_sided"] = true;
+  }
+  if (transparent) {
+    j["transparent"] = true;
+  }
+
+  if (surface_shader.IsValid()) {
+    j["shader"] = surface_shader.ToString();
+  }
+  glm::vec4 shader_params = GetShaderParams();
+  if (shader_params != glm::vec4(0.0f)) {
+    j["shader_params"] = {shader_params.x, shader_params.y, shader_params.z,
+                          shader_params.w};
   }
 
   if (!enabled_features.empty()) {
@@ -245,6 +317,15 @@ std::shared_ptr<Material> Material::Deserialize(const nlohmann::json& j) {
   }
 
   mat->double_sided = j.value("double_sided", false);
+  mat->transparent = j.value("transparent", false);
+
+  mat->surface_shader = AssetHandle::FromString(j.value("shader", ""));
+  if (j.contains("shader_params") && j["shader_params"].is_array() &&
+      j["shader_params"].size() >= 4) {
+    mat->SetShaderParams(
+        glm::vec4(j["shader_params"][0], j["shader_params"][1],
+                  j["shader_params"][2], j["shader_params"][3]));
+  }
 
   if (j.contains("features") && j["features"].is_array()) {
     for (const auto& f : j["features"]) {
@@ -323,6 +404,11 @@ std::shared_ptr<Material> MaterialInstance::GetBaseMaterial() const {
   return Engine::asset_manager().Get<Material>(base_material_handle);
 }
 
+void MaterialInstance::SetBaseMaterial(AssetHandle handle) {
+  base_material_handle = handle;
+  resolved_dirty_ = true;
+}
+
 MaterialPropertyValue MaterialInstance::GetEffectiveProperty(
     const std::string& name) const {
   auto it = overrides.find(name);
@@ -363,8 +449,31 @@ const MaterialInstance::ResolvedProps& MaterialInstance::GetResolvedProps()
   resolved_.specular = GetEffectiveFloat("specular");
   float ac = GetEffectiveFloat("alpha_cutoff");
   resolved_.alpha_cutoff = (ac <= 0.0f) ? 0.5f : ac;
+  resolved_.shader_params = GetShaderParams();
   resolved_dirty_ = false;
   return resolved_;
+}
+
+void MaterialInstance::SyncBase(const Material* base) {
+  uint32_t version = base ? base->version : 0;
+  if (base != synced_base_ || version != synced_base_version_) {
+    synced_base_ = base;
+    synced_base_version_ = version;
+    resolved_dirty_ = true;
+  }
+}
+
+glm::vec4 MaterialInstance::GetShaderParams() const {
+  // Zero when neither the entity nor its material sets them.
+  MaterialPropertyValue value = GetEffectiveProperty("shader_params");
+  if (std::holds_alternative<glm::vec4>(value)) {
+    return std::get<glm::vec4>(value);
+  }
+  return glm::vec4(0.0f);
+}
+
+void MaterialInstance::SetShaderParams(const glm::vec4& params) {
+  SetOverride("shader_params", params);
 }
 
 void MaterialInstance::SetOverride(const std::string& name,

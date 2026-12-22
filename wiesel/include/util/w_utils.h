@@ -21,10 +21,8 @@
 namespace wiesel {
 
 #define WIESEL_SHADOW_CASCADE_COUNT 4
-#define WIESEL_SSAO_KERNEL_SIZE 64
-#define WIESEL_SSAO_RADIUS 0.5
+#define WIESEL_SSAO_KERNEL_SIZE 32
 #define WIESEL_SSAO_NOISE_DIM 16
-#define WIESEL_SSAO_BIAS 0.025
 #define WIESEL_SHADOWMAP_DIM 4096
 
 std::string GetNameFromVulkanResult(VkResult error_code);
@@ -48,15 +46,16 @@ enum BakeResult { SUCCESS };
 
 using Index = uint32_t;
 
-enum Vertex3DFlag {
-  VertexFlagHasTexture = BIT(0),
-  VertexFlagHasNormalMap = BIT(1),
-  VertexFlagHasSpecularMap = BIT(2),
-  VertexFlagHasHeightMap = BIT(3),
-  VertexFlagHasAlbedoMap = BIT(4),
-  VertexFlagHasRoughnessMap = BIT(5),
-  VertexFlagHasMetallicMap = BIT(6),
-  VertexFlagHasOpacityMap = BIT(7),
+// Texture slots a material fills. Sent per instance (see MatricesUniformData).
+enum MaterialTextureFlag {
+  MaterialFlagHasTexture = BIT(0),
+  MaterialFlagHasNormalMap = BIT(1),
+  MaterialFlagHasSpecularMap = BIT(2),
+  MaterialFlagHasHeightMap = BIT(3),
+  MaterialFlagHasAlbedoMap = BIT(4),
+  MaterialFlagHasRoughnessMap = BIT(5),
+  MaterialFlagHasMetallicMap = BIT(6),
+  MaterialFlagHasOpacityMap = BIT(7),
 };
 
 struct Vertex3D {
@@ -66,7 +65,6 @@ struct Vertex3D {
   glm::vec3 normal;
   glm::vec3 tangent;
   glm::vec3 bi_tangent;
-  uint32_t flags;
   glm::ivec4 bone_indices = {0, 0, 0, 0};
   glm::vec4 bone_weights = {0.0f, 0.0f, 0.0f, 0.0f};
 
@@ -97,12 +95,10 @@ struct Vertex3D {
         {5, 0, VK_FORMAT_R32G32B32_SFLOAT,
          (uint32_t)offsetof(Vertex3D, bi_tangent)});
     attribute_descriptions.push_back(
-        {6, 0, VK_FORMAT_R32_UINT, (uint32_t)offsetof(Vertex3D, flags)});
-    attribute_descriptions.push_back(
-        {7, 0, VK_FORMAT_R32G32B32A32_SINT,
+        {6, 0, VK_FORMAT_R32G32B32A32_SINT,
          (uint32_t)offsetof(Vertex3D, bone_indices)});
     attribute_descriptions.push_back(
-        {8, 0, VK_FORMAT_R32G32B32A32_SFLOAT,
+        {7, 0, VK_FORMAT_R32G32B32A32_SFLOAT,
          (uint32_t)offsetof(Vertex3D, bone_weights)});
 
     return attribute_descriptions;
@@ -182,11 +178,16 @@ struct alignas(16) MatricesUniformData {
   alignas(16) glm::mat3 normal_matrix;
   // Packed: (scene_index << 24) | (entity_handle + 1). 0 = no entity.
   uint32_t entity_id = 0;
-  float _pad1[3]{};  // pad to next vec4 boundary (offset 128)
+  // MaterialTextureFlag bits of the bound material. The shaders sample a
+  // slot only when its bit is set.
+  uint32_t material_flags = 0;
+  float _pad1[2]{};  // pad to next vec4 boundary (offset 128)
   alignas(16) glm::vec4 color_tint{1.0f, 1.0f, 1.0f, 1.0f};
   alignas(16) glm::vec4 material_params{
       1.0f, 1.0f, 1.0f,
       0.0f};  // x=roughness, y=metallic, z=specular (0-1 multipliers)
+  // Free for the material's surface shader, SurfaceInput.params there.
+  alignas(16) glm::vec4 shader_params{0.0f};
 };
 
 struct alignas(16) SpriteUniformData {
@@ -212,6 +213,10 @@ struct alignas(16) CameraUniformData {
   alignas(16) glm::vec2 taa_jitter_offset;
   float _pad3[2];
   alignas(16) glm::vec4 ambient;  // xyz = color, w = intensity
+  // Seconds since the engine started. Last in the block, so only the shaders
+  // that animate have to declare it.
+  float time;
+  float _pad4[3];
 };
 
 struct alignas(16) ShadowMapMatricesUniformData {
@@ -219,26 +224,10 @@ struct alignas(16) ShadowMapMatricesUniformData {
   alignas(16) int32_t enable_shadows;
 };
 
+// ssao_gen_shader.frag declares the same block by hand.
 struct alignas(16) SSAOKernelUniformData {
+  alignas(16) glm::vec4 params;  // x = radius, y = bias, z = strength
   alignas(16) glm::vec4 samples[WIESEL_SSAO_KERNEL_SIZE];
-};
-
-struct SSAOSpecializationData {
-  uint32_t kernel_size = WIESEL_SSAO_KERNEL_SIZE;
-  float radius = WIESEL_SSAO_RADIUS;
-
-  std::vector<VkSpecializationMapEntry> GetSpecializationMapEntries() {
-    std::vector<VkSpecializationMapEntry> entries;
-    entries.push_back(VkSpecializationMapEntry{
-        .constantID = 0,
-        .offset = (uint32_t)offsetof(SSAOSpecializationData, kernel_size),
-        .size = sizeof(kernel_size)});
-    entries.push_back(VkSpecializationMapEntry{
-        .constantID = 1,
-        .offset = (uint32_t)offsetof(SSAOSpecializationData, radius),
-        .size = sizeof(radius)});
-    return entries;
-  }
 };
 
 /*template <typename T>

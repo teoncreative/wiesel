@@ -1,13 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 
-uint kVertexFlagHasTexture = 1 << 0;
-uint kVertexFlagHasNormalMap = 1 << 1;
-uint kVertexFlagHasSpecularMap = 1 << 2;
-uint kVertexFlagHasHeightMap = 1 << 3;
-uint kVertexFlagHasAlbedoMap = 1 << 4;
-uint kVertexFlagHasRoughnessMap = 1 << 5;
-uint kVertexFlagHasMetallicMap = 1 << 6;
-uint kVertexFlagHasOpacityMap = 1 << 7;
+#include "material_flags.glsl"
 
 layout(set = 0, binding = 1) uniform sampler2D baseTexture;
 layout(set = 0, binding = 5) uniform sampler2D albedoMap;
@@ -19,12 +13,12 @@ layout(location = 1) in flat uint inFlags;
 void main()
 {
     float alpha = 1.0;
-    if ((inFlags & kVertexFlagHasTexture) > 0) {
+    if ((inFlags & kMaterialFlagHasTexture) > 0) {
         alpha = texture(baseTexture, inUV).a;
-    } else if ((inFlags & kVertexFlagHasAlbedoMap) > 0) {
+    } else if ((inFlags & kMaterialFlagHasAlbedoMap) > 0) {
         alpha = texture(albedoMap, inUV).a;
     }
-    if ((inFlags & kVertexFlagHasOpacityMap) > 0) {
+    if ((inFlags & kMaterialFlagHasOpacityMap) > 0) {
         alpha *= texture(opacityMap, inUV).a;
     }
     if (alpha < 0.5) {

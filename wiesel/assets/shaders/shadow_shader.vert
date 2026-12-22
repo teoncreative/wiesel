@@ -8,8 +8,10 @@ struct InstanceData {
     mat4 modelMatrix;
     mat3 normalMatrix;
     uint entityId;
+    uint materialFlags;
     vec4 colorTint;
     vec4 materialParams;
+    vec4 shaderParams;
 };
 
 layout(set = 0, binding = 0, std140) readonly buffer Instances {
@@ -35,16 +37,15 @@ layout(location = 2) in vec2 inUV;
 layout(location = 3) in vec3 inVertexNormal;
 layout(location = 4) in vec3 inTangent;
 layout(location = 5) in vec3 inBiTangent;
-layout(location = 6) in uint inFlags;
-layout(location = 7) in ivec4 inBoneIndices;
-layout(location = 8) in vec4 inBoneWeights;
+layout(location = 6) in ivec4 inBoneIndices;
+layout(location = 7) in vec4 inBoneWeights;
 
 layout(location = 0) out vec2 outUV;
 layout(location = 1) out uint outFlags;
 
 void main() {
 	outUV = inUV;
-	outFlags = inFlags;
+	outFlags = instances[gl_InstanceIndex].materialFlags;
 
     mat4 modelMatrix = instances[gl_InstanceIndex].modelMatrix;
     vec4 localPos = vec4(inVertexPosition, 1.0);

@@ -20,6 +20,7 @@ namespace wiesel {
 BloomFeature::BloomFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   extract_push_ = std::make_shared<BloomExtractPushConstants>();
+  selective_push_ = std::make_shared<BloomSelectivePushConstants>();
   blur_push_ = std::make_shared<BloomBlurPushConstants>();
   composite_push_ = std::make_shared<BloomCompositePushConstants>();
 
@@ -45,6 +46,28 @@ BloomFeature::BloomFeature(std::shared_ptr<Renderer> renderer)
   extract_pipeline_->AddShader(fullscreen_vert);
   extract_pipeline_->AddShader(extract_frag);
   extract_pipeline_->Bake();
+
+  // Selective extract: scene and mesh glow in set 0, then a set per layer.
+  auto selective_frag = renderer_->CreateShader(
+      {ShaderTypeFragment, ShaderLangGLSL, "main", ShaderSourceSource,
+       "engine://shaders/bloom_extract_selective.frag"});
+  {
+    PipelineProperties props{};
+    props.enable_depth_test = false;
+    props.enable_depth_write = false;
+    selective_extract_pipeline_ = std::make_shared<Pipeline>(props);
+  }
+  selective_extract_pipeline_->AddColorAttachment(
+      renderer_->GetSwapChainImageFormat());
+  selective_extract_pipeline_->AddInputLayout(
+      renderer_->GetDescriptorLayout("Postprocess2Input"));
+  selective_extract_pipeline_->AddInputLayout(present_layout);
+  selective_extract_pipeline_->AddInputLayout(present_layout);
+  selective_extract_pipeline_->AddPushConstant(selective_push_,
+                                               VK_SHADER_STAGE_FRAGMENT_BIT);
+  selective_extract_pipeline_->AddShader(fullscreen_vert);
+  selective_extract_pipeline_->AddShader(selective_frag);
+  selective_extract_pipeline_->Bake();
 
   // Blur pipelines using shared gaussian_blur.frag
   auto blur_h_frag = renderer_->CreateShader(
@@ -98,8 +121,10 @@ BloomFeature::BloomFeature(std::shared_ptr<Renderer> renderer)
   composite_pipeline_->Bake();
 }
 
-bool BloomFeature::IsEnabled(const RenderContext&) const {
-  return true;
+// TOCHECK: not run on a GPU. Turn bloom off and on while running, also with
+// every other post feature off: the picture should stay, without its halos.
+bool BloomFeature::IsEnabled(const RenderContext& ctx) const {
+  return ctx.renderer.options().bloom_enabled;
 }
 
 void BloomFeature::SetupResources(RenderContext& /*ctx*/) {}
@@ -196,8 +221,87 @@ void BloomFeature::AddPasses(RenderGraph& graph,
         });
   };
 
-  emit_stage(extract_pipeline_, extract_bindings_, pipeline_input, extract_out,
-             "Bloom Extract");
+  // TOCHECK: the selective mode has not been drawn, for meshes or effects.
+  // It is off by default and leaves the plain extract below untouched. Also
+  // check a frame with no transparent mesh and one with no effects, where a
+  // layer's set is bound to the scene and its flag is off.
+  bool selective = opts.SelectiveBloom() && registry.Has("GeoNormal");
+  if (selective) {
+    RGResource mesh_glow = registry.Get("GeoNormal");
+    // What was laid over the opaque scene and asked to glow, back to front.
+    // Each pass writes its layer in this mode, when it draws at all.
+    // Something has to be bound to a layer's set either way.
+    const char* const layer_names[] = {"TransparencyGlow", "ParticleGlow"};
+    std::array<RGResource, 2> layers;
+    std::array<bool, 2> has_layer;
+    for (size_t i = 0; i < layers.size(); i++) {
+      has_layer[i] = registry.Has(layer_names[i]);
+      layers[i] = has_layer[i] ? registry.Get(layer_names[i]) : pipeline_input;
+    }
+    // Which layers there are differs per camera, so the constants are set
+    // when this camera's pass draws.
+    BloomSelectivePushConstants constants{};
+    constants.clamp_value = opts.bloom_clamp;
+    constants.has_transparent = has_layer[0] ? 1.0f : 0.0f;
+    constants.has_effects = has_layer[1] ? 1.0f : 0.0f;
+
+    auto pipeline = selective_extract_pipeline_;
+    uint32_t pass =
+        graph.AddPass("Bloom Extract Selective",
+                      [this, renderer, pipeline, constants](VkCommandBuffer) {
+                        *selective_push_ = constants;
+                        pipeline->Bind();
+                        renderer->DrawFullscreen(
+                            pipeline, {selective_bindings_.scene_desc,
+                                       selective_bindings_.layers[0].desc,
+                                       selective_bindings_.layers[1].desc});
+                      });
+    graph.PassReadsTexture(pass, pipeline_input);
+    graph.PassReadsTexture(pass, mesh_glow);
+    for (size_t i = 0; i < layers.size(); i++) {
+      if (has_layer[i]) {
+        graph.PassReadsTexture(pass, layers[i]);
+      }
+    }
+    graph.PassWritesColor(pass, extract_out);
+    graph.SetPassViewport(pass, half_vp);
+    graph.SetPassClearColor(pass, {0, 0, 0, 0});
+    graph.SetPassResolveFn(pass, [this, renderer, pipeline_input, mesh_glow,
+                                  layers](RenderGraph& g) {
+      auto scene = g.GetTexture(pipeline_input);
+      auto glow = g.GetTexture(mesh_glow);
+      auto linear = renderer->GetDefaultLinearSampler();
+      SelectiveBindings& bindings = selective_bindings_;
+
+      if (bindings.scene_key != scene.get() ||
+          bindings.glow_key != glow.get()) {
+        auto desc = std::make_shared<DescriptorSet>();
+        desc->SetLayout(renderer->GetDescriptorLayout("Postprocess2Input"));
+        desc->AddCombinedImageSampler(0, scene->image_views_[0], linear);
+        desc->AddCombinedImageSampler(1, glow->image_views_[0], linear);
+        desc->Bake();
+        bindings.scene_desc = desc;
+        bindings.scene_key = scene.get();
+        bindings.glow_key = glow.get();
+      }
+      for (size_t i = 0; i < layers.size(); i++) {
+        auto texture = g.GetTexture(layers[i]);
+        SelectiveBindings::Layer& layer = bindings.layers[i];
+        if (layer.key == texture.get()) {
+          continue;
+        }
+        auto desc = std::make_shared<DescriptorSet>();
+        desc->SetLayout(renderer->GetDescriptorLayout("Present"));
+        desc->AddCombinedImageSampler(0, texture->image_views_[0], linear);
+        desc->Bake();
+        layer.desc = desc;
+        layer.key = texture.get();
+      }
+    });
+  } else {
+    emit_stage(extract_pipeline_, extract_bindings_, pipeline_input,
+               extract_out, "Bloom Extract");
+  }
   emit_stage(blur_h_pipeline_, blur_h_bindings_, extract_out, blur_h_out,
              "Bloom Blur H");
   emit_stage(blur_v_pipeline_, blur_v_bindings_, blur_h_out, blur_v_out,

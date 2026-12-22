@@ -40,21 +40,21 @@ FrustumPlanes ExtractFrustumPlanesFromVP(const glm::mat4& m) {
   return p;
 }
 
-bool NeedsAlphaTest(const std::shared_ptr<Mesh>& mesh) {
-  return mesh && mesh->has_transparency;
-}
-
 // Position + bone skinning attributes for the depth-only opaque shadow pipeline.
 // Shares the Vertex3D vertex buffer layout but skips unused attribute fetches.
+// Taken from the full list so locations cannot drift from the other shaders.
 std::vector<VkVertexInputAttributeDescription>
 GetOpaqueShadowAttributeDescriptions() {
-  return {
-      {0, 0, VK_FORMAT_R32G32B32_SFLOAT, (uint32_t)offsetof(Vertex3D, ppos)},
-      {7, 0, VK_FORMAT_R32G32B32A32_SINT,
-       (uint32_t)offsetof(Vertex3D, bone_indices)},
-      {8, 0, VK_FORMAT_R32G32B32A32_SFLOAT,
-       (uint32_t)offsetof(Vertex3D, bone_weights)},
-  };
+  std::vector<VkVertexInputAttributeDescription> attributes;
+  for (const VkVertexInputAttributeDescription& attribute :
+       Vertex3D::GetAttributeDescriptions()) {
+    if (attribute.offset == offsetof(Vertex3D, ppos) ||
+        attribute.offset == offsetof(Vertex3D, bone_indices) ||
+        attribute.offset == offsetof(Vertex3D, bone_weights)) {
+      attributes.push_back(attribute);
+    }
+  }
+  return attributes;
 }
 
 }  // namespace
@@ -188,7 +188,11 @@ void ShadowFeature::AddPasses(RenderGraph& graph,
   auto pipeline_opaque = pipeline_opaque_;
   auto pipeline_opaque_no_cull = pipeline_opaque_no_cull_;
   auto push_constant = push_constant_;
-  bool does_shadow = ctx.camera.does_shadow_pass;
+  // Ray traced shadows replace the cascades, which nothing would read then.
+  const RendererOptions& options = renderer_->options();
+  bool ray_traced = options.shadows_enabled && options.rt_shadows_enabled &&
+                    ctx.resources.HasTexture("rt_shadow.mask");
+  bool does_shadow = ctx.camera.does_shadow_pass && !ray_traced;
   uint32_t shadow_dim =
       static_cast<uint32_t>(renderer_->options().shadow_map_resolution.Get());
 
@@ -218,6 +222,20 @@ void ShadowFeature::AddPasses(RenderGraph& graph,
 
   if (does_shadow) {
     PROFILE_ZONE_SCOPED_N("ShadowFeature::CollectCasters");
+    // A caster that is not skinned: a mesh renderer or one mesh particle.
+    auto add_static = [&](const Renderer::MeshDrawPrep& prep,
+                          const MatricesUniformData& data) {
+      PreppedStatic p;
+      p.mesh = prep.mesh;
+      p.material = prep.material;
+      p.shadow_descriptor = prep.shadow_descriptor;
+      p.data = data;
+      p.world_bounds = prep.mesh->bounds.Transformed(data.model_matrix);
+      p.alpha_test = prep.transparent;
+      p.double_sided = IsMaterialDoubleSided(prep.material);
+      prepped_static->push_back(std::move(p));
+    };
+
     scenes.ForEach<MeshRendererComponent, TransformComponent>(
         [&](Scene& scene, uint8_t scene_idx, entt::entity entity) {
           auto& mr = scene.GetComponent<MeshRendererComponent>(entity);
@@ -230,16 +248,20 @@ void ShadowFeature::AddPasses(RenderGraph& graph,
             return;
           }
           auto& transform = scene.GetComponent<TransformComponent>(entity);
-          PreppedStatic p;
-          p.mesh = prep.mesh;
-          p.material = prep.material;
-          p.shadow_descriptor = prep.shadow_descriptor;
-          p.data = BuildInstanceData(mr, transform, entity, scene_idx);
-          p.world_bounds =
-              prep.mesh->bounds.Transformed(transform.GetTransformMatrix());
-          p.alpha_test = NeedsAlphaTest(prep.mesh);
-          p.double_sided = IsMaterialDoubleSided(prep.material);
-          prepped_static->push_back(std::move(p));
+          add_static(prep, BuildInstanceData(mr, prep.material, transform,
+                                             entity, scene_idx));
+        });
+
+    ForEachParticleMeshBatch(
+        scenes, *renderer,
+        [&](ParticleMeshBatch& batch, const Renderer::MeshDrawPrep& prep) {
+          if (!batch.binding.receive_shadows) {
+            return;
+          }
+          ForEachParticleMeshInstance(
+              batch, prep, [&](const MatricesUniformData& data) {
+                add_static(prep, data);
+              });
         });
 
     scenes.ForEach<SkinnedMeshRendererComponent, TransformComponent>(
@@ -273,7 +295,7 @@ void ShadowFeature::AddPasses(RenderGraph& graph,
               p.world_bounds.max += expand;
             }
           }
-          p.alpha_test = NeedsAlphaTest(prep.mesh);
+          p.alpha_test = prep.transparent;
           p.double_sided = IsMaterialDoubleSided(prep.material);
           prepped_skinned->push_back(std::move(p));
         });

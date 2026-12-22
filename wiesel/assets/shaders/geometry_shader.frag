@@ -1,13 +1,5 @@
 #version 450
-
-uint kVertexFlagHasTexture = 1 << 0;
-uint kVertexFlagHasNormalMap = 1 << 1;
-uint kVertexFlagHasSpecularMap = 1 << 2;
-uint kVertexFlagHasHeightMap = 1 << 3;
-uint kVertexFlagHasAlbedoMap = 1 << 4;
-uint kVertexFlagHasRoughnessMap = 1 << 5;
-uint kVertexFlagHasMetallicMap = 1 << 6;
-uint kVertexFlagHasOpacityMap = 1 << 7;
+#extension GL_GOOGLE_include_directive : require
 
 struct LightBase {
     vec3 position;
@@ -23,6 +15,8 @@ struct LightBase {
 struct LightDirect {
     vec3 direction;
     float _pad;
+    float shadowSoftness;
+    int castShadows;
     LightBase base;
 };
 
@@ -48,6 +42,7 @@ layout (set = 1, binding = 1, std140) uniform Camera {
     mat4 prevViewProjection;
     vec2 taaJitterOffset;
     vec4 ambient; // xyz=color, w=intensity
+    float time;
 } cam;
 
 layout(set = 0, binding = 1) uniform sampler2D baseTexture; // diffuse
@@ -72,6 +67,7 @@ layout(location = 9) in mat3 inTBN;
 layout (location = 12) in flat uint inEntityId;
 layout (location = 13) in flat vec4 inColorTint;
 layout (location = 14) in flat vec4 inMaterialParams;
+layout (location = 15) in flat vec4 inShaderParams;
 
 layout(location = 0) out vec4 outViewPos;
 layout(location = 1) out vec4 outWorldPos;
@@ -82,74 +78,33 @@ layout(location = 5) out vec4 outMaterial;
 layout (location = 6) out uint outEntityId;
 
 
-vec3 getSurfaceNormal() {
-    vec3 normal;
-    if ((inFlags & kVertexFlagHasNormalMap) > 0) {
-        vec3 localNormal = 2.0 * texture(normalMap, inUV).rgb - 1.0;
-        normal = normalize(inTBN * localNormal);
-    } else {
-        normal = normalize(inNormal);
-    }
-    return normal;
-}
-
-float linearDepth(float depth) {
-    float z = depth * 2.0f - 1.0f;
-    return (2.0f * cam.near * cam.far) / (cam.far + cam.near - z * (cam.far - cam.near));
-}
+#include "mesh_surface.glsl"
+//@surface
 
 void main() {
-    vec4 baseColor;
-    if ((inFlags & kVertexFlagHasTexture) > 0) {
-        baseColor = texture(baseTexture, inUV);
-    } else if ((inFlags & kVertexFlagHasAlbedoMap) > 0) {
-        baseColor = texture(albedoMap, inUV);
-    } else if ((inFlags & kVertexFlagHasOpacityMap) > 0) {
-        baseColor = texture(opacityMap, inUV);
-    } else {
-        baseColor = vec4(1.0f, 1.0f, 1.0f, 1.0f);
-    }
-    baseColor *= inColorTint;
-
-    if (baseColor.a < 0.5) {
+    Surface s = baseSurface();
+#ifdef WIESEL_SURFACE
+    surface(s, surfaceInput());
+#endif
+    if (s.alpha < 0.5) {
         discard;
     }
 
-    // materialParams: x=roughness, y=metallic, z=specular
-    // When a map exists: texture * param (param acts as multiplier)
-    // When no map exists: param used directly (acts as the value itself)
-    float specular;
-    if ((inFlags & kVertexFlagHasSpecularMap) > 0) {
-        specular = texture(specularMap, inUV).r * inMaterialParams.z;
-    } else {
-        specular = inMaterialParams.z;
-    }
-    float roughness;
-    if ((inFlags & kVertexFlagHasRoughnessMap) > 0) {
-        roughness = texture(roughnessMap, inUV).r * inMaterialParams.x;
-    } else {
-        roughness = inMaterialParams.x;
-    }
-    float metallic;
-    if ((inFlags & kVertexFlagHasMetallicMap) > 0) {
-        metallic = texture(metallicMap, inUV).r * inMaterialParams.y;
-    } else {
-        metallic = inMaterialParams.y;
-    }
-    vec3 normal = getSurfaceNormal();
-    if (!gl_FrontFacing) {
-        normal = -normal;
-    }
-
+    vec3 normal = s.normal;
     // Debug: force vertex normal only (skip normal map)
-    if (cam.debugCascades == 8) normal = normalize(inNormal);
+    if (cam.debugCascades == 8) {
+        normal = normalize(inNormal);
+    }
 
     outViewPos = vec4(inViewPos, 1.0);
-    outDepth = linearDepth(gl_FragCoord.z);
+    // View depth, the same for perspective and orthographic cameras.
+    outDepth = inViewPos.z;
     outWorldPos = vec4(inWorldPos, 1.0);
-    outNormal = vec4(normal * 0.5 + 0.5, 1.0);
-    outAlbedo = vec4(inColor, 1.0f) * baseColor;
-    outMaterial = vec4(specular, roughness, metallic, 0);
+    // a: how much of this surface glows, read by the selective bloom.
+    outNormal = vec4(normal * 0.5 + 0.5, clamp(s.glow, 0.0, 1.0));
+    outAlbedo = vec4(s.albedo, s.alpha);
+    // a: emissive strength, added by the lighting pass as albedo * emissive
+    outMaterial = vec4(s.specular, s.roughness, s.metallic, s.emissive);
     outEntityId = inEntityId;
     /*switch(cascadeIndex) {
         case 0 :

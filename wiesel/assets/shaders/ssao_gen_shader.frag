@@ -1,7 +1,7 @@
 #version 450
 
-layout(constant_id = 0) const int SSAO_KERNEL_SIZE = 32;
-layout(constant_id = 1) const float SSAO_RADIUS = 1.5;
+// The kernel buffer the renderer fills holds this many samples.
+const int SSAO_KERNEL_SIZE = 32;
 
 layout(set = 0, binding = 0) uniform sampler2D samplerViewPos;
 layout(set = 0, binding = 1) uniform sampler2D samplerNormal;
@@ -9,6 +9,7 @@ layout(set = 0, binding = 2) uniform sampler2D samplerDepth;
 layout(set = 0, binding = 3) uniform sampler2D ssaoNoise;
 
 layout(set = 0, binding = 4, std140) uniform SSAOKernel {
+    vec4 params; // x = radius, y = bias, z = strength
     vec4 samples[SSAO_KERNEL_SIZE];
 } ssaoKernel;
 
@@ -42,16 +43,23 @@ vec3 getNoise(vec2 uv) {
     return normalize(n);
 }
 
+// TOCHECK: not run on a GPU. The depth test used to compare against a negated
+// depth and never darkened anything, so this is the first time the pass has
+// an effect. Check a boot on a slab darkens the contact and that open ground
+// stays bright, in both projections.
 void main() {
-    float linearDepth = texture(samplerDepth, inUV).r;
-
-    // Reconstruct view-space position (camera looks down +Z, left-handed)
-    vec2 ndc = inUV * 2.0 - 1.0;
-    vec4 clip = vec4(ndc, 1.0, 1.0);
-    vec4 vd   = cam.invProjection * clip;
-    vec3 viewRay = vd.xyz / vd.w;
-    vec3 viewPos = viewRay * (linearDepth / viewRay.z);
-    // viewPos.z is now positive (left-handed view space)
+    // The view position the geometry pass wrote: +Z into the screen, so z is
+    // the positive depth the depth buffer holds too. Rebuilding it from the
+    // depth would assume the rays of a perspective camera.
+    vec4 viewData = texture(samplerViewPos, inUV);
+    if (viewData.a < 0.5) {
+        // Nothing was drawn here.
+        outFragColor = 1.0;
+        return;
+    }
+    vec3 viewPos = viewData.xyz;
+    float linearDepth = viewPos.z;
+    float radius = ssaoKernel.params.x;
 
     // Decode world-space normal → view space
     vec3 worldNormal = normalize(texture(samplerNormal, inUV).rgb * 2.0 - 1.0);
@@ -67,9 +75,11 @@ void main() {
     // Calculate occlusion
     float occlusion = 0.0;
     int validSamples = 0;
-    const float bias = 0.01 + 0.005 * linearDepth;
+    // A pixel covers more of a surface the further away it is, so the
+    // tolerance grows with the distance.
+    float bias = ssaoKernel.params.y * (1.0 + 0.5 * linearDepth);
     for(int i = 0; i < SSAO_KERNEL_SIZE; i++) {
-        vec3 samplePos = viewPos + TBN * ssaoKernel.samples[i].xyz * SSAO_RADIUS;
+        vec3 samplePos = viewPos + TBN * ssaoKernel.samples[i].xyz * radius;
 
         // Project sample to screen UV
         vec4 offset = cam.projection * vec4(samplePos, 1.0);
@@ -82,17 +92,16 @@ void main() {
         }
         validSamples++;
 
-        // Compare positive linear depths
-        float sampleLinearDepth = -samplePos.z;
+        // The sample is hidden when what was drawn at its pixel is in front
+        // of it. Both depths are positive.
         float actualDepth = texture(samplerDepth, offset.xy).r;
 
-        float rangeCheck = 1.0 - smoothstep(0.0, SSAO_RADIUS,
+        float rangeCheck = 1.0 - smoothstep(0.0, radius,
                                            abs(linearDepth - actualDepth));
-        if (actualDepth + bias < sampleLinearDepth) {
+        if (actualDepth + bias < samplePos.z) {
             occlusion += rangeCheck;
         }
     }
-    float strength = 1.5;
     occlusion = 1.0 - (occlusion / max(float(validSamples), 1.0));
-    outFragColor = pow(occlusion, strength);
+    outFragColor = pow(occlusion, ssaoKernel.params.z);
 }

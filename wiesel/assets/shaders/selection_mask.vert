@@ -8,9 +8,8 @@ layout (location = 2) in vec2 inUV;
 layout (location = 3) in vec3 inNormal;
 layout (location = 4) in vec3 inTangent;
 layout (location = 5) in vec3 inBiTangent;
-layout (location = 6) in uint inFlags;
-layout (location = 7) in ivec4 inBoneIndices;
-layout (location = 8) in vec4 inBoneWeights;
+layout (location = 6) in ivec4 inBoneIndices;
+layout (location = 7) in vec4 inBoneWeights;
 
 layout (push_constant) uniform PushConstants {
     mat4 mvp;

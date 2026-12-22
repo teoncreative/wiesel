@@ -123,9 +123,13 @@ void SSAOFeature::AddPasses(RenderGraph& graph,
   RGResource geo_depth = registry.Get("GeoDepth");
 
   // --- Gen pass ---
-  uint32_t ssao_gen = graph.AddPass(
-      "SSAO Gen",
-      [this, renderer, pool](VkCommandBuffer) {
+  uint32_t ssao_gen =
+      graph.AddPass("SSAO Gen", [this, renderer, pool](VkCommandBuffer) {
+        const RendererOptions& options = renderer->options();
+        glm::vec4 params = {options.ssao_radius, options.ssao_bias,
+                            options.ssao_strength, 0.0f};
+        memcpy(renderer->GetSSAOKernelUniformBuffer()->data_, &params,
+               sizeof(params));
         gen_pipeline_->Bind();
         renderer->DrawFullscreen(gen_pipeline_,
                                  {gen_bindings_.gen_desc,

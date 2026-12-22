@@ -48,15 +48,8 @@ inline bool IsMaterialDoubleSided(const std::shared_ptr<Material>& mat) {
   return mat && mat->double_sided;
 }
 
-// Check if a mesh's material is double-sided.
-inline bool IsMeshDoubleSided(AssetHandle model_handle, int32_t mesh_index) {
-  auto model_data = Engine::asset_manager().Get<Model>(model_handle);
-  if (model_data && mesh_index >= 0 &&
-      mesh_index < static_cast<int32_t>(model_data->meshes.size())) {
-    auto& mat = model_data->meshes[mesh_index]->mat;
-    return IsMaterialDoubleSided(mat);
-  }
-  return false;
+inline bool IsMaterialTransparent(const std::shared_ptr<Material>& mat) {
+  return mat && mat->IsTransparent();
 }
 
 // Fast-path variant when the caller already has the mesh (avoids an

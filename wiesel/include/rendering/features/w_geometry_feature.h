@@ -12,6 +12,7 @@
 #pragma once
 
 #include "rendering/w_render_feature.h"
+#include "rendering/w_surface_shader.h"
 
 namespace wiesel {
 
@@ -25,13 +26,10 @@ class GeometryFeature : public RenderFeature {
   void AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
                  RenderContext& ctx) override;
 
-  std::shared_ptr<Pipeline> GetPipeline() const { return pipeline_; }
-
  private:
   static inline std::string name_ = "Geometry";
   std::shared_ptr<Renderer> renderer_;
-  std::shared_ptr<Pipeline> pipeline_;
-  std::shared_ptr<Pipeline> pipeline_double_sided_;
+  std::unique_ptr<SurfacePipelineSet> pipelines_;
 };
 
 }  // namespace wiesel

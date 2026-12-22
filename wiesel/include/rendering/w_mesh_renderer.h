@@ -31,7 +31,12 @@ struct MeshRendererComponent {
   // Material for this mesh
   AssetHandle material_handle;
   std::shared_ptr<MaterialInstance> material_instance;
+  // What the descriptors below were built from: the material object and its
+  // texture_version at the time. The pointer is compared, never followed.
+  const Material* descriptor_material = nullptr;
   uint32_t material_version = 0;
+  // Renderer::GetInstanceBufferGeneration() they were built against.
+  uint32_t descriptor_generation = 0;
 
   // Per-mesh GPU resources (lazily allocated by renderer).
   // Transform data lives in the renderer's global instance SSBO, not here.
@@ -56,7 +61,12 @@ struct SkinnedMeshRendererComponent {
   // Material for this mesh
   AssetHandle material_handle;
   std::shared_ptr<MaterialInstance> material_instance;
+  // What the descriptors below were built from: the material object and its
+  // texture_version at the time. The pointer is compared, never followed.
+  const Material* descriptor_material = nullptr;
   uint32_t material_version = 0;
+  // Renderer::GetInstanceBufferGeneration() they were built against.
+  uint32_t descriptor_generation = 0;
 
   std::shared_ptr<DescriptorSet> geometry_descriptor;
   std::shared_ptr<DescriptorSet> shadow_descriptor;
@@ -68,5 +78,14 @@ struct SkinnedMeshRendererComponent {
   // The bone UBO and descriptor live on that entity's SkeletalAnimRuntime.
   entt::entity skeleton_root = entt::null;
 };
+
+// The per-entity overrides of a mesh renderer, created on first use.
+template <typename T>
+MaterialInstance& EnsureMaterialInstance(T& mr) {
+  if (!mr.material_instance) {
+    mr.material_instance = std::make_shared<MaterialInstance>();
+  }
+  return *mr.material_instance;
+}
 
 }  // namespace wiesel
