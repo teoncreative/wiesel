@@ -35,6 +35,13 @@ void MonoBehavior::OnUpdate(float_t delta_time) {
   script_instance_->OnUpdate(delta_time);
 }
 
+bool MonoBehavior::OnLateUpdate(float_t delta_time) {
+  if (unset_ || !enabled_) {
+    return false;
+  }
+  return script_instance_->OnLateUpdate(delta_time);
+}
+
 void MonoBehavior::OnEvent(Event& event) {
   EventDispatcher dispatcher{event};
 

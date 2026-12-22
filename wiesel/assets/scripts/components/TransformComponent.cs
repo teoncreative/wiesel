@@ -24,12 +24,18 @@ namespace WieselEngine
             }
             set
             {
-                position.X = value.X;
-                position.Y = value.Y;
-                position.Z = value.Z;
+                SetPosition(value.X, value.Y, value.Z);
             }
         }
 
+        /// <summary>
+        /// Euler angles in degrees: X is pitch, Y is yaw, Z is roll.
+        /// </summary>
+        /// <remarks>
+        /// Roll turns the entity around its own forward axis, pitch then
+        /// tilts it and yaw turns the result around the up axis. Rolling an
+        /// entity therefore never changes where it faces.
+        /// </remarks>
         public Vector3f Rotation
         {
             get
@@ -38,9 +44,7 @@ namespace WieselEngine
             }
             set
             {
-                rotation.X = value.X;
-                rotation.Y = value.Y;
-                rotation.Z = value.Z;
+                SetRotation(value.X, value.Y, value.Z);
             }
         }
 
@@ -52,9 +56,7 @@ namespace WieselEngine
             }
             set
             {
-                scale.X = value.X;
-                scale.Y = value.Y;
-                scale.Z = value.Z;
+                SetScale(value.X, value.Y, value.Z);
             }
         }
 
@@ -63,6 +65,22 @@ namespace WieselEngine
             this.position = new HandledVector3f(GetPositionX, SetPositionX, GetPositionY, SetPositionY, GetPositionZ, SetPositionZ);
             this.rotation = new HandledVector3f(GetRotationX, SetRotationX, GetRotationY, SetRotationY, GetRotationZ, SetRotationZ);
             this.scale = new HandledVector3f(GetScaleX, SetScaleX, GetScaleY, SetScaleY, GetScaleZ, SetScaleZ);
+        }
+
+        /// <summary>
+        /// Sets the whole vector in one native call and without allocating,
+        /// which is what to use when many entities move every frame.
+        /// </summary>
+        public void SetPosition(float x, float y, float z) {
+            Internals.TransformComponent_SetPosition(entity.ScenePtr, entity.Id, x, y, z);
+        }
+
+        public void SetRotation(float x, float y, float z) {
+            Internals.TransformComponent_SetRotation(entity.ScenePtr, entity.Id, x, y, z);
+        }
+
+        public void SetScale(float x, float y, float z) {
+            Internals.TransformComponent_SetScale(entity.ScenePtr, entity.Id, x, y, z);
         }
 
         public Vector3f GetForward() {
@@ -119,6 +137,19 @@ namespace WieselEngine
 
         public void Translate(float x, float y, float z, Space space = Space.Local) {
             Internals.TransformComponent_Translate(entity.ScenePtr, entity.Id, x, y, z, (int)space);
+        }
+
+        /// <summary>
+        /// Turns the entity around an axis by an angle in degrees.
+        /// </summary>
+        /// <remarks>
+        /// In local space the axis is one of the entity's own, so
+        /// <c>Rotate(Vector3f.Forward, 90)</c> rolls it around the way it
+        /// faces. In world space it is one of its parent's, which is the
+        /// world for an entity without a parent.
+        /// </remarks>
+        public void Rotate(Vector3f axis, float degrees, Space space = Space.Local) {
+            Internals.TransformComponent_Rotate(entity.ScenePtr, entity.Id, axis.X, axis.Y, axis.Z, degrees, (int)space);
         }
 
         private float GetPositionX()

@@ -62,6 +62,12 @@ namespace WieselEngine
         public static extern void TransformComponent_SetScaleY(ulong scenePtr, ulong entityId, float y);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void TransformComponent_SetScaleZ(ulong scenePtr, ulong entityId, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void TransformComponent_SetPosition(ulong scenePtr, ulong entityId, float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void TransformComponent_SetRotation(ulong scenePtr, ulong entityId, float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void TransformComponent_SetScale(ulong scenePtr, ulong entityId, float x, float y, float z);
 
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern float TransformComponent_GetScaleX(ulong scenePtr, ulong entityId);
@@ -96,6 +102,8 @@ namespace WieselEngine
         public static extern Vector3f TransformComponent_WorldToLocalPoint(ulong scenePtr, ulong entityId, float x, float y, float z);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void TransformComponent_Translate(ulong scenePtr, ulong entityId, float x, float y, float z, int space);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void TransformComponent_Rotate(ulong scenePtr, ulong entityId, float x, float y, float z, float degrees, int space);
 
         // BoxColliderComponent
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
@@ -484,6 +492,14 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Animator_SetTrigger(ulong scenePtr, ulong entityId, string name);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Animator_GetBoneIndex(ulong scenePtr, ulong entityId, string boneName);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Animator_SetBoneRotation(ulong scenePtr, ulong entityId, int bone, float x, float y, float z, float weight);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Animator_SetBoneRotations(ulong scenePtr, ulong entityId, int[] bones, float[] angles, float[] weights);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Animator_ClearBoneRotation(ulong scenePtr, ulong entityId, int bone);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Animator_GetBool(ulong scenePtr, ulong entityId, string name);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern int Animator_GetInt(ulong scenePtr, ulong entityId, string name);
@@ -582,6 +598,15 @@ namespace WieselEngine
         public static extern void Camera_SetFarPlane(ulong scenePtr, ulong entityId, float v);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Camera_GetEnabled(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Camera_ViewPointToRay(ulong scenePtr, ulong entityId, float u, float v,
+            out float ox, out float oy, out float oz, out float dx, out float dy, out float dz);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Camera_ScreenPointToRay(ulong scenePtr, ulong entityId, float x, float y,
+            out float ox, out float oy, out float oz, out float dx, out float dy, out float dz);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Camera_WorldToScreenPoint(ulong scenePtr, ulong entityId, float wx, float wy, float wz,
+            out float x, out float y, out float depth);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Camera_SetEnabled(ulong scenePtr, ulong entityId, bool v);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
@@ -684,6 +709,125 @@ namespace WieselEngine
         public static extern float BillboardRenderer_GetOccludedAlpha(ulong scenePtr, ulong entityId);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void BillboardRenderer_SetOccludedAlpha(ulong scenePtr, ulong entityId, float value);
+
+        // MeshRendererComponent and SkinnedMeshRendererComponent
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool MeshRenderer_GetEnabled(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void MeshRenderer_SetEnabled(ulong scenePtr, ulong entityId, bool v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool MeshRenderer_GetShadows(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void MeshRenderer_SetShadows(ulong scenePtr, ulong entityId, bool v);
+        // property: 0 tint, 1 shader params
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void MeshRenderer_GetOverride(ulong scenePtr, ulong entityId, int property,
+            out float x, out float y, out float z, out float w);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void MeshRenderer_SetOverride(ulong scenePtr, ulong entityId, int property,
+            float x, float y, float z, float w);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void MeshRenderer_ClearOverride(ulong scenePtr, ulong entityId, int property);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void MeshRenderer_SetMaterial(ulong scenePtr, ulong entityId, string materialHandle);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int MeshRenderer_GetMeshIndex(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void MeshRenderer_SetMesh(ulong scenePtr, ulong entityId, string modelHandle,
+            int meshIndex, bool keepMaterial);
+
+        // LineRendererComponent. flag: 0 enabled, 1 world space, 2 loop
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool LineRenderer_GetFlag(ulong scenePtr, ulong entityId, int flag);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LineRenderer_SetFlag(ulong scenePtr, ulong entityId, int flag, bool v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float LineRenderer_GetWidth(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LineRenderer_SetWidth(ulong scenePtr, ulong entityId, float v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float LineRenderer_GetGlow(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LineRenderer_SetGlow(ulong scenePtr, ulong entityId, float v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LineRenderer_SetTint(ulong scenePtr, ulong entityId,
+            float r, float g, float b, float a);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int LineRenderer_GetPointCount(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LineRenderer_GetPoint(ulong scenePtr, ulong entityId, int index,
+            out float x, out float y, out float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LineRenderer_SetPoint(ulong scenePtr, ulong entityId, int index,
+            float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LineRenderer_SetPoints(ulong scenePtr, ulong entityId, float[] xyz);
+
+        // ParticleEmitterComponent
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ParticleEmitter_Play(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ParticleEmitter_Pause(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ParticleEmitter_Stop(ulong scenePtr, ulong entityId, bool clear);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ParticleEmitter_Clear(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ParticleEmitter_Restart(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ParticleEmitter_Emit(ulong scenePtr, ulong entityId, int count,
+            bool hasPosition, float px, float py, float pz,
+            bool hasDirection, float dx, float dy, float dz,
+            float vx, float vy, float vz,
+            float sizeScale, float speedScale, float lifetimeScale,
+            float r, float g, float b, float a);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool ParticleEmitter_GetIsEmitting(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool ParticleEmitter_GetIsPaused(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool ParticleEmitter_GetIsAlive(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int ParticleEmitter_GetParticleCount(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string ParticleEmitter_GetEffect(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ParticleEmitter_SetEffect(ulong scenePtr, ulong entityId, string handle);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool ParticleEmitter_GetPlayOnStart(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ParticleEmitter_SetPlayOnStart(ulong scenePtr, ulong entityId, bool value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float ParticleEmitter_GetRateScale(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ParticleEmitter_SetRateScale(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float ParticleEmitter_GetTintR(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float ParticleEmitter_GetTintG(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float ParticleEmitter_GetTintB(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float ParticleEmitter_GetTintA(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ParticleEmitter_SetTint(ulong scenePtr, ulong entityId, float r, float g, float b, float a);
+
+        // Particles
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Particles_PlayAt(ulong scenePtr, string effectHandle,
+            float px, float py, float pz, float dx, float dy, float dz);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Particles_EmitAt(ulong scenePtr, string effectHandle, int count,
+            float px, float py, float pz,
+            bool hasDirection, float dx, float dy, float dz,
+            float vx, float vy, float vz,
+            float sizeScale, float speedScale, float lifetimeScale,
+            float r, float g, float b, float a);
+        // kind: 0 particles, 1 sequences, 2 events
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern long Particles_GetDropCount(ulong scenePtr, int kind);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Particles_ResetDropStats(ulong scenePtr);
 
         // BillboardTextComponent
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
@@ -853,6 +997,14 @@ namespace WieselEngine
         public static extern float LightDirect_GetDensity(ulong scenePtr, ulong entityId);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void LightDirect_SetDensity(ulong scenePtr, ulong entityId, float v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float LightDirect_GetShadowSoftness(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LightDirect_SetShadowSoftness(ulong scenePtr, ulong entityId, float v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool LightDirect_GetCastShadows(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LightDirect_SetCastShadows(ulong scenePtr, ulong entityId, bool v);
 
         // LightPointComponent
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
@@ -1032,6 +1184,30 @@ namespace WieselEngine
         public static extern bool Files_Exists(string virtualPath);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern long Files_GetModifiedTime(string virtualPath);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Files_WriteText(string virtualPath, string text);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Files_Delete(string virtualPath);
+
+        // Trails
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern ulong Trails_Begin(ulong scenePtr, string effectHandle, float width, float r, float g, float b, float a);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Trails_Append(ulong scenePtr, ulong trail, float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Trails_Stop(ulong scenePtr, ulong trail);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Trails_Clear(ulong scenePtr, ulong trail);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Trails_IsAlive(ulong scenePtr, ulong trail);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Trails_GetCount(ulong scenePtr);
+
+        // Model nodes. `pose` is 12 floats: position, rotation, forward, up.
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Model_GetNodePose(string modelHandle, string nodeName, int relativeToMesh, float[] pose);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Entity_GetModelNodePose(ulong scenePtr, ulong entityId, string nodeName, float[] pose);
 
         // Cursor
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

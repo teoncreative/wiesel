@@ -86,6 +86,97 @@ MonoObject* ScriptFieldTypeRegistry::DeserializeValue(
   return desc->DeserializeValue(value, scene);
 }
 
+std::string ScriptFieldTypeRegistry::GetAssetHandle(MonoObject* wrapper) {
+  if (!wrapper) {
+    return "";
+  }
+  MonoClassField* handle_field = mono_class_get_field_from_name(
+      mono_object_get_class(wrapper), "handle");
+  if (!handle_field) {
+    return "";
+  }
+  MonoString* handle_str = nullptr;
+  mono_field_get_value(wrapper, handle_field, &handle_str);
+  if (!handle_str) {
+    return "";
+  }
+  char* cstr = mono_string_to_utf8(handle_str);
+  std::string handle = cstr;
+  mono_free(cstr);
+  return handle;
+}
+
+MonoObject* ScriptFieldTypeRegistry::CreateAssetWrapper(
+    const char* class_name, const std::string& handle) {
+  MonoClass* wrapper_class = Engine::script_manager().GetCoreClass(class_name);
+  if (!wrapper_class) {
+    return nullptr;
+  }
+  MonoDomain* domain = Engine::script_manager().app_domain();
+  MonoObject* wrapper = mono_object_new(domain, wrapper_class);
+  mono_runtime_object_init(wrapper);
+  MonoClassField* handle_field =
+      mono_class_get_field_from_name(wrapper_class, "handle");
+  if (handle_field) {
+    mono_field_set_value(wrapper, handle_field,
+                         mono_string_new(domain, handle.c_str()));
+  }
+  return wrapper;
+}
+
+// Registers WieselEngine.<class_name>, a C# class whose only state is a
+// private string field "handle". Scenes store it as {"type", "handle"}.
+static void RegisterAssetFieldType(const std::string& class_name) {
+  std::string mono_type = "WieselEngine." + class_name;
+  ScriptFieldTypeRegistry::Register(
+      mono_type,
+      {
+          .Serialize = [mono_type](MonoObject* obj,
+                                   MonoClassField* field) -> nlohmann::json {
+            MonoObject* wrapper = nullptr;
+            mono_field_get_value(obj, field, &wrapper);
+            return ScriptFieldTypeRegistry::Find(mono_type)->SerializeValue(
+                wrapper);
+          },
+          .Deserialize =
+              [mono_type](MonoObject* obj, MonoClassField* field,
+                          const nlohmann::json& val, Scene* scene) {
+                MonoObject* wrapper =
+                    ScriptFieldTypeRegistry::DeserializeValue(mono_type, val,
+                                                              scene);
+                if (wrapper) {
+                  mono_field_set_value(obj, field, wrapper);
+                }
+              },
+          .Render = nullptr,
+          .SerializeValue = [class_name](MonoObject* wrapper) -> nlohmann::json {
+            if (!wrapper) {
+              return nullptr;
+            }
+            nlohmann::json j;
+            j["type"] = class_name;
+            j["handle"] = ScriptFieldTypeRegistry::GetAssetHandle(wrapper);
+            return j;
+          },
+          .DeserializeValue = [class_name](const nlohmann::json& val,
+                                           Scene* scene) -> MonoObject* {
+            if (!val.is_object()) {
+              return nullptr;
+            }
+            std::string handle = val.value("handle", "");
+            if (handle.empty()) {
+              return nullptr;
+            }
+            // A script that uses the asset needs it loaded with the scene.
+            if (scene) {
+              scene->RequestAsset(AssetHandle::FromString(handle));
+            }
+            return ScriptFieldTypeRegistry::CreateAssetWrapper(
+                class_name.c_str(), handle);
+          },
+      });
+}
+
 void InitializeScriptFieldTypes() {
   // int
   ScriptFieldTypeRegistry::Register("System.Int32", {
@@ -397,6 +488,11 @@ void InitializeScriptFieldTypes() {
         return clip;
       },
   });
+
+  // Asset wrappers that need nothing beyond their handle.
+  RegisterAssetFieldType("ParticleEffect");
+  RegisterAssetFieldType("Model");
+  RegisterAssetFieldType("Material");
 
   // Font
   ScriptFieldTypeRegistry::Register("WieselEngine.Font", {

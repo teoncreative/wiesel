@@ -14,21 +14,27 @@
 #include "w_engine.h"
 
 #include <imgui.h>
+#include <urkern/platform.h>
 #include "asset/w_asset_manager.h"
 #include "audio/w_audio.h"
 #include "cursor/w_cursor.h"
 #include "input/w_input.h"
+#include "math/w_math.h"
 #include "networking/w_network.h"
 #include "networking/w_network_scene_manager.h"
 #include "networking/w_replication_types.h"
-#include "physics/w_collider.h"
+#include "particles/w_line_renderer.h"
+#include "particles/w_particle_component.h"
+#include "particles/w_particle_emitter.h"
 #include "physics/w_character_controller.h"
+#include "physics/w_collider.h"
 #include "physics/w_constraint.h"
 #include "physics/w_physics_world.h"
 #include "physics/w_rigidbody.h"
-#include "rendering/w_mesh.h"
 #include "rendering/w_billboard_renderer.h"
 #include "rendering/w_billboard_text.h"
+#include "rendering/w_mesh.h"
+#include "rendering/w_model_node.h"
 #include "rendering/w_sprite.h"
 #include "scene/w_entity.h"
 #include "scene/w_prefab.h"
@@ -36,12 +42,13 @@
 #include "scene/w_scene_manager.h"
 #include "script/mono/w_monobehavior.h"
 #include "script/w_script_field_registry.h"
-#include "znet/buffer.h"
+#include "systems/w_animation_system.h"
+#include "systems/w_particle_system.h"
 #include "ui/w_canvas.h"
 #include "ui/w_ui_document.h"
 #include "util/w_logger.h"
-#include <urkern/platform.h>
 #include "w_engine.h"
+#include "znet/buffer.h"
 
 namespace wiesel {
 
@@ -294,6 +301,27 @@ float Internals_LightDirect_GetDensity(uint64_t sp, uint64_t eid) {
 void Internals_LightDirect_SetDensity(uint64_t sp, uint64_t eid, float v) {
   GET_LDIR_OR_RETURN(sp, eid, );
   light.light_data.base.density = v;
+}
+
+float Internals_LightDirect_GetShadowSoftness(uint64_t sp, uint64_t eid) {
+  GET_LDIR_OR_RETURN(sp, eid, 1.0f);
+  return light.light_data.shadow_softness;
+}
+
+void Internals_LightDirect_SetShadowSoftness(uint64_t sp, uint64_t eid,
+                                             float v) {
+  GET_LDIR_OR_RETURN(sp, eid, );
+  light.light_data.shadow_softness = std::max(v, 0.0f);
+}
+
+bool Internals_LightDirect_GetCastShadows(uint64_t sp, uint64_t eid) {
+  GET_LDIR_OR_RETURN(sp, eid, false);
+  return light.light_data.cast_shadows != 0;
+}
+
+void Internals_LightDirect_SetCastShadows(uint64_t sp, uint64_t eid, bool v) {
+  GET_LDIR_OR_RETURN(sp, eid, );
+  light.light_data.cast_shadows = v ? 1 : 0;
 }
 
 #undef GET_LDIR_OR_RETURN
@@ -626,9 +654,24 @@ void Internals_Entity_SetParent(uint64_t scene_ptr, uint64_t entity_id,
     return;
   }
   Scene* scene = reinterpret_cast<Scene*>(scene_ptr);
+  entt::registry& registry = scene->GetRegistry();
   entt::entity child = static_cast<entt::entity>(entity_id);
   entt::entity parent = static_cast<entt::entity>(parent_entity_id);
-  scene->LinkEntities(parent, child);
+  if (!registry.valid(child)) {
+    return;
+  }
+  // The script side passes the null entity for no parent.
+  if (parent == entt::null) {
+    const auto* tree = registry.try_get<TreeComponent>(child);
+    if (tree && tree->parent != entt::null) {
+      scene->UnlinkEntities(tree->parent, child);
+    }
+    return;
+  }
+  // A parent that is gone is ignored, not read as "no parent".
+  if (registry.valid(parent)) {
+    scene->LinkEntities(parent, child);
+  }
 }
 
 // --- CameraComponent bindings ---
@@ -692,6 +735,89 @@ void Internals_Camera_SetFarPlane(uint64_t sp, uint64_t eid, float v) {
   GET_CAM_OR_RETURN(sp, eid, );
   cam.far_plane = v;
   cam.view_changed = true;
+}
+
+// Size the camera's view is shown at, in the pixels input reports: the
+// editor's game panel, or the camera's own viewport in a standalone game.
+// TOCHECK: screen points have only run headless. Check the ray under the
+// cursor in the editor's game panel and in a window, also with a scene
+// render resolution that differs from the window's.
+static glm::vec2 ViewDisplaySize(const Scene& scene,
+                                 const CameraComponent& cam) {
+  glm::vec2 size = scene.GetViewportDisplaySize();
+  if (size.x <= 0.0f || size.y <= 0.0f) {
+    size = cam.viewport_size;
+  }
+  return size;
+}
+
+static void WriteRay(const math::Ray& ray, float* ox, float* oy, float* oz,
+                     float* dx, float* dy, float* dz) {
+  *ox = ray.origin.x;
+  *oy = ray.origin.y;
+  *oz = ray.origin.z;
+  *dx = ray.direction.x;
+  *dy = ray.direction.y;
+  *dz = ray.direction.z;
+}
+
+// A camera's matrices from its settings and its entity's transform as of
+// the last transform update. The camera component's own copies are filled by
+// the camera system, which does not run headless.
+struct CameraMatrices {
+  glm::mat4 inv_view;
+  glm::mat4 projection;
+};
+
+static CameraMatrices CurrentCameraMatrices(Scene& scene, entt::entity entity,
+                                            const CameraComponent& cam) {
+  CameraMatrices matrices;
+  matrices.inv_view =
+      CameraWorldMatrix(scene.GetComponent<TransformComponent>(entity));
+  matrices.projection = cam.BuildProjection(cam.near_plane, cam.far_plane);
+  return matrices;
+}
+
+bool Internals_Camera_ViewPointToRay(uint64_t sp, uint64_t eid, float u,
+                                     float v, float* ox, float* oy, float* oz,
+                                     float* dx, float* dy, float* dz) {
+  GET_CAM_OR_RETURN(sp, eid, false);
+  CameraMatrices matrices = CurrentCameraMatrices(*scene, handle, cam);
+  WriteRay(math::ViewPointToRay(matrices.inv_view,
+                                glm::inverse(matrices.projection), {u, v}),
+           ox, oy, oz, dx, dy, dz);
+  return true;
+}
+
+bool Internals_Camera_ScreenPointToRay(uint64_t sp, uint64_t eid, float x,
+                                       float y, float* ox, float* oy, float* oz,
+                                       float* dx, float* dy, float* dz) {
+  GET_CAM_OR_RETURN(sp, eid, false);
+  glm::vec2 size = ViewDisplaySize(*scene, cam);
+  if (size.x <= 0.0f || size.y <= 0.0f) {
+    return false;
+  }
+  glm::vec2 point = (glm::vec2(x, y) - scene->GetViewportOrigin()) / size;
+  CameraMatrices matrices = CurrentCameraMatrices(*scene, handle, cam);
+  WriteRay(math::ViewPointToRay(matrices.inv_view,
+                                glm::inverse(matrices.projection), point),
+           ox, oy, oz, dx, dy, dz);
+  return true;
+}
+
+bool Internals_Camera_WorldToScreenPoint(uint64_t sp, uint64_t eid, float wx,
+                                         float wy, float wz, float* x, float* y,
+                                         float* depth) {
+  GET_CAM_OR_RETURN(sp, eid, false);
+  CameraMatrices matrices = CurrentCameraMatrices(*scene, handle, cam);
+  glm::vec3 point = math::WorldToViewPoint(glm::inverse(matrices.inv_view),
+                                           matrices.projection, {wx, wy, wz});
+  glm::vec2 screen = glm::vec2(point) * ViewDisplaySize(*scene, cam) +
+                     scene->GetViewportOrigin();
+  *x = screen.x;
+  *y = screen.y;
+  *depth = point.z;
+  return true;
 }
 
 bool Internals_Camera_GetEnabled(uint64_t sp, uint64_t eid) {
@@ -827,6 +953,611 @@ void Internals_SpriteRenderer_SetSortLayer(uint64_t sp, uint64_t eid, int v) {
 #undef GET_SPRITE_RENDERER_OR_RETURN
 
 // --- BillboardRendererComponent bindings ---
+
+// --- ParticleEmitterComponent and Particles bindings ---
+#define GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, retval)     \
+  VALIDATE_SCENE_OR_RETURN(sp, eid, retval);                  \
+  if (!scene->HasComponent<ParticleEmitterComponent>(handle)) \
+    return retval;                                            \
+  auto& pc = scene->GetComponent<ParticleEmitterComponent>(handle)
+
+// The simulation behind an entity's component. Created on first use, so a
+// script can drive an emitter in the same frame it added the component.
+static ParticleEmitter* GetParticleEmitter(uint64_t scene_ptr,
+                                           uint64_t entity_id) {
+  if (scene_ptr == 0) {
+    return nullptr;
+  }
+  Scene* scene = reinterpret_cast<Scene*>(scene_ptr);
+  auto* system = scene->GetSystem<ParticleSystem>();
+  if (!system) {
+    return nullptr;
+  }
+  return system->GetEmitter(*scene, static_cast<entt::entity>(entity_id));
+}
+
+static ParticleEmitParams MakeEmitParams(int count, bool has_position, float px,
+                                         float py, float pz, bool has_direction,
+                                         float dx, float dy, float dz, float vx,
+                                         float vy, float vz, float size_scale,
+                                         float speed_scale,
+                                         float lifetime_scale, float r, float g,
+                                         float b, float a) {
+  ParticleEmitParams params;
+  params.count = count > 0 ? static_cast<uint32_t>(count) : 0;
+  if (has_position) {
+    params.position = glm::vec3(px, py, pz);
+  }
+  if (has_direction) {
+    params.direction = glm::vec3(dx, dy, dz);
+  }
+  params.velocity = {vx, vy, vz};
+  params.size_scale = size_scale;
+  params.speed_scale = speed_scale;
+  params.lifetime_scale = lifetime_scale;
+  params.color = {r, g, b, a};
+  return params;
+}
+
+void Internals_ParticleEmitter_Play(uint64_t sp, uint64_t eid) {
+  if (ParticleEmitter* emitter = GetParticleEmitter(sp, eid)) {
+    emitter->Play();
+  }
+}
+
+void Internals_ParticleEmitter_Pause(uint64_t sp, uint64_t eid) {
+  if (ParticleEmitter* emitter = GetParticleEmitter(sp, eid)) {
+    emitter->Pause();
+  }
+}
+
+void Internals_ParticleEmitter_Stop(uint64_t sp, uint64_t eid, bool clear) {
+  if (ParticleEmitter* emitter = GetParticleEmitter(sp, eid)) {
+    emitter->Stop(clear);
+  }
+}
+
+void Internals_ParticleEmitter_Clear(uint64_t sp, uint64_t eid) {
+  if (ParticleEmitter* emitter = GetParticleEmitter(sp, eid)) {
+    emitter->Clear();
+  }
+}
+
+void Internals_ParticleEmitter_Restart(uint64_t sp, uint64_t eid) {
+  if (ParticleEmitter* emitter = GetParticleEmitter(sp, eid)) {
+    emitter->Restart();
+  }
+}
+
+void Internals_ParticleEmitter_Emit(uint64_t sp, uint64_t eid, int count,
+                                    bool has_position, float px, float py,
+                                    float pz, bool has_direction, float dx,
+                                    float dy, float dz, float vx, float vy,
+                                    float vz, float size_scale,
+                                    float speed_scale, float lifetime_scale,
+                                    float r, float g, float b, float a) {
+  if (ParticleEmitter* emitter = GetParticleEmitter(sp, eid)) {
+    emitter->Emit(MakeEmitParams(count, has_position, px, py, pz, has_direction,
+                                 dx, dy, dz, vx, vy, vz, size_scale,
+                                 speed_scale, lifetime_scale, r, g, b, a));
+  }
+}
+
+bool Internals_ParticleEmitter_GetIsEmitting(uint64_t sp, uint64_t eid) {
+  ParticleEmitter* emitter = GetParticleEmitter(sp, eid);
+  return emitter && emitter->IsEmitting();
+}
+
+bool Internals_ParticleEmitter_GetIsPaused(uint64_t sp, uint64_t eid) {
+  ParticleEmitter* emitter = GetParticleEmitter(sp, eid);
+  return emitter && emitter->IsPaused();
+}
+
+bool Internals_ParticleEmitter_GetIsAlive(uint64_t sp, uint64_t eid) {
+  ParticleEmitter* emitter = GetParticleEmitter(sp, eid);
+  return emitter && emitter->IsAlive();
+}
+
+int Internals_ParticleEmitter_GetParticleCount(uint64_t sp, uint64_t eid) {
+  ParticleEmitter* emitter = GetParticleEmitter(sp, eid);
+  return emitter ? static_cast<int>(emitter->GetParticleCount(true)) : 0;
+}
+
+MonoString* Internals_ParticleEmitter_GetEffect(uint64_t sp, uint64_t eid) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(
+      sp, eid, mono_string_new(Engine::script_manager().app_domain(), ""));
+  std::string text = pc.effect.IsValid() ? pc.effect.ToString() : "";
+  return mono_string_new(Engine::script_manager().app_domain(), text.c_str());
+}
+
+void Internals_ParticleEmitter_SetEffect(uint64_t sp, uint64_t eid,
+                                         MonoString* v) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, );
+  char* cstr = mono_string_to_utf8(v);
+  std::string handle_str(cstr);
+  mono_free(cstr);
+  pc.effect =
+      handle_str.empty() ? AssetHandle{} : AssetHandle::FromString(handle_str);
+}
+
+bool Internals_ParticleEmitter_GetPlayOnStart(uint64_t sp, uint64_t eid) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, false);
+  return pc.play_on_start;
+}
+
+void Internals_ParticleEmitter_SetPlayOnStart(uint64_t sp, uint64_t eid,
+                                              bool v) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, );
+  pc.play_on_start = v;
+}
+
+float Internals_ParticleEmitter_GetRateScale(uint64_t sp, uint64_t eid) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, 1.0f);
+  return pc.rate_scale;
+}
+
+void Internals_ParticleEmitter_SetRateScale(uint64_t sp, uint64_t eid,
+                                            float v) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, );
+  pc.rate_scale = v;
+}
+
+float Internals_ParticleEmitter_GetTintR(uint64_t sp, uint64_t eid) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, 1.0f);
+  return pc.tint.r;
+}
+
+float Internals_ParticleEmitter_GetTintG(uint64_t sp, uint64_t eid) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, 1.0f);
+  return pc.tint.g;
+}
+
+float Internals_ParticleEmitter_GetTintB(uint64_t sp, uint64_t eid) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, 1.0f);
+  return pc.tint.b;
+}
+
+float Internals_ParticleEmitter_GetTintA(uint64_t sp, uint64_t eid) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, 1.0f);
+  return pc.tint.a;
+}
+
+void Internals_ParticleEmitter_SetTint(uint64_t sp, uint64_t eid, float r,
+                                       float g, float b, float a) {
+  GET_PARTICLE_COMPONENT_OR_RETURN(sp, eid, );
+  pc.tint = {r, g, b, a};
+}
+
+// One-shots go to the given scene's pool, or the active scene's when the
+// script passed none.
+// --- Mesh renderer bindings ---
+// One set serves MeshRendererComponent and SkinnedMeshRendererComponent,
+// whichever the entity has.
+
+template <typename F>
+static bool WithMeshRenderer(uint64_t scene_ptr, uint64_t entity_id, F&& fn) {
+  if (scene_ptr == 0) {
+    return false;
+  }
+  Scene* scene = reinterpret_cast<Scene*>(scene_ptr);
+  entt::entity handle = static_cast<entt::entity>(entity_id);
+  entt::registry& registry = scene->GetRegistry();
+  if (!registry.valid(handle)) {
+    return false;
+  }
+  if (auto* mesh = registry.try_get<MeshRendererComponent>(handle)) {
+    fn(*mesh);
+    return true;
+  }
+  if (auto* skinned = registry.try_get<SkinnedMeshRendererComponent>(handle)) {
+    fn(*skinned);
+    return true;
+  }
+  return false;
+}
+
+// The instance a script edits. Its base is the renderer's own material until
+// the renderer settles which material actually draws.
+template <typename T>
+static MaterialInstance& ScriptMaterialInstance(T& mr) {
+  bool is_new = mr.material_instance == nullptr;
+  MaterialInstance& instance = EnsureMaterialInstance(mr);
+  if (is_new) {
+    instance.SetBaseMaterial(mr.material_handle);
+  }
+  return instance;
+}
+
+bool Internals_MeshRenderer_GetEnabled(uint64_t sp, uint64_t eid) {
+  bool enabled = false;
+  WithMeshRenderer(sp, eid, [&](auto& mr) { enabled = mr.enable_rendering; });
+  return enabled;
+}
+
+void Internals_MeshRenderer_SetEnabled(uint64_t sp, uint64_t eid, bool v) {
+  WithMeshRenderer(sp, eid, [&](auto& mr) { mr.enable_rendering = v; });
+}
+
+bool Internals_MeshRenderer_GetShadows(uint64_t sp, uint64_t eid) {
+  bool shadows = false;
+  WithMeshRenderer(sp, eid, [&](auto& mr) { shadows = mr.receive_shadows; });
+  return shadows;
+}
+
+void Internals_MeshRenderer_SetShadows(uint64_t sp, uint64_t eid, bool v) {
+  WithMeshRenderer(sp, eid, [&](auto& mr) { mr.receive_shadows = v; });
+}
+
+// Per-entity vec4 overrides, by the index MeshRendererBase passes.
+enum class MeshRendererOverride { kTint = 0, kShaderParams = 1 };
+
+static const char* OverrideName(int property) {
+  switch (static_cast<MeshRendererOverride>(property)) {
+    case MeshRendererOverride::kTint:
+      return "color_tint";
+    case MeshRendererOverride::kShaderParams:
+      return "shader_params";
+  }
+  return nullptr;
+}
+
+// The effective value: the entity's override, else its material's.
+void Internals_MeshRenderer_GetOverride(uint64_t sp, uint64_t eid, int property,
+                                        float* x, float* y, float* z,
+                                        float* w) {
+  bool is_tint = static_cast<MeshRendererOverride>(property) ==
+                 MeshRendererOverride::kTint;
+  glm::vec4 value(is_tint ? 1.0f : 0.0f);
+  WithMeshRenderer(sp, eid, [&](auto& mr) {
+    MaterialInstance& instance = ScriptMaterialInstance(mr);
+    value = is_tint ? instance.GetColorTint() : instance.GetShaderParams();
+  });
+  *x = value.x;
+  *y = value.y;
+  *z = value.z;
+  *w = value.w;
+}
+
+// Written to the entity's own instance. The shared material is never
+// touched, so other entities using it keep their look.
+void Internals_MeshRenderer_SetOverride(uint64_t sp, uint64_t eid, int property,
+                                        float x, float y, float z, float w) {
+  const char* name = OverrideName(property);
+  if (!name) {
+    return;
+  }
+  WithMeshRenderer(sp, eid, [&](auto& mr) {
+    ScriptMaterialInstance(mr).SetOverride(name, glm::vec4(x, y, z, w));
+  });
+}
+
+void Internals_MeshRenderer_ClearOverride(uint64_t sp, uint64_t eid,
+                                          int property) {
+  const char* name = OverrideName(property);
+  if (!name) {
+    return;
+  }
+  WithMeshRenderer(sp, eid, [&](auto& mr) {
+    if (mr.material_instance) {
+      mr.material_instance->ClearOverride(name);
+    }
+  });
+}
+
+// An empty handle goes back to the material of the mesh.
+void Internals_MeshRenderer_SetMaterial(uint64_t sp, uint64_t eid,
+                                        MonoString* handle_str) {
+  char* cstr = mono_string_to_utf8(handle_str);
+  AssetHandle material = AssetHandle::FromString(cstr);
+  mono_free(cstr);
+  WithMeshRenderer(sp, eid, [&](auto& mr) { mr.material_handle = material; });
+}
+
+int Internals_MeshRenderer_GetMeshIndex(uint64_t sp, uint64_t eid) {
+  VALIDATE_SCENE_OR_RETURN(sp, eid, -1);
+  auto* mr = scene->GetRegistry().try_get<MeshRendererComponent>(handle);
+  return mr ? mr->mesh_index : -1;
+}
+
+void Internals_MeshRenderer_SetMesh(uint64_t sp, uint64_t eid,
+                                    MonoString* handle_str, int mesh_index,
+                                    bool keep_material) {
+  VALIDATE_SCENE_OR_RETURN(sp, eid, );
+  auto* mr = scene->GetRegistry().try_get<MeshRendererComponent>(handle);
+  if (!mr) {
+    return;
+  }
+  char* cstr = mono_string_to_utf8(handle_str);
+  mr->model_handle = AssetHandle::FromString(cstr);
+  mono_free(cstr);
+  mr->mesh_index = mesh_index;
+  if (!keep_material) {
+    // Invalid means the renderer draws with the new mesh's own material.
+    mr->material_handle = {};
+  }
+  scene->RequestAsset(mr->model_handle);
+}
+
+// --- Model node bindings ---
+
+// Position, Euler rotation in degrees, forward and up of a transform, into
+// an array of 12 floats.
+// Run headless on real models: a node of a model, the same node on an entity
+// drawing one of its meshes, and a bone of a rig while its animation plays.
+static bool WritePose(const glm::mat4& transform, MonoArray* pose) {
+  if (!pose || mono_array_length(pose) < 12) {
+    return false;
+  }
+  float* out = mono_array_addr(pose, float, 0);
+  glm::vec3 position = glm::vec3(transform[3]);
+  glm::vec3 rotation = math::MatrixToEuler(transform);
+  glm::vec3 forward = glm::normalize(glm::vec3(transform[2]));
+  glm::vec3 up = glm::normalize(glm::vec3(transform[1]));
+  const glm::vec3 values[] = {position, rotation, forward, up};
+  for (const glm::vec3& value : values) {
+    *out++ = value.x;
+    *out++ = value.y;
+    *out++ = value.z;
+  }
+  return true;
+}
+
+bool Internals_Model_GetNodePose(MonoString* handle_str, MonoString* name,
+                                 int relative_to_mesh, MonoArray* pose) {
+  if (!handle_str || !name) {
+    return false;
+  }
+  char* chandle = mono_string_to_utf8(handle_str);
+  AssetHandle handle = AssetHandle::FromString(chandle);
+  mono_free(chandle);
+  char* cname = mono_string_to_utf8(name);
+  std::string node_name = cname;
+  mono_free(cname);
+
+  auto model = Engine::asset_manager().GetOrStartLoad<Model>(handle);
+  glm::mat4 transform;
+  if (!model ||
+      !FindModelNodeTransform(*model, node_name, relative_to_mesh, transform)) {
+    return false;
+  }
+  return WritePose(transform, pose);
+}
+
+bool Internals_Entity_GetModelNodePose(uint64_t sp, uint64_t eid,
+                                       MonoString* name, MonoArray* pose) {
+  VALIDATE_SCENE_OR_RETURN(sp, eid, false);
+  if (!name) {
+    return false;
+  }
+  char* cname = mono_string_to_utf8(name);
+  std::string node_name = cname;
+  mono_free(cname);
+
+  auto model = Engine::asset_manager().GetOrStartLoad<Model>(
+      GetEntityModel(*scene, handle));
+  glm::mat4 transform;
+  if (!model ||
+      !FindEntityNodeTransform(*scene, handle, *model, node_name, transform)) {
+    return false;
+  }
+  return WritePose(transform, pose);
+}
+
+// --- Line renderer bindings ---
+
+#define GET_LINE_OR_RETURN(sp, eid, retval)                \
+  VALIDATE_SCENE_OR_RETURN(sp, eid, retval);               \
+  if (!scene->HasComponent<LineRendererComponent>(handle)) \
+    return retval;                                         \
+  auto& line = scene->GetComponent<LineRendererComponent>(handle)
+
+// The bool settings by the index LineRendererComponent.cs passes.
+static bool* LineRendererFlag(LineRendererComponent& line, int flag) {
+  switch (flag) {
+    case 0:
+      return &line.enabled;
+    case 1:
+      return &line.world_space;
+    case 2:
+      return &line.loop;
+    default:
+      return nullptr;
+  }
+}
+
+bool Internals_LineRenderer_GetFlag(uint64_t sp, uint64_t eid, int flag) {
+  GET_LINE_OR_RETURN(sp, eid, false);
+  bool* value = LineRendererFlag(line, flag);
+  return value && *value;
+}
+
+void Internals_LineRenderer_SetFlag(uint64_t sp, uint64_t eid, int flag,
+                                    bool v) {
+  GET_LINE_OR_RETURN(sp, eid, );
+  if (bool* value = LineRendererFlag(line, flag)) {
+    *value = v;
+  }
+}
+
+float Internals_LineRenderer_GetWidth(uint64_t sp, uint64_t eid) {
+  GET_LINE_OR_RETURN(sp, eid, 0.0f);
+  return line.width;
+}
+
+void Internals_LineRenderer_SetWidth(uint64_t sp, uint64_t eid, float v) {
+  GET_LINE_OR_RETURN(sp, eid, );
+  line.width = v;
+}
+
+float Internals_LineRenderer_GetGlow(uint64_t sp, uint64_t eid) {
+  GET_LINE_OR_RETURN(sp, eid, 0.0f);
+  return line.glow;
+}
+
+void Internals_LineRenderer_SetGlow(uint64_t sp, uint64_t eid, float v) {
+  GET_LINE_OR_RETURN(sp, eid, );
+  line.glow = glm::clamp(v, 0.0f, 1.0f);
+}
+
+void Internals_LineRenderer_SetTint(uint64_t sp, uint64_t eid, float r, float g,
+                                    float b, float a) {
+  GET_LINE_OR_RETURN(sp, eid, );
+  line.tint = {r, g, b, a};
+}
+
+int Internals_LineRenderer_GetPointCount(uint64_t sp, uint64_t eid) {
+  GET_LINE_OR_RETURN(sp, eid, 0);
+  return static_cast<int>(line.points.size());
+}
+
+void Internals_LineRenderer_GetPoint(uint64_t sp, uint64_t eid, int index,
+                                     float* x, float* y, float* z) {
+  *x = 0.0f;
+  *y = 0.0f;
+  *z = 0.0f;
+  GET_LINE_OR_RETURN(sp, eid, );
+  if (index < 0 || index >= static_cast<int>(line.points.size())) {
+    return;
+  }
+  *x = line.points[index].x;
+  *y = line.points[index].y;
+  *z = line.points[index].z;
+}
+
+void Internals_LineRenderer_SetPoint(uint64_t sp, uint64_t eid, int index,
+                                     float x, float y, float z) {
+  GET_LINE_OR_RETURN(sp, eid, );
+  if (index < 0 || index >= static_cast<int>(line.points.size())) {
+    return;
+  }
+  line.points[index] = {x, y, z};
+}
+
+// All points in one call: x, y, z per point.
+void Internals_LineRenderer_SetPoints(uint64_t sp, uint64_t eid,
+                                      MonoArray* xyz) {
+  GET_LINE_OR_RETURN(sp, eid, );
+  size_t count = xyz ? mono_array_length(xyz) / 3 : 0;
+  line.points.resize(count);
+  for (size_t i = 0; i < count; i++) {
+    line.points[i] = {mono_array_get(xyz, float, i * 3),
+                      mono_array_get(xyz, float, i * 3 + 1),
+                      mono_array_get(xyz, float, i * 3 + 2)};
+  }
+}
+
+static ParticleSystem* GetParticleSystem(uint64_t scene_ptr) {
+  Scene* scene = scene_ptr != 0 ? reinterpret_cast<Scene*>(scene_ptr)
+                                : Engine::scene_manager().GetActiveScene();
+  return scene ? scene->GetSystem<ParticleSystem>() : nullptr;
+}
+
+// A trail handle crosses to C# as one number: index low, generation high.
+static uint64_t PackTrail(TrailHandle handle) {
+  return static_cast<uint64_t>(handle.index) |
+         (static_cast<uint64_t>(handle.generation) << 32);
+}
+
+static TrailHandle UnpackTrail(uint64_t packed) {
+  return {static_cast<uint32_t>(packed & 0xFFFFFFFFu),
+          static_cast<uint32_t>(packed >> 32)};
+}
+
+// TOCHECK: the calls below have run headless, where nothing draws.
+uint64_t Internals_Trails_Begin(uint64_t sp, MonoString* handle_str,
+                                float width, float r, float g, float b,
+                                float a) {
+  ParticleSystem* system = GetParticleSystem(sp);
+  if (!system || !handle_str) {
+    return PackTrail({});
+  }
+  char* cstr = mono_string_to_utf8(handle_str);
+  AssetHandle effect = AssetHandle::FromString(cstr);
+  mono_free(cstr);
+  return PackTrail(system->BeginTrail(effect, width, {r, g, b, a}));
+}
+
+void Internals_Trails_Append(uint64_t sp, uint64_t trail, float x, float y,
+                             float z) {
+  if (ParticleSystem* system = GetParticleSystem(sp)) {
+    system->trails().Append(UnpackTrail(trail), {x, y, z});
+  }
+}
+
+void Internals_Trails_Stop(uint64_t sp, uint64_t trail) {
+  if (ParticleSystem* system = GetParticleSystem(sp)) {
+    system->trails().Stop(UnpackTrail(trail));
+  }
+}
+
+void Internals_Trails_Clear(uint64_t sp, uint64_t trail) {
+  if (ParticleSystem* system = GetParticleSystem(sp)) {
+    system->trails().Clear(UnpackTrail(trail));
+  }
+}
+
+bool Internals_Trails_IsAlive(uint64_t sp, uint64_t trail) {
+  ParticleSystem* system = GetParticleSystem(sp);
+  return system && system->trails().IsAlive(UnpackTrail(trail));
+}
+
+int Internals_Trails_GetCount(uint64_t sp) {
+  ParticleSystem* system = GetParticleSystem(sp);
+  return system ? static_cast<int>(system->trails().live_count()) : 0;
+}
+
+void Internals_Particles_PlayAt(uint64_t sp, MonoString* handle_str, float px,
+                                float py, float pz, float dx, float dy,
+                                float dz) {
+  char* cstr = mono_string_to_utf8(handle_str);
+  AssetHandle effect = AssetHandle::FromString(cstr);
+  mono_free(cstr);
+  if (ParticleSystem* system = GetParticleSystem(sp)) {
+    system->PlayAt(effect, {px, py, pz}, {dx, dy, dz});
+  }
+}
+
+void Internals_Particles_EmitAt(uint64_t sp, MonoString* handle_str, int count,
+                                float px, float py, float pz,
+                                bool has_direction, float dx, float dy,
+                                float dz, float vx, float vy, float vz,
+                                float size_scale, float speed_scale,
+                                float lifetime_scale, float r, float g, float b,
+                                float a) {
+  char* cstr = mono_string_to_utf8(handle_str);
+  AssetHandle effect = AssetHandle::FromString(cstr);
+  mono_free(cstr);
+  if (ParticleSystem* system = GetParticleSystem(sp)) {
+    system->EmitAt(
+        effect, MakeEmitParams(count, true, px, py, pz, has_direction, dx, dy,
+                               dz, vx, vy, vz, size_scale, speed_scale,
+                               lifetime_scale, r, g, b, a));
+  }
+}
+
+int64_t Internals_Particles_GetDropCount(uint64_t sp, int kind) {
+  ParticleSystem* system = GetParticleSystem(sp);
+  if (!system) {
+    return 0;
+  }
+  const ParticleDropStats& stats = system->GetDropStats();
+  switch (kind) {
+    case 0:
+      return static_cast<int64_t>(stats.particles);
+    case 1:
+      return static_cast<int64_t>(stats.sequences);
+    case 2:
+      return static_cast<int64_t>(stats.events);
+    default:
+      return 0;
+  }
+}
+
+void Internals_Particles_ResetDropStats(uint64_t sp) {
+  if (ParticleSystem* system = GetParticleSystem(sp)) {
+    system->ResetDropStats();
+  }
+}
 
 #define GET_BILLBOARD_OR_RETURN(sp, eid, retval)                \
   VALIDATE_SCENE_OR_RETURN(sp, eid, retval);                    \
@@ -1494,6 +2225,34 @@ void Internals_TransformComponent_SetScaleZ(Scene* scene, entt::entity entity,
   }
   c.ScaleMut().z = value;
   c.MarkChanged();
+}
+
+// Whole-vector setters: one managed to native call instead of three.
+void Internals_TransformComponent_SetPosition(Scene* scene, entt::entity entity,
+                                              float x, float y, float z) {
+  auto& c = scene->GetComponent<TransformComponent>(entity);
+  glm::vec3 value(x, y, z);
+  if (c.GetPosition() != value) {
+    c.SetPosition(value);
+  }
+}
+
+void Internals_TransformComponent_SetRotation(Scene* scene, entt::entity entity,
+                                              float x, float y, float z) {
+  auto& c = scene->GetComponent<TransformComponent>(entity);
+  glm::vec3 value(x, y, z);
+  if (c.GetRotation() != value) {
+    c.SetRotation(value);
+  }
+}
+
+void Internals_TransformComponent_SetScale(Scene* scene, entt::entity entity,
+                                           float x, float y, float z) {
+  auto& c = scene->GetComponent<TransformComponent>(entity);
+  glm::vec3 value(x, y, z);
+  if (c.GetScale() != value) {
+    c.SetScale(value);
+  }
 }
 
 // --- BoxColliderComponent ---
@@ -2342,6 +3101,17 @@ void Internals_TransformComponent_Translate(Scene* scene, entt::entity entity,
   c.Translate({x, y, z}, static_cast<TransformComponent::Space>(space));
 }
 
+void Internals_TransformComponent_Rotate(Scene* scene, entt::entity entity,
+                                         float x, float y, float z,
+                                         float degrees, int space) {
+  glm::vec3 axis = {x, y, z};
+  if (glm::dot(axis, axis) < 1e-12f) {
+    return;
+  }
+  auto& c = scene->GetComponent<TransformComponent>(entity);
+  c.Rotate(axis, degrees, static_cast<TransformComponent::Space>(space));
+}
+
 // --- RectangleTransformComponent ---
 float Internals_RectTransform_GetPositionX(Scene* s, entt::entity e) {
   return s->GetComponent<RectangleTransformComponent>(e).position.x;
@@ -2570,6 +3340,82 @@ void Internals_Animator_SetFloat(Scene* s, entt::entity e, MonoString* name,
   char* cstr = mono_string_to_utf8(name);
   s->GetComponent<AnimatorComponent>(e).SetFloat(cstr, value);
   mono_free(cstr);
+}
+
+// --- Bone rotations from scripts ---
+
+// The index a script names a bone by: its node in the model the rig plays.
+int Internals_Animator_GetBoneIndex(uint64_t sp, uint64_t eid,
+                                    MonoString* name) {
+  VALIDATE_SCENE_OR_RETURN(sp, eid, -1);
+  if (!name) {
+    return -1;
+  }
+  SkeletalAnimRuntime* skel =
+      AnimationSystem::EnsureSkeletalRuntime(scene->GetRegistry(), handle);
+  if (!skel) {
+    return -1;
+  }
+  auto model =
+      Engine::asset_manager().GetOrStartLoad<Model>(skel->model_handle);
+  if (!model) {
+    return -1;
+  }
+  char* cname = mono_string_to_utf8(name);
+  int32_t node = model->node_hierarchy.FindNode(cname);
+  mono_free(cname);
+  return node;
+}
+
+void Internals_Animator_SetBoneRotation(uint64_t sp, uint64_t eid, int bone,
+                                        float x, float y, float z,
+                                        float weight) {
+  VALIDATE_SCENE_OR_RETURN(sp, eid, );
+  if (SkeletalAnimRuntime* skel = AnimationSystem::EnsureSkeletalRuntime(
+          scene->GetRegistry(), handle)) {
+    skel->SetBoneOverride(bone, math::EulerToQuat({x, y, z}), weight);
+  }
+}
+
+// Several bones in one call: three angles per bone, and a weight per bone
+// or none for full weight.
+void Internals_Animator_SetBoneRotations(uint64_t sp, uint64_t eid,
+                                         MonoArray* bones, MonoArray* angles,
+                                         MonoArray* weights) {
+  VALIDATE_SCENE_OR_RETURN(sp, eid, );
+  if (!bones || !angles) {
+    return;
+  }
+  SkeletalAnimRuntime* skel =
+      AnimationSystem::EnsureSkeletalRuntime(scene->GetRegistry(), handle);
+  if (!skel) {
+    return;
+  }
+  size_t count =
+      std::min<size_t>(mono_array_length(bones), mono_array_length(angles) / 3);
+  size_t weight_count = weights ? mono_array_length(weights) : 0;
+  for (size_t i = 0; i < count; i++) {
+    glm::vec3 degrees = {mono_array_get(angles, float, i * 3),
+                         mono_array_get(angles, float, i * 3 + 1),
+                         mono_array_get(angles, float, i * 3 + 2)};
+    float weight = i < weight_count ? mono_array_get(weights, float, i) : 1.0f;
+    skel->SetBoneOverride(mono_array_get(bones, int32_t, i),
+                          math::EulerToQuat(degrees), weight);
+  }
+}
+
+// A negative bone clears them all.
+void Internals_Animator_ClearBoneRotation(uint64_t sp, uint64_t eid, int bone) {
+  VALIDATE_SCENE_OR_RETURN(sp, eid, );
+  auto* skel = scene->GetRegistry().try_get<SkeletalAnimRuntime>(handle);
+  if (!skel) {
+    return;
+  }
+  if (bone < 0) {
+    skel->ClearBoneOverrides();
+  } else {
+    skel->ClearBoneOverride(bone);
+  }
 }
 
 void Internals_Animator_SetTrigger(Scene* s, entt::entity e, MonoString* name) {
@@ -3003,80 +3849,90 @@ bool Internals_UIDocument_GetVisible(uint64_t scene_ptr, uint64_t entity_id) {
 // --- Settings bindings ---
 
 // Graphics
+// The render options scripts read and change. A headless run has no
+// renderer: it gets a set of its own, which keeps what scripts put in it
+// and which nothing draws with.
+static RendererOptions& RenderOptions() {
+  static RendererOptions headless_options;
+  auto renderer = Engine::renderer();
+  return renderer ? renderer->options() : headless_options;
+}
+
 bool Internals_Settings_GetVSync() {
-  return Engine::renderer()->options().vsync;
+  return RenderOptions().vsync;
 }
 
 void Internals_Settings_SetVSync(bool value) {
-  Engine::renderer()->options().vsync = value;
+  RenderOptions().vsync = value;
 }
 
 bool Internals_Settings_GetSSAO() {
-  return Engine::renderer()->options().ssao_enabled;
+  return RenderOptions().ssao_enabled;
 }
 
 void Internals_Settings_SetSSAO(bool value) {
-  Engine::renderer()->options().ssao_enabled = value;
+  RenderOptions().ssao_enabled = value;
 }
 
 bool Internals_Settings_GetBloom() {
-  return Engine::renderer()->options().bloom_enabled;
+  return RenderOptions().bloom_enabled;
 }
 
 void Internals_Settings_SetBloom(bool value) {
-  Engine::renderer()->options().bloom_enabled = value;
+  RenderOptions().bloom_enabled = value;
 }
 
 bool Internals_Settings_GetMotionBlur() {
-  return Engine::renderer()->options().motion_blur_enabled;
+  return RenderOptions().motion_blur_enabled;
 }
 
 void Internals_Settings_SetMotionBlur(bool value) {
-  Engine::renderer()->options().motion_blur_enabled = value;
+  RenderOptions().motion_blur_enabled = value;
 }
 
 bool Internals_Settings_GetShadows() {
-  return Engine::renderer()->options().shadows_enabled;
+  return RenderOptions().shadows_enabled;
 }
 
 void Internals_Settings_SetShadows(bool value) {
-  Engine::renderer()->options().shadows_enabled = value;
+  RenderOptions().shadows_enabled = value;
 }
 
 bool Internals_Settings_GetRTShadows() {
-  return Engine::renderer()->options().rt_shadows_enabled;
+  return RenderOptions().rt_shadows_enabled;
 }
 
 void Internals_Settings_SetRTShadows(bool value) {
-  Engine::renderer()->options().rt_shadows_enabled = value;
+  RenderOptions().rt_shadows_enabled = value;
 }
 
 bool Internals_Settings_IsRTSupported() {
-  return Engine::renderer()->IsRayTracingSupported();
+  auto renderer = Engine::renderer();
+  return renderer && renderer->IsRayTracingSupported();
 }
 
 int Internals_Settings_GetAAMode() {
-  return static_cast<int>(Engine::renderer()->options().aa_mode.Get());
+  return static_cast<int>(RenderOptions().aa_mode.Get());
 }
 
 void Internals_Settings_SetAAMode(int mode) {
-  Engine::renderer()->options().aa_mode = static_cast<AntiAliasingMode>(mode);
+  RenderOptions().aa_mode = static_cast<AntiAliasingMode>(mode);
 }
 
 float Internals_Settings_GetBloomIntensity() {
-  return Engine::renderer()->options().bloom_intensity;
+  return RenderOptions().bloom_intensity;
 }
 
 void Internals_Settings_SetBloomIntensity(float value) {
-  Engine::renderer()->options().bloom_intensity = value;
+  RenderOptions().bloom_intensity = value;
 }
 
 float Internals_Settings_GetMotionBlurStrength() {
-  return Engine::renderer()->options().motion_blur_strength;
+  return RenderOptions().motion_blur_strength;
 }
 
 void Internals_Settings_SetMotionBlurStrength(float value) {
-  Engine::renderer()->options().motion_blur_strength = value;
+  RenderOptions().motion_blur_strength = value;
 }
 
 // Audio
@@ -3105,7 +3961,7 @@ void Internals_Settings_SetSFXVolume(float value) {
 }
 
 int Internals_Settings_GetShadowQuality() {
-  int res = Engine::renderer()->options().shadow_map_resolution;
+  int res = RenderOptions().shadow_map_resolution;
   if (res >= 4096) {
     return 3;
   }
@@ -3131,24 +3987,24 @@ void Internals_Settings_SetShadowQuality(int quality) {
       res = 4096;
       break;
   }
-  Engine::renderer()->options().shadow_map_resolution = res;
+  RenderOptions().shadow_map_resolution = res;
 }
 
 int Internals_Settings_GetAnisotropicFiltering() {
-  return Engine::renderer()->options().anisotropic_filtering;
+  return RenderOptions().anisotropic_filtering;
 }
 
 void Internals_Settings_SetAnisotropicFiltering(int value) {
-  Engine::renderer()->options().anisotropic_filtering = value;
+  RenderOptions().anisotropic_filtering = value;
 }
 
 int Internals_Settings_GetTextureQuality() {
-  return Engine::renderer()->options().texture_quality;
+  return RenderOptions().texture_quality;
 }
 
 void Internals_Settings_SetTextureQuality(int value) {
-  int old_value = Engine::renderer()->options().texture_quality;
-  Engine::renderer()->options().texture_quality = value;
+  int old_value = RenderOptions().texture_quality;
+  RenderOptions().texture_quality = value;
   if (old_value != value) {
     // Reload all textures at the new quality level
     Engine::app().SubmitToMainThread(
@@ -3415,13 +4271,20 @@ MonoObject* Internals_Network_GetSyncVar(uint64_t scene_ptr,
 
 // --- Cursor bindings ---
 
+// There is no cursor without a window, as in a headless run.
 void Internals_Cursor_SetState(MonoString* state) {
+  if (!Engine::has_cursor_manager()) {
+    return;
+  }
   char* cstr = mono_string_to_utf8(state);
   Engine::cursor_manager().SetCursorState(cstr);
   mono_free(cstr);
 }
 
 MonoString* Internals_Cursor_GetState() {
+  if (!Engine::has_cursor_manager()) {
+    return mono_string_new(mono_domain_get(), "");
+  }
   const auto& state = Engine::cursor_manager().GetCursorState();
   return mono_string_new(mono_domain_get(), state.c_str());
 }
@@ -3479,6 +4342,29 @@ int64_t Internals_Files_GetModifiedTime(MonoString* path) {
       .count();
 }
 
+bool Internals_Files_WriteText(MonoString* path, MonoString* text) {
+  if (!path || !text) {
+    return false;
+  }
+  char* cpath = mono_string_to_utf8(path);
+  std::string virtual_path = cpath;
+  mono_free(cpath);
+  char* ctext = mono_string_to_utf8(text);
+  std::string content = ctext;
+  mono_free(ctext);
+  return Engine::vfs()->WriteUserFile(virtual_path, content);
+}
+
+bool Internals_Files_Delete(MonoString* path) {
+  if (!path) {
+    return false;
+  }
+  char* cpath = mono_string_to_utf8(path);
+  std::string virtual_path = cpath;
+  mono_free(cpath);
+  return Engine::vfs()->DeleteUserFile(virtual_path);
+}
+
 void RegisterScriptGlue() {
   PROFILE_ZONE_SCOPED_N("RegisterScriptGlue");
   WIESEL_ADD_INTERNAL_CALL(Input_GetAxis);
@@ -3507,6 +4393,9 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(TransformComponent_SetScaleX);
   WIESEL_ADD_INTERNAL_CALL(TransformComponent_SetScaleY);
   WIESEL_ADD_INTERNAL_CALL(TransformComponent_SetScaleZ);
+  WIESEL_ADD_INTERNAL_CALL(TransformComponent_SetPosition);
+  WIESEL_ADD_INTERNAL_CALL(TransformComponent_SetRotation);
+  WIESEL_ADD_INTERNAL_CALL(TransformComponent_SetScale);
   WIESEL_ADD_INTERNAL_CALL(TransformComponent_GetForward);
   WIESEL_ADD_INTERNAL_CALL(TransformComponent_GetBackward);
   WIESEL_ADD_INTERNAL_CALL(TransformComponent_GetLeft);
@@ -3520,6 +4409,7 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(TransformComponent_LocalToWorldPoint);
   WIESEL_ADD_INTERNAL_CALL(TransformComponent_WorldToLocalPoint);
   WIESEL_ADD_INTERNAL_CALL(TransformComponent_Translate);
+  WIESEL_ADD_INTERNAL_CALL(TransformComponent_Rotate);
   // BoxColliderComponent
   WIESEL_ADD_INTERNAL_CALL(BoxCollider_GetOffsetX);
   WIESEL_ADD_INTERNAL_CALL(BoxCollider_GetOffsetY);
@@ -3712,6 +4602,10 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Animator_SetInt);
   WIESEL_ADD_INTERNAL_CALL(Animator_SetFloat);
   WIESEL_ADD_INTERNAL_CALL(Animator_SetTrigger);
+  WIESEL_ADD_INTERNAL_CALL(Animator_GetBoneIndex);
+  WIESEL_ADD_INTERNAL_CALL(Animator_SetBoneRotation);
+  WIESEL_ADD_INTERNAL_CALL(Animator_SetBoneRotations);
+  WIESEL_ADD_INTERNAL_CALL(Animator_ClearBoneRotation);
   WIESEL_ADD_INTERNAL_CALL(Animator_GetBool);
   WIESEL_ADD_INTERNAL_CALL(Animator_GetInt);
   WIESEL_ADD_INTERNAL_CALL(Animator_GetFloat);
@@ -3759,6 +4653,10 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(LightDirect_SetSpecular);
   WIESEL_ADD_INTERNAL_CALL(LightDirect_GetDensity);
   WIESEL_ADD_INTERNAL_CALL(LightDirect_SetDensity);
+  WIESEL_ADD_INTERNAL_CALL(LightDirect_GetShadowSoftness);
+  WIESEL_ADD_INTERNAL_CALL(LightDirect_SetShadowSoftness);
+  WIESEL_ADD_INTERNAL_CALL(LightDirect_GetCastShadows);
+  WIESEL_ADD_INTERNAL_CALL(LightDirect_SetCastShadows);
 
   WIESEL_ADD_INTERNAL_CALL(LightPoint_GetColorR);
   WIESEL_ADD_INTERNAL_CALL(LightPoint_GetColorG);
@@ -3814,6 +4712,9 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Camera_SetNearPlane);
   WIESEL_ADD_INTERNAL_CALL(Camera_GetFarPlane);
   WIESEL_ADD_INTERNAL_CALL(Camera_SetFarPlane);
+  WIESEL_ADD_INTERNAL_CALL(Camera_ViewPointToRay);
+  WIESEL_ADD_INTERNAL_CALL(Camera_ScreenPointToRay);
+  WIESEL_ADD_INTERNAL_CALL(Camera_WorldToScreenPoint);
   WIESEL_ADD_INTERNAL_CALL(Camera_GetEnabled);
   WIESEL_ADD_INTERNAL_CALL(Camera_SetEnabled);
   WIESEL_ADD_INTERNAL_CALL(Camera_GetBgColorR);
@@ -3868,6 +4769,52 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(BillboardRenderer_SetOcclusion);
   WIESEL_ADD_INTERNAL_CALL(BillboardRenderer_GetOccludedAlpha);
   WIESEL_ADD_INTERNAL_CALL(BillboardRenderer_SetOccludedAlpha);
+  WIESEL_ADD_INTERNAL_CALL(MeshRenderer_GetEnabled);
+  WIESEL_ADD_INTERNAL_CALL(MeshRenderer_SetEnabled);
+  WIESEL_ADD_INTERNAL_CALL(MeshRenderer_GetShadows);
+  WIESEL_ADD_INTERNAL_CALL(MeshRenderer_SetShadows);
+  WIESEL_ADD_INTERNAL_CALL(MeshRenderer_GetOverride);
+  WIESEL_ADD_INTERNAL_CALL(MeshRenderer_SetOverride);
+  WIESEL_ADD_INTERNAL_CALL(MeshRenderer_ClearOverride);
+  WIESEL_ADD_INTERNAL_CALL(MeshRenderer_SetMaterial);
+  WIESEL_ADD_INTERNAL_CALL(MeshRenderer_GetMeshIndex);
+  WIESEL_ADD_INTERNAL_CALL(MeshRenderer_SetMesh);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_GetFlag);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_SetFlag);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_GetWidth);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_SetWidth);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_GetGlow);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_SetGlow);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_SetTint);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_GetPointCount);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_GetPoint);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_SetPoint);
+  WIESEL_ADD_INTERNAL_CALL(LineRenderer_SetPoints);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_Play);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_Pause);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_Stop);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_Clear);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_Restart);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_Emit);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetIsEmitting);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetIsPaused);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetIsAlive);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetParticleCount);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetEffect);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_SetEffect);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetPlayOnStart);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_SetPlayOnStart);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetRateScale);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_SetRateScale);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetTintR);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetTintG);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetTintB);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_GetTintA);
+  WIESEL_ADD_INTERNAL_CALL(ParticleEmitter_SetTint);
+  WIESEL_ADD_INTERNAL_CALL(Particles_PlayAt);
+  WIESEL_ADD_INTERNAL_CALL(Particles_EmitAt);
+  WIESEL_ADD_INTERNAL_CALL(Particles_GetDropCount);
+  WIESEL_ADD_INTERNAL_CALL(Particles_ResetDropStats);
 
   // BillboardText
   WIESEL_ADD_INTERNAL_CALL(BillboardText_GetText);
@@ -4032,6 +4979,16 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Files_ReadText);
   WIESEL_ADD_INTERNAL_CALL(Files_Exists);
   WIESEL_ADD_INTERNAL_CALL(Files_GetModifiedTime);
+  WIESEL_ADD_INTERNAL_CALL(Files_WriteText);
+  WIESEL_ADD_INTERNAL_CALL(Trails_Begin);
+  WIESEL_ADD_INTERNAL_CALL(Trails_Append);
+  WIESEL_ADD_INTERNAL_CALL(Trails_Stop);
+  WIESEL_ADD_INTERNAL_CALL(Trails_Clear);
+  WIESEL_ADD_INTERNAL_CALL(Trails_IsAlive);
+  WIESEL_ADD_INTERNAL_CALL(Trails_GetCount);
+  WIESEL_ADD_INTERNAL_CALL(Model_GetNodePose);
+  WIESEL_ADD_INTERNAL_CALL(Entity_GetModelNodePose);
+  WIESEL_ADD_INTERNAL_CALL(Files_Delete);
 }
 
 }  // namespace wiesel

@@ -78,9 +78,16 @@ namespace WieselEngine
             return child.GetComponent<T>();
         }
 
+        /// <summary>
+        /// Puts this entity under another one, or with null takes it off its
+        /// parent. Either way it stays where it is in the world: its local
+        /// position, rotation and scale are rewritten for the new parent.
+        /// </summary>
         public void SetParent(Entity parent)
         {
-            Internals.Entity_SetParent(scenePtr, entityId, parent.Id);
+            // The engine reads the highest id as no entity.
+            ulong parentId = ReferenceEquals(parent, null) ? ulong.MaxValue : parent.Id;
+            Internals.Entity_SetParent(scenePtr, entityId, parentId);
         }
 
         public override bool Equals(object obj)

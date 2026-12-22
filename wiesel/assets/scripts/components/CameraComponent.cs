@@ -65,5 +65,46 @@ namespace WieselEngine
                 Internals.Camera_SetBgColorA(entity.ScenePtr, entity.Id, value.W);
             }
         }
+
+        /// <summary>
+        /// The world ray this camera sees through a point on screen, starting
+        /// on its near plane.
+        /// </summary>
+        /// <remarks>
+        /// The point is in the pixels <see cref="Input.MousePosition"/>
+        /// reports, so <c>ScreenPointToRay(Input.MousePosition)</c> is the ray
+        /// under the cursor, in the editor's game view as well as in a built
+        /// game. Works for both projections. Uses the camera's transform
+        /// as of the last frame, the picture the cursor is over.
+        /// </remarks>
+        public Ray ScreenPointToRay(Vector2f screenPoint)
+        {
+            Internals.Camera_ScreenPointToRay(entity.ScenePtr, entity.Id, screenPoint.X, screenPoint.Y,
+                out float ox, out float oy, out float oz, out float dx, out float dy, out float dz);
+            return new Ray(new Vector3f(ox, oy, oz), new Vector3f(dx, dy, dz));
+        }
+
+        /// <summary>
+        /// The same for a point of the view itself: (0, 0) is its top left
+        /// corner, (1, 1) its bottom right.
+        /// </summary>
+        public Ray ViewportPointToRay(Vector2f viewPoint)
+        {
+            Internals.Camera_ViewPointToRay(entity.ScenePtr, entity.Id, viewPoint.X, viewPoint.Y,
+                out float ox, out float oy, out float oz, out float dx, out float dy, out float dz);
+            return new Ray(new Vector3f(ox, oy, oz), new Vector3f(dx, dy, dz));
+        }
+
+        /// <summary>
+        /// Where a world position shows on screen. X and Y are pixels as in
+        /// <see cref="ScreenPointToRay"/>; Z is the distance in front of the
+        /// camera, negative when the position is behind it.
+        /// </summary>
+        public Vector3f WorldToScreenPoint(Vector3f world)
+        {
+            Internals.Camera_WorldToScreenPoint(entity.ScenePtr, entity.Id, world.X, world.Y, world.Z,
+                out float x, out float y, out float depth);
+            return new Vector3f(x, y, depth);
+        }
     }
 }

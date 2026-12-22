@@ -10,6 +10,8 @@
 
 #include "systems/w_behavior_system.h"
 
+#include "systems/w_transform_system.h"
+
 #include <ranges>
 
 #include "behavior/w_behavior.h"
@@ -24,6 +26,28 @@ void BehaviorSystem::Update(Scene& scene, float delta_time) {
     BehaviorsComponent& component = registry.get<BehaviorsComponent>(entity);
     for (IBehavior*& value : component.behaviors_ | std::views::values) {
       value->OnUpdate(delta_time);
+    }
+  }
+}
+
+// Run headless on a real rig: a bone pose read here is this frame's.
+// TOCHECK: nothing of it has been drawn. Check an entity a script puts on a
+// bone here sits on it without a frame of lag.
+void LateBehaviorSystem::Update(Scene& scene, float delta_time) {
+  PROFILE_ZONE_SCOPED_N("LateBehaviorSystem::Update");
+  entt::registry& registry = scene.GetRegistry();
+  bool any_ran = false;
+  for (const auto& entity : registry.view<BehaviorsComponent>()) {
+    BehaviorsComponent& component = registry.get<BehaviorsComponent>(entity);
+    for (IBehavior*& value : component.behaviors_ | std::views::values) {
+      any_ran = value->OnLateUpdate(delta_time) || any_ran;
+    }
+  }
+  // Transforms were settled before animation. Settle what the scripts just
+  // moved, so it is drawn where they put it.
+  if (any_ran) {
+    if (auto* transforms = scene.GetSystem<TransformSystem>()) {
+      transforms->Update(scene, delta_time);
     }
   }
 }

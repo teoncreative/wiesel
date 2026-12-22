@@ -25,4 +25,19 @@ class BehaviorSystem : public ISystem {
   bool RunOnFirstUpdate() const override { return false; }
 };
 
+// Runs the scripts' OnLateUpdate, after animation has posed the rigs and
+// before cameras and rendering read the scene. What a script moves there is
+// picked up in the same frame.
+class LateBehaviorSystem : public ISystem {
+ public:
+  void Update(Scene& scene, float delta_time) override;
+
+  const char* GetName() const override { return "LateBehavior"; }
+
+  // After Animation (1050), before Camera (1200).
+  int GetPriority() const override { return 1100; }
+
+  bool RunOnFirstUpdate() const override { return false; }
+};
+
 }  // namespace wiesel

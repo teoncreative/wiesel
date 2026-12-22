@@ -217,6 +217,7 @@ class ScriptData {
   friend class ScriptManager;
   friend class ScriptInstance;
   MonoMethod* on_collision_enter_contact_method_ = nullptr;
+  MonoMethod* on_late_update_method_ = nullptr;
   MonoClass* mono_class_;
   MonoMethod* on_update_method_;
   MonoMethod* on_start_method_;
@@ -273,6 +274,9 @@ class ScriptInstance {
 
   void OnStart();
   void OnUpdate(float_t delta_time);
+  // After animation, for scripts that follow this frame's poses. Returns
+  // whether the script has such a method and it ran.
+  bool OnLateUpdate(float_t delta_time);
 
   void ResetStartState() {
     has_started_ = false;
@@ -337,17 +341,14 @@ class ScriptInstance {
   std::map<std::string, std::function<MonoObject*()>> attached_variables_;
 };
 
+struct ComponentType;
+
 struct ScriptManagerProperties {
   bool enable_debugger;
 };
 
 class ScriptManager {
  public:
-  using ComponentGetter = std::function<MonoObject*(Scene*, entt::entity)>;
-  using ComponentChecker = std::function<bool(Scene*, entt::entity)>;
-  using ComponentAdder = std::function<void(Scene*, entt::entity)>;
-  using ComponentRemover = std::function<void(Scene*, entt::entity)>;
-
   ScriptManager() = default;
   ~ScriptManager();
 
@@ -389,6 +390,10 @@ class ScriptManager {
 
   MonoClass* audio_clip_class() { return audio_clip_class_; }
 
+  // A class of the engine's own script assembly (namespace WieselEngine),
+  // null when it does not exist.
+  MonoClass* GetCoreClass(const char* name) const;
+
   MonoClass* font_class() { return font_class_; }
 
   MonoClass* behavior_class() { return behavior_class_; }
@@ -410,11 +415,12 @@ class ScriptManager {
                              const std::string& name);
   std::unique_ptr<ScriptInstance> CreateScriptInstance(MonoBehavior* behavior);
 
+  // Makes a component reachable from scripts under `name`, wrapped by the
+  // given C# class. Whether an entity has it, adding and removing go through
+  // the component registry.
   template <class T>
-  void RegisterComponent(std::string name, ComponentGetter getter,
-                         ComponentChecker checker,
-                         ComponentAdder adder = nullptr,
-                         ComponentRemover remover = nullptr);
+  void RegisterComponent(std::string name,
+                         MonoClass* ScriptManager::* wrapper_class);
 
  private:
   MonoDomain* root_domain_ = nullptr;
@@ -441,6 +447,10 @@ class ScriptManager {
   MonoClass* sprite_animator_class_ = nullptr;
   MonoClass* billboard_renderer_class_ = nullptr;
   MonoClass* billboard_text_class_ = nullptr;
+  MonoClass* particle_emitter_class_ = nullptr;
+  MonoClass* line_renderer_class_ = nullptr;
+  MonoClass* mesh_renderer_class_ = nullptr;
+  MonoClass* skinned_mesh_renderer_class_ = nullptr;
   MonoClass* camera_class_ = nullptr;
   MonoClass* light_direct_class_ = nullptr;
   MonoClass* light_point_class_ = nullptr;
@@ -452,11 +462,13 @@ class ScriptManager {
   MonoClass* audio_clip_class_ = nullptr;
   MonoClass* font_class_ = nullptr;
   MonoMethod* set_handle_method_ = nullptr;
-  std::map<std::string, ComponentGetter> component_getters_;
-  std::map<std::type_index, ComponentGetter> component_getters_by_type_;
-  std::map<std::string, ComponentChecker> component_checkers_;
-  std::map<std::string, ComponentAdder> component_adders_;
-  std::map<std::string, ComponentRemover> component_removers_;
+  struct ScriptComponent {
+    const ComponentType* type = nullptr;
+    MonoClass* ScriptManager::* wrapper_class = nullptr;
+  };
+
+  std::map<std::string, ScriptComponent> script_components_;
+  std::map<entt::id_type, ScriptComponent> script_components_by_type_;
   std::map<std::string, std::shared_ptr<ScriptData>> script_data_;
   std::vector<std::string> script_names_;
   bool enable_debugger_ = false;

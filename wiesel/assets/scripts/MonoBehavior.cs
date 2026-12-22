@@ -30,6 +30,19 @@ namespace WieselEngine
         {
         }
 
+        /// <summary>
+        /// Called every frame after <see cref="OnUpdate"/>, once physics,
+        /// transforms and animation are done and before the frame is drawn.
+        /// </summary>
+        /// <remarks>
+        /// Bone and socket poses read here are this frame's, so this is the
+        /// place to put an entity on a bone or to follow something that
+        /// moved this frame. What is moved here is drawn where it was put.
+        /// </remarks>
+        public virtual void OnLateUpdate(float deltaTime)
+        {
+        }
+
         /// <summary>Called when the script is disabled or the entity is about to be removed.</summary>
         public virtual void OnDisable()
         {

@@ -10,6 +10,8 @@
  *
  * - MonoBehavior.OnStart() - called once when the entity enters the scene
  * - MonoBehavior.OnUpdate(float deltaTime) - called every frame
+ * - MonoBehavior.OnLateUpdate(float deltaTime) - called every frame after
+ *   animation, to follow this frame's bone and socket poses
  * - MonoBehavior.OnFixedUpdate(float fixedDeltaTime) - called at fixed physics rate
  * - MonoBehavior.OnDestroy() - called when the entity is destroyed
  *
@@ -18,14 +20,19 @@
  * Access components via GetComponent<T>() on MonoBehavior or Entity:
  *
  * - TransformComponent - position, rotation, scale
- * - ModelComponent - 3D model rendering
- * - CameraComponent - camera projection and FOV
+ * - MeshRendererComponent, SkinnedMeshRendererComponent - per-entity tint,
+ *   material and mesh of a rendered mesh, and the pose of a named node of
+ *   its model (a socket or bone)
+ * - CameraComponent - camera projection and FOV, the world ray through a
+ *   screen point
  * - RigidBodyComponent - physics body
  * - BoxColliderComponent, SphereColliderComponent - collision shapes
  * - LightDirectComponent, LightPointComponent - lighting
  * - AudioSourceComponent - positional audio
- * - AnimatorComponent - skeletal animation
+ * - AnimatorComponent - skeletal animation, bone poses
  * - SpriteRendererComponent, SpriteAnimatorComponent - 2D sprites
+ * - ParticleEmitterComponent - plays a particle effect at an entity
+ * - LineRendererComponent - a ribbon through points a script moves
  * - UIDocumentComponent - RmlUi documents with data binding
  * - CanvasComponent - UI canvas layout
  *
@@ -34,6 +41,11 @@
  * - Input - keyboard, mouse, gamepad queries
  * - Physics - raycasting and overlap queries
  * - Audio - fire-and-forget sound playback
+ * - Particles - fire-and-forget particle effects, no entity needed
+ * - Trails - trails fed point by point through a handle, for things that
+ *   have no entity of their own
+ * - Files - reads through the virtual file system, writes saves under
+ *   user://
  * - Settings - runtime graphics and audio options
  * - SceneManager - scene loading and transitions
  * - Console - developer console commands

@@ -36,6 +36,8 @@ class IBehavior {
   virtual ~IBehavior() {}
 
   virtual void OnUpdate(float_t delta_time);
+  // After animation and before rendering. Returns whether anything ran.
+  virtual bool OnLateUpdate(float_t /*delta_time*/) { return false; }
   virtual void OnEvent(Event& event);
 
   template <typename T, typename... Args>

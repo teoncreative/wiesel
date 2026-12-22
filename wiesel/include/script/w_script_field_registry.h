@@ -83,6 +83,12 @@ class ScriptFieldTypeRegistry {
                                       const nlohmann::json& value,
                                       Scene* scene);
 
+  // Asset wrapper objects (ParticleEffect, Model, ...): a WieselEngine class
+  // holding an asset handle string. The handle is "" for a null wrapper.
+  static std::string GetAssetHandle(MonoObject* wrapper);
+  static MonoObject* CreateAssetWrapper(const char* class_name,
+                                        const std::string& handle);
+
  private:
   static std::unordered_map<std::string, ScriptFieldTypeDesc>& Registry();
 };

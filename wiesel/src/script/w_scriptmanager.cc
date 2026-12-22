@@ -11,21 +11,25 @@
 #include "script/w_scriptmanager.h"
 
 #include <imgui.h>
+#include <urkern/platform.h>
 #include "asset/w_asset_manager.h"
 #include "audio/w_audio.h"
 #include "behavior/w_behavior.h"
 #include "input/w_input.h"
 #include "mono_wrappers.h"
 #include "networking/w_replication_types.h"
-#include "physics/w_collider.h"
+#include "particles/w_line_renderer.h"
+#include "particles/w_particle_component.h"
 #include "physics/w_character_controller.h"
+#include "physics/w_collider.h"
 #include "physics/w_constraint.h"
 #include "physics/w_physics_world.h"
 #include "physics/w_rigidbody.h"
-#include "rendering/w_mesh.h"
 #include "rendering/w_billboard_renderer.h"
 #include "rendering/w_billboard_text.h"
+#include "rendering/w_mesh.h"
 #include "rendering/w_sprite.h"
+#include "scene/w_component_registry.h"
 #include "scene/w_entity.h"
 #include "scene/w_prefab.h"
 #include "scene/w_scene.h"
@@ -35,7 +39,6 @@
 #include "ui/w_canvas.h"
 #include "ui/w_ui_document.h"
 #include "util/w_logger.h"
-#include <urkern/platform.h>
 #include "w_engine.h"
 
 namespace wiesel {
@@ -260,6 +263,21 @@ void ScriptInstance::OnStart() {
   if (errored_) {
     OnDisable();
   }
+}
+
+bool ScriptInstance::OnLateUpdate(float_t delta_time) {
+  // A script that has not had its first OnUpdate has not started yet.
+  if (errored_ || !has_started_ || !script_data_->on_late_update_method_) {
+    return false;
+  }
+  mono_domain_set(Engine::script_manager().app_domain(), true);
+  void* args[1];
+  args[0] = &delta_time;
+  InvokeSafe(script_data_->on_late_update_method_, handle_, args, &errored_);
+  if (errored_) {
+    OnDisable();
+  }
+  return true;
 }
 
 void ScriptInstance::OnUpdate(float_t delta_time) {
@@ -683,22 +701,23 @@ MonoObject* ScriptManager::CreateCSharpEntity(Scene* scene,
   return obj;
 }
 
+static MonoObject* CreateComponentWrapper(MonoClass* klass, Scene* scene,
+                                          entt::entity entity);
+
 MonoObject* ScriptManager::GetComponentByName(Scene* scene, entt::entity entity,
                                               const std::string& name) {
   if (!scene || entity == entt::null) {
     return nullptr;
   }
   // Check registered engine components first
-  auto checker_it = component_checkers_.find(name);
-  if (checker_it != component_checkers_.end() && checker_it->second) {
-    if (!checker_it->second(scene, entity)) {
+  auto component = script_components_.find(name);
+  if (component != script_components_.end()) {
+    Entity owner{entity, scene};
+    if (!component->second.type->has(owner)) {
       return nullptr;
     }
-  }
-
-  auto getter_it = component_getters_.find(name);
-  if (getter_it != component_getters_.end() && getter_it->second) {
-    return getter_it->second(scene, entity);
+    return CreateComponentWrapper(this->*component->second.wrapper_class, scene,
+                                  entity);
   }
 
   // Fall back to checking MonoBehavior scripts by class name
@@ -719,18 +738,20 @@ MonoObject* ScriptManager::GetComponentByName(Scene* scene, entt::entity entity,
 template <class T>
 MonoObject* ScriptManager::GetComponent(wiesel::Scene* scene,
                                         entt::entity entity) {
-  auto& fn = component_getters_by_type_[std::type_index(typeid(T))];
-  if (fn == nullptr) {
+  auto component = script_components_by_type_.find(entt::type_hash<T>::value());
+  if (component == script_components_by_type_.end()) {
     return nullptr;
   }
-  return fn(scene, entity);
+  return CreateComponentWrapper(this->*component->second.wrapper_class, scene,
+                                entity);
 }
 
 bool ScriptManager::HasComponentByName(Scene* scene, entt::entity entity,
                                        const std::string& name) {
-  auto checker_it = component_checkers_.find(name);
-  if (checker_it != component_checkers_.end() && checker_it->second) {
-    return checker_it->second(scene, entity);
+  auto component = script_components_.find(name);
+  if (component != script_components_.end()) {
+    Entity owner{entity, scene};
+    return component->second.type->has(owner);
   }
 
   // Check MonoBehavior scripts by class name
@@ -1070,6 +1091,11 @@ void ScriptManager::LoadCoreDll() {
       core_assembly_image_, "WieselEngine", "BillboardRendererComponent");
   billboard_text_class_ = mono_class_from_name(
       core_assembly_image_, "WieselEngine", "BillboardTextComponent");
+  particle_emitter_class_ = mono_class_from_name(
+      core_assembly_image_, "WieselEngine", "ParticleEmitterComponent");
+  line_renderer_class_ = GetCoreClass("LineRendererComponent");
+  mesh_renderer_class_ = GetCoreClass("MeshRendererComponent");
+  skinned_mesh_renderer_class_ = GetCoreClass("SkinnedMeshRendererComponent");
   camera_class_ = mono_class_from_name(core_assembly_image_, "WieselEngine",
                                        "CameraComponent");
   light_direct_class_ = mono_class_from_name(
@@ -1223,6 +1249,8 @@ bool ScriptManager::LoadAppDll(const std::string& dll_path) {
 
     // The contact-carrying OnCollisionEnter overload. Distinguished from the
     // one-argument version by arity, which is how methods are resolved here.
+    script_data->on_late_update_method_ =
+        mono_class_get_method_from_name(klass, "OnLateUpdate", 1);
     script_data->on_collision_enter_contact_method_ =
         mono_class_get_method_from_name(klass, "OnCollisionEnter", 4);
 
@@ -1319,224 +1347,115 @@ static MonoObject* CreateComponentWrapper(MonoClass* klass, Scene* scene,
 
 void ScriptManager::RegisterComponents() {
   PROFILE_ZONE_SCOPED_N("ScriptManager::RegisterComponents");
-  component_getters_.clear();
-  component_checkers_.clear();
-  component_adders_.clear();
-  component_removers_.clear();
+  script_components_.clear();
+  script_components_by_type_.clear();
 
-  RegisterComponent<TagComponent>(
-      "TagComponent",
-      [this](Scene* scene, entt::entity entity) -> MonoObject* {
-        return CreateComponentWrapper(tag_component_class_, scene, entity);
-      },
-      [](Scene* scene, entt::entity entity) -> bool {
-        return scene->HasComponent<TagComponent>(entity);
-      });
+  RegisterComponent<TagComponent>("TagComponent",
+                                  &ScriptManager::tag_component_class_);
 
   RegisterComponent<TransformComponent>(
-      "TransformComponent",
-      [this](Scene* scene, entt::entity entity) -> MonoObject* {
-        return CreateComponentWrapper(transform_component_class_, scene,
-                                      entity);
-      },
-      [](Scene* scene, entt::entity entity) -> bool {
-        return scene->HasComponent<TransformComponent>(entity);
-      });
+      "TransformComponent", &ScriptManager::transform_component_class_);
 
-  RegisterComponent<BoxColliderComponent>(
-      "BoxColliderComponent",
-      [this](Scene* scene, entt::entity entity) -> MonoObject* {
-        return CreateComponentWrapper(box_collider_class_, scene, entity);
-      },
-      [](Scene* scene, entt::entity entity) -> bool {
-        return scene->HasComponent<BoxColliderComponent>(entity);
-      });
+  RegisterComponent<BoxColliderComponent>("BoxColliderComponent",
+                                          &ScriptManager::box_collider_class_);
 
   RegisterComponent<SphereColliderComponent>(
-      "SphereColliderComponent",
-      [this](Scene* scene, entt::entity entity) -> MonoObject* {
-        return CreateComponentWrapper(sphere_collider_class_, scene, entity);
-      },
-      [](Scene* scene, entt::entity entity) -> bool {
-        return scene->HasComponent<SphereColliderComponent>(entity);
-      });
+      "SphereColliderComponent", &ScriptManager::sphere_collider_class_);
 
   RegisterComponent<CapsuleColliderComponent>(
-      "CapsuleColliderComponent",
-      [this](Scene* scene, entt::entity entity) -> MonoObject* {
-        return CreateComponentWrapper(capsule_collider_class_, scene, entity);
-      },
-      [](Scene* scene, entt::entity entity) -> bool {
-        return scene->HasComponent<CapsuleColliderComponent>(entity);
-      });
+      "CapsuleColliderComponent", &ScriptManager::capsule_collider_class_);
 
   RegisterComponent<CharacterControllerComponent>(
       "CharacterControllerComponent",
-      [this](Scene* scene, entt::entity entity) -> MonoObject* {
-        return CreateComponentWrapper(character_controller_class_, scene,
-                                      entity);
-      },
-      [](Scene* scene, entt::entity entity) -> bool {
-        return scene->HasComponent<CharacterControllerComponent>(entity);
-      });
+      &ScriptManager::character_controller_class_);
 
-  RegisterComponent<ConstraintComponent>(
-      "ConstraintComponent",
-      [this](Scene* scene, entt::entity entity) -> MonoObject* {
-        return CreateComponentWrapper(constraint_class_, scene, entity);
-      },
-      [](Scene* scene, entt::entity entity) -> bool {
-        return scene->HasComponent<ConstraintComponent>(entity);
-      });
+  RegisterComponent<ConstraintComponent>("ConstraintComponent",
+                                         &ScriptManager::constraint_class_);
 
-  RegisterComponent<RigidBodyComponent>(
-      "RigidBodyComponent",
-      [this](Scene* scene, entt::entity entity) -> MonoObject* {
-        return CreateComponentWrapper(rigidbody_class_, scene, entity);
-      },
-      [](Scene* scene, entt::entity entity) -> bool {
-        return scene->HasComponent<RigidBodyComponent>(entity);
-      });
+  RegisterComponent<RigidBodyComponent>("RigidBodyComponent",
+                                        &ScriptManager::rigidbody_class_);
 
   RegisterComponent<RectangleTransformComponent>(
-      "RectTransformComponent",
-      [this](Scene* scene, entt::entity entity) -> MonoObject* {
-        return CreateComponentWrapper(rect_transform_class_, scene, entity);
-      },
-      [](Scene* scene, entt::entity entity) -> bool {
-        return scene->HasComponent<RectangleTransformComponent>(entity);
-      });
+      "RectTransformComponent", &ScriptManager::rect_transform_class_);
 
-  RegisterComponent<CanvasComponent>(
-      "CanvasComponent",
-      [this](Scene* scene, entt::entity entity) -> MonoObject* {
-        return CreateComponentWrapper(canvas_component_class_, scene, entity);
-      },
-      [](Scene* scene, entt::entity entity) -> bool {
-        return scene->HasComponent<CanvasComponent>(entity);
-      });
+  RegisterComponent<CanvasComponent>("CanvasComponent",
+                                     &ScriptManager::canvas_component_class_);
 
   if (animator_component_class_) {
     RegisterComponent<AnimatorComponent>(
-        "AnimatorComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(animator_component_class_, scene,
-                                        entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<AnimatorComponent>(entity);
-        });
+        "AnimatorComponent", &ScriptManager::animator_component_class_);
   }
 
   if (audio_source_class_) {
     RegisterComponent<AudioSourceComponent>(
-        "AudioSourceComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(audio_source_class_, scene, entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<AudioSourceComponent>(entity);
-        });
+        "AudioSourceComponent", &ScriptManager::audio_source_class_);
   }
 
   if (camera_class_) {
-    RegisterComponent<CameraComponent>(
-        "CameraComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(camera_class_, scene, entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<CameraComponent>(entity);
-        });
+    RegisterComponent<CameraComponent>("CameraComponent",
+                                       &ScriptManager::camera_class_);
   }
 
   if (light_direct_class_) {
     RegisterComponent<LightDirectComponent>(
-        "LightDirectComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(light_direct_class_, scene, entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<LightDirectComponent>(entity);
-        });
+        "LightDirectComponent", &ScriptManager::light_direct_class_);
   }
 
   if (light_point_class_) {
-    RegisterComponent<LightPointComponent>(
-        "LightPointComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(light_point_class_, scene, entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<LightPointComponent>(entity);
-        });
+    RegisterComponent<LightPointComponent>("LightPointComponent",
+                                           &ScriptManager::light_point_class_);
   }
 
   if (sprite_renderer_class_) {
     RegisterComponent<SpriteRendererComponent>(
-        "SpriteRendererComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(sprite_renderer_class_, scene, entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<SpriteRendererComponent>(entity);
-        });
+        "SpriteRendererComponent", &ScriptManager::sprite_renderer_class_);
   }
 
   if (billboard_renderer_class_) {
     RegisterComponent<BillboardRendererComponent>(
         "BillboardRendererComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(billboard_renderer_class_, scene,
-                                        entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<BillboardRendererComponent>(entity);
-        });
+        &ScriptManager::billboard_renderer_class_);
+  }
+
+  if (line_renderer_class_) {
+    RegisterComponent<LineRendererComponent>(
+        "LineRendererComponent", &ScriptManager::line_renderer_class_);
+  }
+
+  if (mesh_renderer_class_) {
+    RegisterComponent<MeshRendererComponent>(
+        "MeshRendererComponent", &ScriptManager::mesh_renderer_class_);
+  }
+
+  if (skinned_mesh_renderer_class_) {
+    RegisterComponent<SkinnedMeshRendererComponent>(
+        "SkinnedMeshRendererComponent",
+        &ScriptManager::skinned_mesh_renderer_class_);
+  }
+
+  if (particle_emitter_class_) {
+    RegisterComponent<ParticleEmitterComponent>(
+        "ParticleEmitterComponent", &ScriptManager::particle_emitter_class_);
   }
 
   if (billboard_text_class_) {
     RegisterComponent<BillboardTextComponent>(
-        "BillboardTextComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(billboard_text_class_, scene, entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<BillboardTextComponent>(entity);
-        });
+        "BillboardTextComponent", &ScriptManager::billboard_text_class_);
   }
 
   if (sprite_animator_class_) {
     RegisterComponent<AnimatorComponent>(
-        "AnimatorComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(sprite_animator_class_, scene, entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<AnimatorComponent>(entity);
-        });
+        "AnimatorComponent", &ScriptManager::sprite_animator_class_);
   }
 
   if (ui_document_class_) {
-    RegisterComponent<UIDocumentComponent>(
-        "UIDocumentComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(ui_document_class_, scene, entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<UIDocumentComponent>(entity);
-        });
+    RegisterComponent<UIDocumentComponent>("UIDocumentComponent",
+                                           &ScriptManager::ui_document_class_);
   }
 
   if (network_identity_class_) {
     RegisterComponent<NetworkIdentityComponent>(
-        "NetworkIdentityComponent",
-        [this](Scene* scene, entt::entity entity) -> MonoObject* {
-          return CreateComponentWrapper(network_identity_class_, scene, entity);
-        },
-        [](Scene* scene, entt::entity entity) -> bool {
-          return scene->HasComponent<NetworkIdentityComponent>(entity);
-        });
+        "NetworkIdentityComponent", &ScriptManager::network_identity_class_);
   }
 }
 
@@ -1549,49 +1468,45 @@ std::unique_ptr<ScriptInstance> ScriptManager::CreateScriptInstance(
   return std::make_unique<ScriptInstance>(data, behavior);
 }
 
+MonoClass* ScriptManager::GetCoreClass(const char* name) const {
+  if (!core_assembly_image_) {
+    return nullptr;
+  }
+  return mono_class_from_name(core_assembly_image_, "WieselEngine", name);
+}
+
 template <class T>
-void ScriptManager::RegisterComponent(std::string name, ComponentGetter getter,
-                                      ComponentChecker checker,
-                                      ComponentAdder adder,
-                                      ComponentRemover remover) {
-  component_getters_.insert(std::pair(name, getter));
-  component_getters_by_type_.insert(
-      std::pair(std::type_index(typeid(T)), getter));
-  component_checkers_.insert(std::pair(name, checker));
-
-  // Auto-generate adder/remover from template type if not provided
-  if (!adder) {
-    adder = [](Scene* scene, entt::entity entity) {
-      if (!scene->HasComponent<T>(entity)) {
-        scene->GetRegistry().emplace<T>(entity);
-      }
-    };
+void ScriptManager::RegisterComponent(
+    std::string name, MonoClass* ScriptManager::* wrapper_class) {
+  const ComponentType* type = ComponentRegistry::Find<T>();
+  if (!type) {
+    LOG_ERROR("Script component {} is not in the component registry", name);
+    return;
   }
-  component_adders_.insert(std::pair(name, adder));
-
-  if (!remover) {
-    remover = [](Scene* scene, entt::entity entity) {
-      if (scene->HasComponent<T>(entity)) {
-        scene->GetRegistry().remove<T>(entity);
-      }
-    };
-  }
-  component_removers_.insert(std::pair(name, remover));
+  ScriptComponent component{type, wrapper_class};
+  script_components_.insert(std::pair(std::move(name), component));
+  script_components_by_type_.insert(std::pair(type->type_id, component));
 }
 
 void ScriptManager::AddComponentByName(Scene* scene, entt::entity entity,
                                        const std::string& name) {
-  auto it = component_adders_.find(name);
-  if (it != component_adders_.end() && it->second) {
-    it->second(scene, entity);
+  auto it = script_components_.find(name);
+  if (it == script_components_.end()) {
+    return;
+  }
+  Entity owner{entity, scene};
+  if (!it->second.type->has(owner)) {
+    it->second.type->add(owner);
   }
 }
 
 void ScriptManager::RemoveComponentByName(Scene* scene, entt::entity entity,
                                           const std::string& name) {
-  auto it = component_removers_.find(name);
-  if (it != component_removers_.end() && it->second) {
-    it->second(scene, entity);
+  auto it = script_components_.find(name);
+  if (it == script_components_.end() || it->second.type->always_present) {
+    return;
   }
+  Entity owner{entity, scene};
+  it->second.type->remove(owner);
 }
 }  // namespace wiesel

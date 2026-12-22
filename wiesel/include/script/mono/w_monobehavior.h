@@ -26,6 +26,7 @@ class MonoBehavior : public IBehavior {
   ~MonoBehavior() override;
 
   void OnUpdate(float_t delta_time) override;
+  bool OnLateUpdate(float_t delta_time) override;
   void OnEvent(Event& event) override;
 
   template <class T>
