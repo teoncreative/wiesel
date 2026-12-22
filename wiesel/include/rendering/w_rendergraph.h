@@ -61,6 +61,16 @@ struct RGTextureDesc {
   bool sampled = true;
 };
 
+// A color target a pass draws at the frame's sample count, and what later
+// passes sample of it: its single sampled resolve under MSAA, otherwise the
+// target itself.
+struct RGColorTarget {
+  RGResource color;
+  RGResource resolve;
+
+  bool IsValid() const { return color.IsValid(); }
+};
+
 // Internal: tracks a resource across the graph
 struct RGResourceData {
   std::string name;
@@ -136,8 +146,19 @@ class RenderGraph {
       const std::string& name, std::shared_ptr<AttachmentTexture> texture,
       VkImageLayout initial_layout = VK_IMAGE_LAYOUT_UNDEFINED);
 
+  // Imports a color target and its resolve, named "<name>Resolve". Without
+  // MSAA the two are one texture and the target is its own resolve.
+  RGColorTarget ImportColor(const std::string& name,
+                            std::shared_ptr<AttachmentTexture> color,
+                            std::shared_ptr<AttachmentTexture> resolve);
+
   // Declare a transient resource (created by graph during Compile)
   RGResource DeclareTransient(const RGTextureDesc& desc);
+  // Declares a transient color target at `samples`. When that is
+  // multisampled it gets a resolve named "<name>_resolve".
+  RGColorTarget DeclareTransientColor(const std::string& name, uint32_t width,
+                                      uint32_t height, VkFormat format,
+                                      SamplingMode samples);
 
   // Add a render pass. Returns the pass index for further configuration.
   uint32_t AddPass(const std::string& name, RGExecuteFn execute);
@@ -157,6 +178,8 @@ class RenderGraph {
   // Color + MSAA resolve target paired in a single call. Resolve RGResource
   // must resolve to a 1-sample texture of the same format as `resource`.
   void PassWritesColor(uint32_t pass, RGResource resource, RGResource resolve);
+  // The target, resolved at the end of the pass when it has a resolve.
+  void PassWritesColor(uint32_t pass, const RGColorTarget& target);
   void PassWritesDepth(uint32_t pass, RGResource resource);
   // Depth output that preserves existing contents (loadOp = LOAD). Use for
   // lighting / forward-transparency that read the geometry pass's depth.

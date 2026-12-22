@@ -11,6 +11,7 @@
 #include "rendering/features/w_billboard_feature.h"
 #include "asset/w_asset_manager.h"
 #include "asset/w_asset_properties.h"
+#include "particles/w_particle_component.h"
 #include "rendering/w_billboard_renderer.h"
 #include "rendering/w_billboard_text.h"
 #include "rendering/w_camera.h"
@@ -188,6 +189,8 @@ BillboardFeature::BillboardFeature(std::shared_ptr<Renderer> renderer)
   LoadIconTexture("camera", "engine://textures/billboard/camera_icon.png");
   LoadIconTexture("point_light",
                   "engine://textures/billboard/point_light_icon.png");
+  LoadIconTexture("particle_emitter",
+                  "engine://textures/billboard/particle_icon.png");
 }
 
 void BillboardFeature::LoadIconTexture(const std::string& name,
@@ -264,7 +267,7 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
   auto quad_ib = quad_ib_;
   BillboardFeature* self = this;
   bool show_editor_icons =
-      ctx.is_external && renderer_->options().show_billboards;
+      ctx.is_external && ctx.show_icons && renderer_->options().show_billboards;
 
   // Get icon descriptors (captured by lambda)
   auto camera_icon_it = icon_descriptors_.find("camera");
@@ -278,6 +281,11 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
           ? point_light_icon_it->second
           : nullptr;
 
+  auto particle_icon_it = icon_descriptors_.find("particle_emitter");
+  std::shared_ptr<DescriptorSet> particle_icon_desc =
+      particle_icon_it != icon_descriptors_.end() ? particle_icon_it->second
+                                                  : nullptr;
+
   glm::mat4 vp = ctx.camera.projection * ctx.camera.view_matrix;
   glm::vec3 cam_pos = ctx.camera.inv_view_matrix[3];
   float fov = ctx.camera.field_of_view;
@@ -290,54 +298,17 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
   glm::vec3 cam_right = glm::vec3(view[0][0], view[1][0], view[2][0]);
   glm::vec3 cam_up = glm::vec3(view[0][1], view[1][1], view[2][1]);
 
-  // Transient draw targets. With MSAA we declare both the MSAA color/entity
-  // and the resolved single-sample versions; without MSAA, resolves alias
-  // the MSAA textures.
+  // Transient draw targets, each with its resolve under MSAA.
   SamplingMode msaa = renderer_->options().msaa_mode;
-  bool use_msaa = msaa > SamplingMode::DISABLED;
   uint32_t rw = static_cast<uint32_t>(ctx.viewport_size.x);
   uint32_t rh = static_cast<uint32_t>(ctx.viewport_size.y);
 
-  RGResource billboard_color = graph.DeclareTransient(RGTextureDesc{
-      .name = "billboard.color",
-      .width = rw,
-      .height = rh,
-      .format = renderer_->GetSwapChainImageFormat(),
-      .samples = msaa,
-      .type = AttachmentTextureType::Offscreen,
-      .layer_count = 1,
-      .sampled = !use_msaa});
-  RGResource billboard_entity = graph.DeclareTransient(RGTextureDesc{
-      .name = "billboard.entity_id",
-      .width = rw,
-      .height = rh,
-      .format = VK_FORMAT_R32_UINT,
-      .samples = msaa,
-      .type = AttachmentTextureType::Offscreen,
-      .layer_count = 1,
-      .sampled = !use_msaa});
-  RGResource billboard_out =
-      use_msaa ? graph.DeclareTransient(RGTextureDesc{
-                     .name = "billboard.color_resolve",
-                     .width = rw,
-                     .height = rh,
-                     .format = renderer_->GetSwapChainImageFormat(),
-                     .samples = SamplingMode::DISABLED,
-                     .type = AttachmentTextureType::Resolve,
-                     .layer_count = 1,
-                     .sampled = true})
-               : billboard_color;
-  RGResource billboard_entity_id =
-      use_msaa ? graph.DeclareTransient(RGTextureDesc{
-                     .name = "billboard.entity_id_resolve",
-                     .width = rw,
-                     .height = rh,
-                     .format = VK_FORMAT_R32_UINT,
-                     .samples = SamplingMode::DISABLED,
-                     .type = AttachmentTextureType::Resolve,
-                     .layer_count = 1,
-                     .sampled = true})
-               : billboard_entity;
+  RGColorTarget billboard_color = graph.DeclareTransientColor(
+      "billboard.color", rw, rh, renderer_->GetSwapChainImageFormat(), msaa);
+  RGColorTarget billboard_entity = graph.DeclareTransientColor(
+      "billboard.entity_id", rw, rh, VK_FORMAT_R32_UINT, msaa);
+  RGResource billboard_out = billboard_color.resolve;
+  RGResource billboard_entity_id = billboard_entity.resolve;
 
   // Depth is loaded from the geometry pass
   RGResource billboard_depth = graph.ImportTexture(
@@ -353,7 +324,7 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
        text_pipeline_occluded = text_pipeline_occluded_,
        text_push_constant = text_push_constant_, &scenes, renderer, self, vp,
        cam_pos, cam_right, cam_up, fov, is_ortho, ortho_size, viewport, quad_vb,
-       quad_ib, camera_icon_desc, point_light_icon_desc,
+       quad_ib, camera_icon_desc, point_light_icon_desc, particle_icon_desc,
        show_editor_icons](VkCommandBuffer cmd) {
         VkBuffer vb_handle = quad_vb->buffer_handle_;
         VkDeviceSize vb_offset = 0;
@@ -578,6 +549,14 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
                 draw_icon(scene.GetComponent<TransformComponent>(entity)
                               .GetWorldPosition(),
                           point_light_icon_desc, encode_id(entity));
+              });
+          // Particles stay out of the pick buffer, so the icon is what makes
+          // an emitter clickable in the viewport.
+          scenes.ForEach<ParticleEmitterComponent, TransformComponent>(
+              [&](Scene& scene, entt::entity entity) {
+                draw_icon(scene.GetComponent<TransformComponent>(entity)
+                              .GetWorldPosition(),
+                          particle_icon_desc, encode_id(entity));
               });
         }
         for (auto& e : entries) {
@@ -826,13 +805,8 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
         }
       });
 
-  if (use_msaa) {
-    graph.PassWritesColor(draw_pass, billboard_color, billboard_out);
-    graph.PassWritesColor(draw_pass, billboard_entity, billboard_entity_id);
-  } else {
-    graph.PassWritesColor(draw_pass, billboard_color);
-    graph.PassWritesColor(draw_pass, billboard_entity);
-  }
+  graph.PassWritesColor(draw_pass, billboard_color);
+  graph.PassWritesColor(draw_pass, billboard_entity);
   graph.PassWritesDepthLoad(draw_pass, billboard_depth);
   graph.SetPassViewport(draw_pass, ctx.viewport_size);
   graph.SetPassClearColor(draw_pass, {0, 0, 0, 0});

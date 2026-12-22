@@ -49,34 +49,9 @@ void GridFeature::SetupResources(RenderContext& ctx) {
   PROFILE_ZONE_SCOPED_N("GridFeature::SetupResources");
   auto& pool = ctx.resources;
   auto& renderer = *renderer_;
-  uint32_t rw = static_cast<uint32_t>(ctx.viewport_size.x);
-  uint32_t rh = static_cast<uint32_t>(ctx.viewport_size.y);
-  SamplingMode msaa = renderer.options().msaa_mode;
-  bool use_msaa = msaa > SamplingMode::DISABLED;
-
-  pool.SetTexture("grid.color",
-                  renderer.CreateAttachmentTexture(
-                      {rw, rh, AttachmentTextureType::Offscreen, 1,
-                       renderer.GetSwapChainImageFormat(), msaa, true}));
-
-  if (use_msaa) {
-    pool.SetTexture("grid.color_resolve",
-                    renderer.CreateAttachmentTexture(
-                        {rw, rh, AttachmentTextureType::Resolve, 1,
-                         renderer.GetSwapChainImageFormat(),
-                         SamplingMode::DISABLED, true}));
-  } else {
-    pool.SetTexture("grid.color_resolve", pool.GetTexture("grid.color"));
-  }
-
-  // Grid output descriptor for composite
-  auto output_desc = std::make_shared<DescriptorSet>();
-  output_desc->SetLayout(renderer.GetDescriptorLayout("Present"));
-  output_desc->AddCombinedImageSampler(
-      0, pool.GetTexture("grid.color_resolve")->image_views_[0],
-      renderer.GetDefaultLinearSampler());
-  output_desc->Bake();
-  pool.SetDescriptor("grid.output", output_desc);
+  // "grid.output" is what composite lays over the scene.
+  SetupColorLayer(pool, renderer, "grid", ctx.viewport_size,
+                  renderer.options().msaa_mode);
 
   // Grid UBO
   pool.SetBuffer("grid.ubo", renderer.CreateUniformBuffer(
@@ -101,15 +76,10 @@ void GridFeature::AddPasses(RenderGraph& graph,
   auto* pool = &ctx.resources;
   auto renderer = renderer_;
   auto pipeline = pipeline_;
-  SamplingMode msaa = renderer_->options().msaa_mode;
-  bool use_msaa = msaa > SamplingMode::DISABLED;
 
-  RGResource grid_color =
-      graph.ImportTexture("GridColor", pool->GetTexture("grid.color"));
-  RGResource grid_resolve =
-      use_msaa ? graph.ImportTexture("GridOut",
-                                     pool->GetTexture("grid.color_resolve"))
-               : grid_color;
+  RGColorTarget grid_color =
+      graph.ImportColor("GridColor", pool->GetTexture("grid.color"),
+                        pool->GetTexture("grid.color_resolve"));
   RGResource grid_depth = graph.ImportTexture(
       "GridDepth", pool->GetTexture("geometry.depth_stencil"));
 
@@ -133,11 +103,7 @@ void GridFeature::AddPasses(RenderGraph& graph,
         renderer->DrawFullscreen(pipeline, {pool->GetDescriptor("grid.draw")});
       });
 
-  if (use_msaa) {
-    graph.PassWritesColor(pass, grid_color, grid_resolve);
-  } else {
-    graph.PassWritesColor(pass, grid_color);
-  }
+  graph.PassWritesColor(pass, grid_color);
   graph.PassWritesDepthLoad(pass, grid_depth);
   if (lighting_out.IsValid()) {
     graph.PassReadsTexture(pass, lighting_out);
@@ -145,7 +111,7 @@ void GridFeature::AddPasses(RenderGraph& graph,
   graph.SetPassViewport(pass, ctx.viewport_size);
   graph.SetPassClearColor(pass, {0, 0, 0, 0});
 
-  registry.Register("GridOut", grid_resolve);
+  registry.Register("GridOut", grid_color.resolve);
 }
 
 bool GridFeature::IsEnabled(const RenderContext& ctx) const {

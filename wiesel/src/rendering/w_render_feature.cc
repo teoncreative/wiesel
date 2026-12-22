@@ -15,6 +15,47 @@
 
 namespace wiesel {
 
+// TOCHECK: not run on a GPU. Every pass that draws at the frame's sample
+// count sets up its pool targets here; a frame without MSAA should look as
+// it did. Under MSAA the G-buffer's and the grid's multisampled images were
+// created as sampled before, which nothing made use of: check the lit
+// scene, the grid and picking in the editor viewport there.
+void SetupColorTarget(CameraResourcePool& pool, Renderer& renderer,
+                      const std::string& name, glm::vec2 size, VkFormat format,
+                      SamplingMode samples) {
+  uint32_t width = static_cast<uint32_t>(size.x);
+  uint32_t height = static_cast<uint32_t>(size.y);
+  bool multisampled = samples > SamplingMode::DISABLED;
+
+  // A multisampled image is only ever resolved, never sampled.
+  auto color = renderer.CreateAttachmentTexture(
+      {width, height, AttachmentTextureType::Offscreen, 1, format, samples,
+       !multisampled});
+  auto resolve = color;
+  if (multisampled) {
+    resolve = renderer.CreateAttachmentTexture(
+        {width, height, AttachmentTextureType::Resolve, 1, format,
+         SamplingMode::DISABLED, true});
+  }
+  pool.SetTexture(name, color);
+  pool.SetTexture(name + "_resolve", resolve);
+}
+
+void SetupColorLayer(CameraResourcePool& pool, Renderer& renderer,
+                     const std::string& name, glm::vec2 size,
+                     SamplingMode samples) {
+  SetupColorTarget(pool, renderer, name + ".color", size,
+                   renderer.GetSwapChainImageFormat(), samples);
+
+  auto output = std::make_shared<DescriptorSet>();
+  output->SetLayout(renderer.GetDescriptorLayout("Present"));
+  output->AddCombinedImageSampler(
+      0, pool.GetTexture(name + ".color_resolve")->image_views_[0],
+      renderer.GetDefaultLinearSampler());
+  output->Bake();
+  pool.SetDescriptor(name + ".output", output);
+}
+
 void CameraResourcePool::SetTexture(const std::string& name,
                                     std::shared_ptr<AttachmentTexture> tex) {
   textures_[name] = std::move(tex);

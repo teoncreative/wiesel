@@ -555,32 +555,14 @@ void DebugColliderFeature::AddPasses(RenderGraph& graph,
   }
   std::vector<CachedDebugData>& mesh_data = mesh_collider_cache_;
 
-  // Transient wireframe output (color + optional MSAA resolve).
-  SamplingMode msaa = renderer_->options().msaa_mode;
-  bool use_msaa = msaa > SamplingMode::DISABLED;
+  // Transient wireframe output, with its resolve under MSAA.
   uint32_t rw = static_cast<uint32_t>(ctx.viewport_size.x);
   uint32_t rh = static_cast<uint32_t>(ctx.viewport_size.y);
 
-  RGResource debug_color = graph.DeclareTransient(RGTextureDesc{
-      .name = "debug_collider.color",
-      .width = rw,
-      .height = rh,
-      .format = renderer_->GetSwapChainImageFormat(),
-      .samples = msaa,
-      .type = AttachmentTextureType::Offscreen,
-      .layer_count = 1,
-      .sampled = !use_msaa});
-  RGResource debug_out =
-      use_msaa ? graph.DeclareTransient(RGTextureDesc{
-                     .name = "debug_collider.color_resolve",
-                     .width = rw,
-                     .height = rh,
-                     .format = renderer_->GetSwapChainImageFormat(),
-                     .samples = SamplingMode::DISABLED,
-                     .type = AttachmentTextureType::Resolve,
-                     .layer_count = 1,
-                     .sampled = true})
-               : debug_color;
+  RGColorTarget debug_color = graph.DeclareTransientColor(
+      "debug_collider.color", rw, rh, renderer_->GetSwapChainImageFormat(),
+      renderer_->options().msaa_mode);
+  RGResource debug_out = debug_color.resolve;
 
   // Wireframe draw pass
   auto no_depth_pipe = no_depth_pipeline_;
@@ -935,11 +917,7 @@ void DebugColliderFeature::AddPasses(RenderGraph& graph,
         }
       });
 
-  if (use_msaa) {
-    graph.PassWritesColor(draw_pass, debug_color, debug_out);
-  } else {
-    graph.PassWritesColor(draw_pass, debug_color);
-  }
+  graph.PassWritesColor(draw_pass, debug_color);
   graph.PassWritesDepthLoad(draw_pass, debug_depth);
   graph.SetPassViewport(draw_pass, ctx.viewport_size);
   graph.SetPassClearColor(draw_pass, {0, 0, 0, 0});

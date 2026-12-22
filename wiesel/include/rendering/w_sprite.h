@@ -38,7 +38,6 @@ struct SpriteGpuData {
 
 // Displays a single .wsprite asset.
 WCLASS()
-
 class SpriteRendererComponent {
  public:
   friend class Renderer;

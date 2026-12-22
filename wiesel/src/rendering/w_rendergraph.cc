@@ -76,6 +76,22 @@ RGResource RenderGraph::ImportTexture(
   return handle;
 }
 
+// TOCHECK: ImportColor, DeclareTransientColor and the RGColorTarget write
+// have not run on a GPU. Every pass that draws at the frame's sample count
+// declares its targets through them, so a frame should look as it did before
+// they existed, with and without MSAA.
+RGColorTarget RenderGraph::ImportColor(
+    const std::string& name, std::shared_ptr<AttachmentTexture> color,
+    std::shared_ptr<AttachmentTexture> resolve) {
+  bool has_resolve = resolve && resolve != color;
+  RGColorTarget target;
+  target.color = ImportTexture(name, std::move(color));
+  target.resolve = has_resolve
+                       ? ImportTexture(name + "Resolve", std::move(resolve))
+                       : target.color;
+  return target;
+}
+
 RGResource RenderGraph::DeclareTransient(const RGTextureDesc& desc) {
   RGResource handle;
   handle.index = static_cast<uint32_t>(resources_.size());
@@ -90,6 +106,34 @@ RGResource RenderGraph::DeclareTransient(const RGTextureDesc& desc) {
 
   compiled_ = false;
   return handle;
+}
+
+RGColorTarget RenderGraph::DeclareTransientColor(const std::string& name,
+                                                 uint32_t width,
+                                                 uint32_t height,
+                                                 VkFormat format,
+                                                 SamplingMode samples) {
+  bool multisampled = samples > SamplingMode::DISABLED;
+  RGTextureDesc desc{.name = name,
+                     .width = width,
+                     .height = height,
+                     .format = format,
+                     .samples = samples,
+                     .type = AttachmentTextureType::Offscreen,
+                     .layer_count = 1,
+                     // A multisampled image is only ever resolved.
+                     .sampled = !multisampled};
+  RGColorTarget target;
+  target.color = DeclareTransient(desc);
+  target.resolve = target.color;
+  if (multisampled) {
+    desc.name = name + "_resolve";
+    desc.samples = SamplingMode::DISABLED;
+    desc.type = AttachmentTextureType::Resolve;
+    desc.sampled = true;
+    target.resolve = DeclareTransient(desc);
+  }
+  return target;
 }
 
 uint32_t RenderGraph::AddPass(const std::string& name, RGExecuteFn execute) {
@@ -143,6 +187,14 @@ void RenderGraph::PassWritesColor(uint32_t pass, RGResource resource,
         {resolve, RGAccess::ColorAttachmentWrite, true});
   }
   compiled_ = false;
+}
+
+void RenderGraph::PassWritesColor(uint32_t pass, const RGColorTarget& target) {
+  if (target.resolve.IsValid() && !(target.resolve == target.color)) {
+    PassWritesColor(pass, target.color, target.resolve);
+  } else {
+    PassWritesColor(pass, target.color);
+  }
 }
 
 void RenderGraph::PassWritesDepth(uint32_t pass, RGResource resource) {

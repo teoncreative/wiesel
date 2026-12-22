@@ -41,49 +41,32 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
   PROFILE_ZONE_SCOPED_N("CompositeFeature::AddPasses");
   auto* pool = &ctx.resources;
   auto renderer = renderer_;
-  SamplingMode msaa = renderer->options().msaa_mode;
-  bool use_msaa = msaa > SamplingMode::DISABLED;
   uint32_t rw = static_cast<uint32_t>(ctx.viewport_size.x);
   uint32_t rh = static_cast<uint32_t>(ctx.viewport_size.y);
 
-  // MSAA color cannot be sampled directly; downstream reads color_resolve.
-  RGResource composite_color = graph.DeclareTransient(RGTextureDesc{
-      .name = "composite.color",
-      .width = rw,
-      .height = rh,
-      .format = renderer->GetSwapChainImageFormat(),
-      .samples = msaa,
-      .type = AttachmentTextureType::Offscreen,
-      .layer_count = 1,
-      .sampled = !use_msaa});
-
-  RGResource composite_resolve = use_msaa
-                                     ? graph.DeclareTransient(RGTextureDesc{
-                                           .name = "composite.color_resolve",
-                                           .width = rw,
-                                           .height = rh,
-                                           .format =
-                                               renderer->GetSwapChainImageFormat(),
-                                           .samples = SamplingMode::DISABLED,
-                                           .type = AttachmentTextureType::Resolve,
-                                           .layer_count = 1,
-                                           .sampled = true})
-                                     : composite_color;
+  // MSAA color cannot be sampled directly; downstream reads the resolve.
+  RGColorTarget composite_target = graph.DeclareTransientColor(
+      "composite.color", rw, rh, renderer->GetSwapChainImageFormat(),
+      renderer->options().msaa_mode);
+  RGResource composite_resolve = composite_target.resolve;
 
   RGResource lighting_out = registry.Get("LightingOut");
   RGResource transparency_out = registry.Has("TransparencyOut")
                                     ? registry.Get("TransparencyOut")
                                     : RGResource{};
+  RGResource particle_out =
+      registry.Has("ParticleOut") ? registry.Get("ParticleOut") : RGResource{};
   RGResource sprite_out = registry.Get("SpriteOut");
   RGResource grid_out =
       registry.Has("GridOut") ? registry.Get("GridOut") : RGResource{};
 
   auto pipeline = pipeline_;
   bool has_transparency = transparency_out.IsValid();
+  bool has_particles = particle_out.IsValid();
   bool has_grid = grid_out.IsValid();
-  uint32_t composite = graph.AddPass(
-      "Composite",
-      [pipeline, pool, renderer, has_transparency, has_grid](VkCommandBuffer) {
+  uint32_t composite =
+      graph.AddPass("Composite", [pipeline, pool, renderer, has_transparency,
+                                  has_particles, has_grid](VkCommandBuffer) {
         pipeline->Bind();
         if (renderer->options().only_ssao) {
           renderer->DrawFullscreen(pipeline,
@@ -99,6 +82,10 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
             renderer->DrawFullscreen(
                 pipeline, {pool->GetDescriptor("transparency.output")});
           }
+          if (has_particles) {
+            renderer->DrawFullscreen(pipeline,
+                                     {pool->GetDescriptor("particle.output")});
+          }
           renderer->DrawFullscreen(pipeline,
                                    {pool->GetDescriptor("sprite.output")});
         }
@@ -110,14 +97,13 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
   if (transparency_out.IsValid()) {
     graph.PassReadsTexture(composite, transparency_out);
   }
+  if (particle_out.IsValid()) {
+    graph.PassReadsTexture(composite, particle_out);
+  }
   if (sprite_out.IsValid()) {
     graph.PassReadsTexture(composite, sprite_out);
   }
-  if (use_msaa) {
-    graph.PassWritesColor(composite, composite_color, composite_resolve);
-  } else {
-    graph.PassWritesColor(composite, composite_color);
-  }
+  graph.PassWritesColor(composite, composite_target);
   graph.SetPassViewport(composite, ctx.viewport_size);
   graph.SetPassClearColor(composite, renderer->GetClearColor());
   graph.SetPassResolveFn(

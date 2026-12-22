@@ -143,38 +143,10 @@ void LightingFeature::SetupResources(RenderContext& ctx) {
   PROFILE_ZONE_SCOPED_N("LightingFeature::SetupResources");
   auto& pool = ctx.resources;
   auto& renderer = *renderer_;
-  uint32_t rw = static_cast<uint32_t>(ctx.viewport_size.x);
-  uint32_t rh = static_cast<uint32_t>(ctx.viewport_size.y);
-  SamplingMode msaa = renderer.options().msaa_mode;
-  bool use_msaa = msaa > SamplingMode::DISABLED;
-
-  // Textures
-  pool.SetTexture("lighting.color",
-                  renderer.CreateAttachmentTexture(
-                      {rw, rh, AttachmentTextureType::Offscreen, 1,
-                       renderer.GetSwapChainImageFormat(), msaa,
-                       msaa == SamplingMode::DISABLED}));
-
-  if (use_msaa) {
-    pool.SetTexture("lighting.color_resolve",
-                    renderer.CreateAttachmentTexture(
-                        {rw, rh, AttachmentTextureType::Resolve, 1,
-                         renderer.GetSwapChainImageFormat(),
-                         SamplingMode::DISABLED, true}));
-  } else {
-    pool.SetTexture("lighting.color_resolve",
-                    pool.GetTexture("lighting.color"));
-  }
-
-  // Descriptors
-  // Lighting output descriptor: reads resolved lighting color, linear sampler
-  auto lighting_output_desc = std::make_shared<DescriptorSet>();
-  lighting_output_desc->SetLayout(renderer.GetDescriptorLayout("Present"));
-  lighting_output_desc->AddCombinedImageSampler(
-      0, pool.GetTexture("lighting.color_resolve")->image_views_[0],
-      renderer.GetDefaultLinearSampler());
-  lighting_output_desc->Bake();
-  pool.SetDescriptor("lighting.output", lighting_output_desc);
+  // The lit scene: "lighting.color" and "lighting.output", its resolved
+  // image with a linear sampler.
+  SetupColorLayer(pool, renderer, "lighting", ctx.viewport_size,
+                  renderer.options().msaa_mode);
 
   // If SSAO is disabled, create a fallback descriptor with a 1x1 white texture
   // so the lighting shader has a valid binding (it checks cam.enableSSAO in
@@ -213,16 +185,12 @@ void LightingFeature::AddPasses(RenderGraph& graph,
   CameraResourcePool* pool = &ctx.resources;
   std::shared_ptr<Renderer> renderer = renderer_;
   MultiScene& scenes = ctx.scenes;
-  bool use_resolve = ctx.use_msaa_resolve;
 
   // Import lighting output texture from pool
-  RGResource lighting_color =
-      graph.ImportTexture("LightingColor", pool->GetTexture("lighting.color"));
-  RGResource lighting_resolve =
-      use_resolve ? graph.ImportTexture(
-                        "LightingOut", pool->GetTexture("lighting.color_resolve"))
-                  : lighting_color;
-  RGResource lighting_out = lighting_resolve;
+  RGColorTarget lighting_color =
+      graph.ImportColor("LightingColor", pool->GetTexture("lighting.color"),
+                        pool->GetTexture("lighting.color_resolve"));
+  RGResource lighting_out = lighting_color.resolve;
 
   // Get references to geometry and SSAO outputs from the registry
   RGResource geo_view_pos = registry.Get("GeoViewPos");
@@ -313,11 +281,7 @@ void LightingFeature::AddPasses(RenderGraph& graph,
   if (rt_shadow_mask.IsValid()) {
     graph.PassReadsStorageImage(lighting, rt_shadow_mask);
   }
-  if (use_resolve) {
-    graph.PassWritesColor(lighting, lighting_color, lighting_resolve);
-  } else {
-    graph.PassWritesColor(lighting, lighting_color);
-  }
+  graph.PassWritesColor(lighting, lighting_color);
   graph.SetPassViewport(lighting, ctx.viewport_size);
   if (is_ortho) {
     auto& bg = ctx.camera.background_color;

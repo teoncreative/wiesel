@@ -30,7 +30,6 @@ enum class BillboardOcclusionMode : uint8_t {
 // sort_layer (parent = background, child = foreground bar, etc.).
 // Nine-slice is taken from the texture's asset properties when present.
 WCLASS()
-
 struct BillboardRendererComponent : public IComponent {
   WPROPERTY(Serializable)
   AssetHandle texture_handle;

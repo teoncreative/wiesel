@@ -57,6 +57,20 @@ class CameraResourcePool {
   std::unordered_map<std::string, std::shared_ptr<UniformBuffer>> buffers_;
 };
 
+// Creates the color target "<name>" at `samples` and "<name>_resolve", what
+// later passes sample of it: its single sampled resolve under MSAA,
+// otherwise the same texture.
+void SetupColorTarget(CameraResourcePool& pool, Renderer& renderer,
+                      const std::string& name, glm::vec2 size, VkFormat format,
+                      SamplingMode samples);
+
+// Sets up the layer a pass draws for Composite to lay over the lit scene:
+// the color target "<name>.color" in the swap chain's format and
+// "<name>.output", its resolved image as Composite samples it.
+void SetupColorLayer(CameraResourcePool& pool, Renderer& renderer,
+                     const std::string& name, glm::vec2 size,
+                     SamplingMode samples);
+
 // Context passed to features during resource setup and pass building.
 struct RenderContext {
   Renderer& renderer;
@@ -64,10 +78,11 @@ struct RenderContext {
   CameraComponent& camera;
   CameraResourcePool& resources;
   glm::vec2 viewport_size;
-  bool use_msaa_resolve;
   bool is_external = false;
   bool show_grid = false;
   entt::entity camera_entity = entt::null;
+  // Editor icons for cameras, lights and emitters. External views only.
+  bool show_icons = true;
 };
 
 // Named render graph resource registry.
@@ -132,14 +147,17 @@ class RenderPipeline {
   //   "PipelineOutputDescriptor" - descriptor set for PipelineOutput
   //   "GlobalDescriptor"         - per-frame global UBO descriptor
   //   "ShadowGlobalDescriptor"   - shadow pass global UBO descriptor
-  //   "geometry.albedo"          - G-buffer albedo
-  //   "geometry.normal"          - G-buffer normals
-  //   "geometry.depth_stencil"   - G-buffer depth/stencil
-  //   "geometry.entity_id"       - G-buffer entity ID for picking
+  //   "geometry.albedo_resolve"    - G-buffer albedo
+  //   "geometry.normal_resolve"    - G-buffer normals
+  //   "geometry.depth_stencil"     - G-buffer depth/stencil
+  //   "geometry.entity_id_resolve" - G-buffer entity ID for picking
   //   "geometry.output"          - G-buffer output descriptor
   //   "lighting.output"          - lighting pass output descriptor
   //   "ssao.output"              - SSAO output descriptor
   //   "shadow.depth_stencil"     - shadow map depth
+  //
+  // Read a color target through its "_resolve" name: under MSAA the target
+  // itself is multisampled and can only be drawn to.
   //
   // Naming convention: "{feature}.{resource}" (e.g. "bloom.composite").
   // Custom features should use a unique prefix to avoid collisions.
