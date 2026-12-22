@@ -21,12 +21,16 @@
 
 #include "util/w_tracy.h"
 
+#include <urkern/platform.h>
 #include "asset/w_asset_registry.h"
 #include "cursor/w_cursor.h"
 #include "events/w_keyevents.h"
 #include "imgui_internal.h"
 #include "input/w_input.h"
 #include "networking/w_network.h"
+#include "particles/w_particle_component.h"
+#include "particles/w_particle_effect.h"
+#include "particles/w_particle_emitter.h"
 #include "physics/w_mesh_collider_asset.h"
 #include "rendering/w_renderer.h"
 #include "rendering/w_skybox.h"
@@ -36,17 +40,17 @@
 #include "scene/w_scene_manager.h"
 #include "scene/w_scene_serializer.h"
 #include "script/w_scriptmanager.h"
+#include "systems/w_particle_system.h"
 #include "util/imgui/imgui_theme.h"
-#include "w_editor_components.h"
-#include <urkern/platform.h>
+#include "util/w_discord_rpc.h"
 #include "w_editor_asset_factory.h"
 #include "w_editor_asset_ui.h"
+#include "w_editor_components.h"
 #include "w_editor_entity_factory.h"
 #include "w_editor_icons.h"
 #include "w_engine.h"
 #include "w_project_loader.h"
 #include "w_thumbnail_cache.h"
-#include "util/w_discord_rpc.h"
 
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Factory.h>
@@ -317,6 +321,73 @@ void EditorLayer::OnAttach() {
           },
   });
   AssetFactoryRegistry::Register({
+      .label = "Particle Effect",
+      .icon = ICON_LC_SPARKLES,
+      .action =
+          [this, current_dir] {
+            name_prompt_.Open({
+                .title = "Particle Effect",
+                .icon = ICON_LC_SPARKLES,
+                .base_dir = current_dir(),
+                .extension = ".wparticle",
+                .default_name = "effect",
+                .on_confirm =
+                    [this](const std::string& name,
+                           const std::string& vfs_path) {
+                      auto data = std::make_shared<ParticleEffectData>();
+                      AssetHandle handle =
+                          AssetRegistry::Create<ParticleEffectData>(
+                              name, AssetType::ParticleEffect, vfs_path, data);
+                      if (handle.IsValid()) {
+                        ScanProjectAssets();
+                        particle_editor_.Open(handle);
+                      }
+                    },
+            });
+          },
+  });
+  AssetFactoryRegistry::Register({
+      .label = "Surface Shader",
+      .icon = ICON_LC_FILE_CODE,
+      .action =
+          [this, current_dir] {
+            name_prompt_.Open({
+                .title = "Surface Shader",
+                .icon = ICON_LC_FILE_CODE,
+                .base_dir = current_dir(),
+                .extension = ".wshader",
+                .default_name = "surface",
+                .on_confirm =
+                    [this](const std::string& name,
+                           const std::string& vfs_path) {
+                      // A starting point that changes nothing yet.
+                      static const char* const kTemplate =
+                          "// Assign this to a material's Shader slot. The "
+                          "fields of Surface and\n"
+                          "// SurfaceInput are listed in "
+                          "engine://shaders/mesh_surface.glsl.\n"
+                          "void surface(inout Surface s, in SurfaceInput i) "
+                          "{\n"
+                          "    // i.params comes from the material's Shader "
+                          "Params, or per entity\n"
+                          "    // from MeshRendererComponent.ShaderParams in a "
+                          "script.\n"
+                          "    // To fade with s.alpha, tick Transparent on "
+                          "the "
+                          "material.\n"
+                          "    s.emissive = i.params.x;\n"
+                          "}\n";
+                      if (!Engine::vfs()->WriteFile(vfs_path, kTemplate)) {
+                        return;
+                      }
+                      GameLoader::ImportAsset(name, AssetType::Shader,
+                                              vfs_path);
+                      ScanProjectAssets();
+                    },
+            });
+          },
+  });
+  AssetFactoryRegistry::Register({
       .label = "Sprite",
       .icon = ICON_LC_IMAGE,
       .action =
@@ -567,6 +638,11 @@ void EditorLayer::OnAttach() {
       anim_clip_editor_.Open(handle, data);
     }
   };
+  ab_cb.on_open_particle_effect = [this](AssetHandle handle) {
+    particle_editor_.Open(handle);
+  };
+  SetOpenParticleEffectCallback(
+      [this](AssetHandle handle) { particle_editor_.Open(handle); });
   // The panel's top-bar Folder button shares the Folder factory's prompt.
   ab_cb.on_request_folder = [this] {
     for (const auto& f : AssetFactoryRegistry::All()) {
@@ -587,6 +663,8 @@ void EditorLayer::OnDetach() {
   LOG_DEBUG("OnDetach");
   StopLsp();
   CleanupThumbnailCache();
+  particle_editor_.Shutdown();
+  SetOpenParticleEffectCallback(nullptr);
   editor_camera_.resource_pool.Clear();
   editor_camera_.render_pipeline = nullptr;
 }
@@ -645,6 +723,10 @@ void EditorLayer::ProcessDeferredActions() {
 void EditorLayer::OnUpdate(float_t delta_time) {
   PROFILE_ZONE_SCOPED_N("Editor::OnUpdate");
 
+  // An inspector edit that ended last frame becomes its undo step now, ahead
+  // of whatever else is queued.
+  CommitComponentEdits();
+
   // Process deferred commands (undo/redo/execute) between frames
   command_stack_.Flush();
 
@@ -696,6 +778,7 @@ void EditorLayer::OnUpdate(float_t delta_time) {
     Engine::scene_manager().OnUpdate(0.0f);
   } else {
     Engine::scene_manager().OnUpdateEditor(delta_time);
+    UpdateParticlePreview(delta_time);
 
     // Auto-save in edit mode
     if (scene_dirty_ && !current_scene_path_.empty()) {
@@ -705,6 +788,8 @@ void EditorLayer::OnUpdate(float_t delta_time) {
       }
     }
   }
+
+  particle_editor_.Update(delta_time);
 
   // Script hot reload: efsw detects changes in background, we reload when focused
   if (script_watcher_.Poll()) {
@@ -725,6 +810,13 @@ void EditorLayer::OnUpdate(float_t delta_time) {
     if (removed > 0) {
       ThumbnailCache::Get()->RemoveStale();
     }
+  }
+
+  // Surface shaders recompile when saved from an external editor. A newer
+  // asset version is what SurfacePipelineSet rebuilds on.
+  // TOCHECK: never run.
+  if (shader_watcher_.Poll()) {
+    Engine::asset_manager().ReloadAllOfType(AssetType::Shader);
   }
 
   // UI file hot reload: .rml/.rcss changes
@@ -791,6 +883,7 @@ void EditorLayer::OnEvent(Event& event) {
 
   // Ctrl+Z / Ctrl+Y for undo/redo (edit mode only, not when code editor focused)
   if (editor_state_ == EditorState::Edit && !code_editor_focused_ &&
+      !particle_editor_.IsFocused() &&
       event.GetEventType() == KeyPressedEvent::GetStaticType()) {
     auto& key_event = static_cast<KeyPressedEvent&>(event);
     if (key_event.GetKeyCode() == KeyZ && Engine::window()->IsCtrlDown() &&
@@ -823,17 +916,15 @@ void EditorLayer::OnEvent(Event& event) {
         return;
       }
     }
-    for (auto& loaded_scene : Engine::scene_manager().GetLoadedScenes()) {
-      loaded_scene->OnEvent(event);
-    }
+    // TOCHECK: a script loading a scene from an input callback in play mode
+    // is unrun.
+    Engine::scene_manager().OnEvent(event);
   } else {
     auto type = event.GetEventType();
     if (type == WindowResizedEvent::GetStaticType() ||
         type == PipelineRecreatedEvent::GetStaticType() ||
         type == ScriptsReloadedEvent::GetStaticType()) {
-      for (auto& loaded_scene : Engine::scene_manager().GetLoadedScenes()) {
-        loaded_scene->OnEvent(event);
-      }
+      Engine::scene_manager().OnEvent(event);
     }
   }
 }
@@ -861,7 +952,8 @@ void EditorLayer::OnBeginPresent() {
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift |
                                  ImGuiKey_P)) {
       command_palette_.Open();
-    } else {
+    } else if (!particle_editor_.IsFocused()) {
+      // The particle editor has its own undo, redo and save.
       command_palette_.DispatchShortcuts();
     }
   }
@@ -875,6 +967,7 @@ void EditorLayer::OnBeginPresent() {
   RenderCodeEditor();
   anim_controller_editor_.Render();
   anim_clip_editor_.Render();
+  particle_editor_.Render();
   RenderLspDebugPanel();
   RenderFontDebugPanel();
   RenderEditorSettingsPanel();
@@ -891,6 +984,7 @@ void EditorLayer::OnBeginPresent() {
   RenderNetworkPanel();
   RenderUndoHistoryPanel();
   RenderSceneViewportPanel();
+  RenderParticlePreviewOverlay();
   RenderGameViewportPanel();
 
   // Status toast overlay (bottom-center, fades out)
@@ -1017,10 +1111,151 @@ void EditorLayer::ShowStatusToast(const std::string& text) {
 
 void EditorLayer::TakeSnapshot() {
   play_mode_snapshot_ = scene_serializer::SerializeToString(*scene());
+  ResetParticles();
+}
+
+void EditorLayer::ResetParticles() {
+  particle_preview_entities_.clear();
+  for (const auto& loaded : Engine::scene_manager().GetLoadedScenes()) {
+    if (auto* system = loaded->GetSystem<ParticleSystem>()) {
+      system->Reset(*loaded);
+    }
+  }
+}
+
+// The emitters on an entity and everything parented under it.
+static void CollectParticleEmitters(Scene& scene, entt::entity entity,
+                                    std::vector<entt::entity>& out) {
+  if (!scene.IsValid(entity)) {
+    return;
+  }
+  if (scene.HasComponent<ParticleEmitterComponent>(entity)) {
+    out.push_back(entity);
+  }
+  if (scene.HasComponent<TreeComponent>(entity)) {
+    for (entt::entity child :
+         scene.GetComponent<TreeComponent>(entity).children) {
+      CollectParticleEmitters(scene, child, out);
+    }
+  }
+}
+
+void EditorLayer::UpdateParticlePreview(float delta_time) {
+  particle_preview_entities_.clear();
+  Scene* selected_scene =
+      selected_entity_ ? selected_entity_.scene_handle.Resolve() : nullptr;
+  if (selected_scene) {
+    CollectParticleEmitters(*selected_scene, selected_entity_.entity,
+                            particle_preview_entities_);
+  }
+  // Scenes without the selection get an empty list, which clears whatever a
+  // previous selection left simulating there.
+  for (const auto& loaded : Engine::scene_manager().GetLoadedScenes()) {
+    auto* system = loaded->GetSystem<ParticleSystem>();
+    if (!system) {
+      continue;
+    }
+    std::span<const entt::entity> entities;
+    if (loaded.get() == selected_scene) {
+      entities = particle_preview_entities_;
+    }
+    system->UpdatePreview(*loaded, entities,
+                          delta_time * particle_preview_speed_);
+  }
+}
+
+// TOCHECK: never run. Check where the overlay lands and that it stays above
+// the scene panel when that panel is floating instead of docked.
+void EditorLayer::RenderParticlePreviewOverlay() {
+  if (editor_state_ != EditorState::Edit || !scene_panel_visible_ ||
+      particle_preview_entities_.empty()) {
+    return;
+  }
+  if (scene_image_max_.x <= scene_image_min_.x ||
+      scene_image_max_.y <= scene_image_min_.y) {
+    return;
+  }
+  Scene* selected_scene = selected_entity_.scene_handle.Resolve();
+  auto* system =
+      selected_scene ? selected_scene->GetSystem<ParticleSystem>() : nullptr;
+  if (!system) {
+    return;
+  }
+
+  std::vector<ParticleEmitter*> emitters;
+  uint32_t particle_count = 0;
+  bool playing = false;
+  for (entt::entity entity : particle_preview_entities_) {
+    ParticleEmitter* emitter = system->GetEmitter(*selected_scene, entity);
+    if (!emitter) {
+      continue;
+    }
+    emitters.push_back(emitter);
+    particle_count += emitter->GetParticleCount(true);
+    playing |= !emitter->IsPaused() && emitter->IsAlive();
+  }
+  if (emitters.empty()) {
+    return;
+  }
+
+  const float margin = 12.0f;
+  ImGuiWindowFlags flags =
+      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoNav |
+      ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
+      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoMove |
+      ImGuiWindowFlags_NoDocking;
+  ImGui::SetNextWindowPos(
+      ImVec2(scene_image_max_.x - margin, scene_image_max_.y - margin),
+      ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+  ImGui::SetNextWindowBgAlpha(0.85f);
+  if (ImGui::Begin("##ParticlePreviewOverlay", nullptr, flags)) {
+    ImGui::TextDisabled(ICON_LC_SPARKLES "  Particle Preview");
+    if (ImGui::Button(playing ? ICON_LC_PAUSE "##toggle"
+                              : ICON_LC_PLAY "##toggle")) {
+      for (ParticleEmitter* emitter : emitters) {
+        if (playing) {
+          emitter->Pause();
+        } else {
+          emitter->Play();
+        }
+      }
+    }
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip(playing ? "Pause" : "Play");
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(ICON_LC_ROTATE_CCW "##restart")) {
+      for (ParticleEmitter* emitter : emitters) {
+        emitter->Restart();
+      }
+    }
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("Restart");
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(ICON_LC_SQUARE "##stop")) {
+      for (ParticleEmitter* emitter : emitters) {
+        emitter->Stop(true);
+      }
+    }
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("Stop and clear");
+    }
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(96.0f);
+    ImGui::SliderFloat("##speed", &particle_preview_speed_, 0.0f, 3.0f,
+                       "%.2fx");
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("Preview speed");
+    }
+    ImGui::Text("%u particles", particle_count);
+  }
+  ImGui::End();
 }
 
 void EditorLayer::RestoreSnapshot() {
   selected_entity_ = EntityRef{};
+  ResetParticles();
 
   // Unload all additive scenes that were loaded during play mode
   Engine::scene_manager().UnloadAllAdditiveScenes();
@@ -1100,6 +1335,8 @@ void EditorLayer::OnPrePresent() {
       Engine::scene_manager().RenderGameView();
     }
   }
+
+  particle_editor_.RenderPreview();
 }
 
 void EditorLayer::RegisterPaletteCommands() {
@@ -1184,11 +1421,11 @@ void EditorLayer::RegisterPaletteCommands() {
             try {
               nlohmann::json j = nlohmann::json::parse(entity_clipboard_);
               Scene* paste_scene = editor::scene();
-              Entity new_entity =
-                  Prefab::DeserializeEntityTree(*paste_scene, j);
+              Entity new_entity = Prefab::DeserializeEntityTree(
+                  *paste_scene, j, EntityIds::Fresh);
               if (new_entity) {
                 command_stack_.Execute(
-                    std::make_unique<EntityCreateCommand>(new_entity.ToRef()));
+                    std::make_unique<EntityCreateCommand>(new_entity));
                 selected_entity_ = new_entity.ToRef();
                 scroll_to_selected_ = true;
                 scene_dirty_ = true;
@@ -1215,16 +1452,20 @@ void EditorLayer::RegisterPaletteCommands() {
             Scene* dup_scene = entity.GetScene();
             nlohmann::json j = Prefab::SerializeEntityTree(entity);
             Entity new_entity =
-                Prefab::DeserializeEntityTree(*dup_scene, j);
+                Prefab::DeserializeEntityTree(*dup_scene, j, EntityIds::Fresh);
             if (!new_entity) {
               return;
             }
             Entity parent = entity.GetParent();
             if (parent) {
-              dup_scene->LinkEntities(parent, new_entity);
+              // The copy carries the original's values, which are relative
+              // to this parent already.
+              // TOCHECK: not run. A duplicate under a moved or turned parent
+              // should land exactly on the original.
+              dup_scene->LinkEntities(parent, new_entity, false);
             }
             command_stack_.Execute(
-                std::make_unique<EntityCreateCommand>(new_entity.ToRef()));
+                std::make_unique<EntityCreateCommand>(new_entity));
             selected_entity_ = new_entity.ToRef();
             scroll_to_selected_ = true;
             scene_dirty_ = true;
@@ -1270,7 +1511,7 @@ void EditorLayer::RegisterPaletteCommands() {
     auto& tc = created.GetComponent<TransformComponent>();
     tc.SetPosition(pos);
     EntityRef ref = created.ToRef();
-    command_stack_.Execute(std::make_unique<EntityCreateCommand>(ref));
+    command_stack_.Execute(std::make_unique<EntityCreateCommand>(created));
     selected_entity_ = ref;
     scroll_to_selected_ = true;
     scene_dirty_ = true;

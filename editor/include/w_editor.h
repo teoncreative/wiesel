@@ -41,6 +41,7 @@
 #include "w_command_palette.h"
 #include "w_editor_name_prompt.h"
 #include "w_notifications.h"
+#include "w_particle_editor.h"
 #include "w_project.h"
 #include "w_undo.h"
 #include "w_vfs_browser.h"
@@ -195,7 +196,7 @@ class EditorLayer : public Layer {
   struct SceneHierarchyData {
     EntityRef move_from{};
     EntityRef move_to{};
-    bool bottom_part = false;
+    EntityPlacement placement = EntityPlacement::LastChild;
   };
 
   SceneHierarchyData hierarchy_data_;
@@ -223,6 +224,7 @@ class EditorLayer : public Layer {
   FileWatcher script_watcher_;
   FileWatcher ui_file_watcher_;
   FileWatcher asset_dir_watcher_;
+  FileWatcher shader_watcher_;
   bool script_reload_pending_ = false;
   bool window_focused_ = true;
 
@@ -304,6 +306,22 @@ class EditorLayer : public Layer {
 
   // Animation clip editor
   AnimClipEditor anim_clip_editor_;
+
+  // Particle effect editor
+  ParticleEditor particle_editor_;
+
+  // Outside play mode the particle system does not run, so the editor
+  // simulates the emitters under the selection to show them in the viewport.
+  void UpdateParticlePreview(float delta_time);
+  void RenderParticlePreviewOverlay();
+  // Drops live particles in every loaded scene. Edit-mode previews must not
+  // leak into play mode, nor play-mode particles back into the edited scene.
+  void ResetParticles();
+  std::vector<entt::entity> particle_preview_entities_;
+  float particle_preview_speed_ = 1.0f;
+  // Screen rectangle of the scene viewport image, for overlays anchored to it.
+  glm::vec2 scene_image_min_{0.0f};
+  glm::vec2 scene_image_max_{0.0f};
 
   // Code editor
   bool code_editor_open_ = false;

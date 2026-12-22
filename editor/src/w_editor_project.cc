@@ -389,6 +389,9 @@ void EditorLayer::LoadProjectFromPath(const std::filesystem::path& path) {
 
     // Watch for any filesystem changes to refresh the asset browser
     asset_dir_watcher_.Watch(*app_dir, true);
+
+    shader_watcher_.SetExtensionFilter(".wshader");
+    shader_watcher_.Watch(*app_dir, true);
   }
 
   // Open last scene or start scene (prefer last_scene, fall back to start)
@@ -478,7 +481,7 @@ void EditorLayer::OpenPrefabForEditing(const std::string& vfs_path) {
   Scene* scene = editor::scene();
   AssetHandle prefab_handle =
       Engine::asset_manager().FindBySourcePath(vfs_path);
-  Entity root = Prefab::Instantiate(*scene, prefab_handle);
+  Entity root = Prefab::LoadForEditing(*scene, prefab_handle);
   if (root.handle() == entt::null) {
     DCON_LOG_ERROR("Failed to open prefab for editing: {}", vfs_path);
     // Restore previous scene
@@ -765,7 +768,7 @@ void EditorLayer::InstantiateModelAsset(AssetHandle handle) {
   if (entity) {
     EntityRef ref = entity.ToRef();
     command_stack_.Execute(
-        std::make_unique<EntityCreateCommand>(ref));
+        std::make_unique<EntityCreateCommand>(entity));
     selected_entity_ = ref;
     scene_dirty_ = true;
   }

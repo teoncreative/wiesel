@@ -30,6 +30,7 @@ struct AssetBrowserCallbacks {
   std::function<void(const std::filesystem::path&)> on_open_code_editor;
   std::function<void(AssetHandle)> on_open_anim_controller;
   std::function<void(AssetHandle)> on_open_anim_clip;
+  std::function<void(AssetHandle)> on_open_particle_effect;
   std::function<void(AssetHandle)> on_select_asset;
   // Triggered by the panel's top-bar "Folder" button. Editor opens the
   // shared name prompt and creates the directory under the panel's current

@@ -342,6 +342,12 @@ void EditorLayer::RenderProjectSettingsPopup() {
       ImGui::SeparatorText("General");
       ImGui::Checkbox(PrefixLabel("Enable SSAO").c_str(),
                       &settings.ssao_enabled);
+      ImGui::SliderFloat(PrefixLabel("SSAO Radius").c_str(),
+                         &settings.ssao_radius, 0.05f, 5.0f);
+      ImGui::SliderFloat(PrefixLabel("SSAO Bias").c_str(), &settings.ssao_bias,
+                         0.0f, 0.1f, "%.4f");
+      ImGui::SliderFloat(PrefixLabel("SSAO Strength").c_str(),
+                         &settings.ssao_strength, 0.1f, 4.0f);
       ImGui::Checkbox(PrefixLabel("Enable IBL").c_str(), &settings.ibl_enabled);
       ImGui::Checkbox(PrefixLabel("Enable Vsync").c_str(), &settings.vsync);
       ImGui::Checkbox(PrefixLabel("Shadows").c_str(),
@@ -451,6 +457,13 @@ void EditorLayer::RenderProjectSettingsPopup() {
                            0.0f, 65535.0f, "%.0f");
         ImGui::Checkbox(PrefixLabel("High Quality").c_str(),
                         &settings.bloom_high_quality);
+        ImGui::Checkbox(PrefixLabel("Selective").c_str(),
+                        &settings.bloom_selective);
+        ImGui::SetItemTooltip(
+            "Only what asks for it glows, however bright the rest is: "
+            "meshes, opaque or transparent, where their surface shader sets "
+            "glow, particle effects and lines by their Glow setting. The "
+            "threshold is not used.");
       }
       ImGui::Checkbox(PrefixLabel("Enable Motion Blur").c_str(),
                       &settings.motion_blur_enabled);
@@ -459,6 +472,17 @@ void EditorLayer::RenderProjectSettingsPopup() {
                            &settings.motion_blur_strength, 0.0f, 3.0f);
         ImGui::SliderInt(PrefixLabel("MB Samples").c_str(),
                          &settings.motion_blur_samples, 2, 16);
+      }
+      ImGui::Checkbox(PrefixLabel("Enable Toon").c_str(),
+                      &settings.toon_enabled);
+      if (settings.toon_enabled) {
+        ImGui::SliderInt(PrefixLabel("Toon Bands").c_str(),
+                         &settings.toon_bands, 2, 16);
+        // Lower catches fainter depth and normal steps.
+        ImGui::SliderFloat(PrefixLabel("Edge Threshold").c_str(),
+                           &settings.toon_edge_threshold, 0.01f, 1.0f);
+        ImGui::SliderFloat(PrefixLabel("Edge Strength").c_str(),
+                           &settings.toon_edge_strength, 0.0f, 1.0f);
       }
 
       // Sync live renderer options back to project for saving

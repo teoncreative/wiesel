@@ -416,6 +416,9 @@ void AssetBrowserPanel::Render(bool& open) {
           } else if (fe.asset_type == AssetType::AnimClip &&
                      callbacks_.on_open_anim_clip) {
             callbacks_.on_open_anim_clip(handle);
+          } else if (fe.asset_type == AssetType::ParticleEffect &&
+                     callbacks_.on_open_particle_effect) {
+            callbacks_.on_open_particle_effect(handle);
           }
         }
 

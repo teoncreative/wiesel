@@ -195,6 +195,19 @@ bool AssetCombo(const char* label, AssetType type, AssetHandle& selected,
   return AssetCombo(label, {type}, selected, allow_none, none_label);
 }
 
+bool AssetField(const char* label, AssetType type, AssetHandle& handle) {
+  bool changed = AssetCombo(PrefixLabel(label).c_str(), type, handle);
+  if (ImGui::BeginDragDropTarget()) {
+    AssetHandle dropped = AcceptAssetDragDrop(type);
+    if (dropped.IsValid() && dropped != handle) {
+      handle = dropped;
+      changed = true;
+    }
+    ImGui::EndDragDropTarget();
+  }
+  return changed;
+}
+
 // ---- Built-in renderers: texture import properties ----
 
 static bool RenderTextureProperties(void* p) {
@@ -501,6 +514,27 @@ static bool RenderMaterialAsset(AssetHandle handle) {
 
   if (ImGui::Checkbox("Double Sided", &mat->double_sided)) {
     changed = true;
+  }
+  if (ImGui::Checkbox("Transparent", &mat->transparent)) {
+    changed = true;
+  }
+  if (ImGui::IsItemHovered()) {
+    ImGui::SetTooltip(
+        "Blend in the transparent pass. Needed to fade by tint alpha or by "
+        "a surface shader; textures with soft alpha blend on their own.");
+  }
+
+  ImGui::SeparatorText("Surface Shader");
+  changed |= AssetField("Shader", AssetType::Shader, mat->surface_shader);
+  if (mat->surface_shader.IsValid()) {
+    // What the shader reads as SurfaceInput.params. Scripts can override it
+    // per entity through MeshRendererComponent.ShaderParams.
+    glm::vec4 shader_params = mat->GetShaderParams();
+    if (ImGui::DragFloat4(PrefixLabel("Shader Params").c_str(),
+                          &shader_params.x, 0.01f)) {
+      mat->SetShaderParams(shader_params);
+      changed = true;
+    }
   }
 
   ImGui::SeparatorText("Textures");
@@ -952,6 +986,7 @@ const char* AssetTypeIcon(AssetType type) {
     case AssetType::UIStylesheet:   return ICON_LC_BRUSH;
     case AssetType::CursorSet:      return ICON_LC_MOUSE_POINTER;
     case AssetType::MeshCollider:   return ICON_LC_BOX;
+    case AssetType::ParticleEffect: return ICON_LC_SPARKLES;
     default:                        return "";
   }
 }

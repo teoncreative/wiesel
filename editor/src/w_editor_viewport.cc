@@ -12,6 +12,7 @@
 
 #include "asset/w_asset_manager.h"
 #include "imgui_internal.h"
+#include "math/w_math.h"
 #include "physics/w_collider.h"
 #include "rendering/w_renderer.h"
 #include "rendering/w_sprite.h"
@@ -288,6 +289,8 @@ void EditorLayer::RenderSceneViewportPanel() {
         ImVec2 image_min = ImGui::GetItemRectMin();
         ImVec2 image_max = ImGui::GetItemRectMax();
         bool scene_hovered = ImGui::IsItemHovered();
+        scene_image_min_ = {image_min.x, image_min.y};
+        scene_image_max_ = {image_max.x, image_max.y};
 
         // Right-click mouse look
         static bool scene_right_active = false;
@@ -336,7 +339,7 @@ void EditorLayer::RenderSceneViewportPanel() {
           } else {
             // Free: WASD + QE = 3D fly camera
             glm::quat q =
-                glm::quat(glm::radians(editor_camera_transform_.GetRotation()));
+                math::EulerToQuat(editor_camera_transform_.GetRotation());
             glm::mat4 R = glm::toMat4(q);
             glm::vec3 cam_right = glm::vec3(R[0]);
             glm::vec3 cam_forward = glm::vec3(R[2]);
@@ -374,8 +377,8 @@ void EditorLayer::RenderSceneViewportPanel() {
               editor_camera_.view_changed = true;
             } else {
               // Free: scroll = dolly forward/back
-              glm::quat q = glm::quat(
-                  glm::radians(editor_camera_transform_.GetRotation()));
+              glm::quat q =
+                  math::EulerToQuat(editor_camera_transform_.GetRotation());
               glm::mat4 R = glm::toMat4(q);
               glm::vec3 cam_forward = glm::vec3(R[2]);
               editor_camera_transform_.Move(cam_forward * scroll *
@@ -460,18 +463,19 @@ void EditorLayer::RenderSceneViewportPanel() {
               model = glm::inverse(parent_world) * model;
             }
 
-            glm::vec3 translation, rotation, scale;
-            ImGuizmo::DecomposeMatrixToComponents(
-                glm::value_ptr(model), glm::value_ptr(translation),
-                glm::value_ptr(rotation), glm::value_ptr(scale));
-
-            transform.SetPosition(translation);
-            transform.SetRotation(rotation);
-            transform.SetScale(scale);
+            // Not ImGuizmo's own decomposition, whose angles are in
+            // another order.
+            // TOCHECK: not run. Rotating with the gizmo should leave the
+            // entity exactly where the gizmo shows it, also under a parent
+            // and with a pivot.
+            transform.SetLocalMatrix(model);
+            glm::vec3 translation = transform.GetPosition();
+            glm::vec3 rotation = transform.GetRotation();
+            glm::vec3 scale = transform.GetScale();
 
             command_stack_.Execute(std::make_unique<TransformCommand>(
-                selected_entity.GetScene(), selected_entity, old_pos, old_rot,
-                old_scale, translation, rotation, scale));
+                selected_entity, old_pos, old_rot, old_scale, translation,
+                rotation, scale));
             scene_dirty_ = true;
           }
 
