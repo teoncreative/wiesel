@@ -9,6 +9,7 @@
 //
 
 #include "script/w_scriptmanager.h"
+#include "networking/w_matchmaking.h"
 
 #include <imgui.h>
 #include <urkern/platform.h>
@@ -607,6 +608,25 @@ void ScriptInstance::OnClientConnected(uint64_t session_id) {
              &errored_);
 }
 
+void ScriptInstance::OnMatchmaking(const MatchmakingEvent& update) {
+  if (errored_ || !script_data_->on_matchmaking_method()) {
+    return;
+  }
+  mono_domain_set(Engine::script_manager().app_domain(), true);
+  int type = static_cast<int>(update.type);
+  MonoBoolean final = update.final;
+  MonoBoolean resumed = update.resumed;
+  MonoBoolean relayed = update.path == PeerPath::kRelayed;
+  auto text = [](const std::string& s) {
+    return mono_string_new(mono_domain_get(), s.c_str());
+  };
+  void* args[] = {&type,  text(update.peer), text(update.reason),
+                  text(update.request), &final, &resumed, &relayed};
+  // builds the event in C# and calls OnMatchmaking with it
+  InvokeSafe(Engine::script_manager().dispatch_matchmaking_method(), handle_,
+             args, &errored_);
+}
+
 void ScriptInstance::OnClientDisconnected(uint64_t session_id) {
   if (errored_ || !script_data_->on_client_disconnected_method()) {
     return;
@@ -1057,6 +1077,8 @@ void ScriptManager::LoadCoreDll() {
                                          "MonoBehavior");
   set_handle_method_ =
       mono_class_get_method_from_name(behavior_class_, "SetHandle", 1);
+  dispatch_matchmaking_method_ = mono_class_get_method_from_name(
+      behavior_class_, "DispatchMatchmaking", 7);
 
   // Component classes
   tag_component_class_ = mono_class_from_name(
@@ -1257,6 +1279,8 @@ bool ScriptManager::LoadAppDll(const std::string& dll_path) {
     // Discover network callback methods
     script_data->on_client_connected_method_ =
         mono_class_get_method_from_name(klass, "OnClientConnected", 1);
+    script_data->on_matchmaking_method_ =
+        mono_class_get_method_from_name(klass, "OnMatchmaking", 1);
     script_data->on_client_disconnected_method_ =
         mono_class_get_method_from_name(klass, "OnClientDisconnected", 1);
     script_data->on_connected_to_server_method_ =

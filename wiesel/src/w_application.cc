@@ -17,6 +17,8 @@
 #include "asset/w_asset_manager.h"
 #include "audio/w_audio.h"
 #include "cursor/w_cursor.h"
+#include "events/w_network_events.h"
+#include "networking/w_matchmaking_manager.h"
 #include "networking/w_network.h"
 #include "networking/w_replication_manager.h"
 #include "input/w_input.h"
@@ -191,6 +193,10 @@ void Application::Run() {
 
     Engine::audio().Update();
     Engine::network().Update();
+    Engine::matchmaking().Update([](const MatchmakingEvent& update) {
+      MatchmakingUpdateEvent event(update);
+      Engine::BroadcastEvent(event);
+    });
     if (!headless) {
       // Cursor state is a window concept.
       Engine::cursor_manager().Update(delta_time_);

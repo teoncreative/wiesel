@@ -51,6 +51,8 @@ void MonoBehavior::OnEvent(Event& event) {
   dispatcher.Dispatch<MouseMovedEvent>(WIESEL_BIND_FN(OnMouseMoved));
   dispatcher.Dispatch<NetworkClientConnectedEvent>(
       WIESEL_BIND_FN(OnNetworkClientConnected));
+  dispatcher.Dispatch<MatchmakingUpdateEvent>(
+      WIESEL_BIND_FN(OnMatchmakingUpdate));
   dispatcher.Dispatch<NetworkClientDisconnectedEvent>(
       WIESEL_BIND_FN(OnNetworkClientDisconnected));
   dispatcher.Dispatch<NetworkConnectedToServerEvent>(
@@ -141,6 +143,14 @@ bool MonoBehavior::OnNetworkClientConnected(
     return false;
   }
   script_instance_->OnClientConnected(event.session_id());
+  return false;
+}
+
+bool MonoBehavior::OnMatchmakingUpdate(MatchmakingUpdateEvent& event) {
+  if (unset_ || !enabled_) {
+    return false;
+  }
+  script_instance_->OnMatchmaking(event.update());
   return false;
 }
 

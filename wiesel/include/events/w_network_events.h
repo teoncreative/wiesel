@@ -12,6 +12,7 @@
 #pragma once
 
 #include "events/w_events.h"
+#include "networking/w_matchmaking.h"
 #include "w_pch.h"
 
 namespace wiesel {
@@ -72,6 +73,19 @@ class NetworkServerStoppedEvent : public Event {
 
   EVENT_CLASS_TYPE(NetworkServerStopped)
   EVENT_CLASS_CATEGORY(kEventCategoryNetwork)
+};
+
+class MatchmakingUpdateEvent : public Event {
+ public:
+  explicit MatchmakingUpdateEvent(const MatchmakingEvent& update)
+      : update_(update) {}
+
+  WIESEL_GETTER_FN const MatchmakingEvent& update() const { return update_; }
+
+  EVENT_CLASS_TYPE(MatchmakingUpdate)
+  EVENT_CLASS_CATEGORY(kEventCategoryNetwork)
+ private:
+  const MatchmakingEvent& update_;
 };
 
 }  // namespace wiesel

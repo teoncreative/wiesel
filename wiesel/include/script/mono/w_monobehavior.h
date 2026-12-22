@@ -85,6 +85,7 @@ class MonoBehavior : public IBehavior {
   bool OnKeyReleased(KeyReleasedEvent& event);
   bool OnMouseMoved(MouseMovedEvent& event);
   bool OnNetworkClientConnected(class NetworkClientConnectedEvent& event);
+  bool OnMatchmakingUpdate(class MatchmakingUpdateEvent& event);
   bool OnNetworkClientDisconnected(class NetworkClientDisconnectedEvent& event);
   bool OnNetworkConnectedToServer(class NetworkConnectedToServerEvent& event);
   bool OnNetworkDisconnectedFromServer(

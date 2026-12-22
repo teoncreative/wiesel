@@ -194,6 +194,26 @@ namespace WieselEngine
         {
         }
 
+        /// <summary>Called on all scripts when something happens in <see cref="Matchmaking"/>.</summary>
+        public virtual void OnMatchmaking(MatchmakingEvent e)
+        {
+        }
+
+        // The engine only passes simple values.
+        internal void DispatchMatchmaking(int type, string player, string reason, string request, bool final, bool resumed, bool relayed)
+        {
+            OnMatchmaking(new MatchmakingEvent
+            {
+                Type = (MatchmakingEventType)type,
+                Player = player,
+                Reason = reason,
+                Request = request,
+                Final = final,
+                Resumed = resumed,
+                Relayed = relayed
+            });
+        }
+
         // -- Network RPCs --
 
         /// <summary>Called on the server when a client invokes SendServerRpc on this entity.</summary>

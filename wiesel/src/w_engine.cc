@@ -12,6 +12,7 @@
 #include "w_engine.h"
 #include "audio/w_audio.h"
 #include "behavior/w_native_behavior.h"
+#include "networking/w_matchmaking_manager.h"
 #include "networking/w_network.h"
 #include "networking/w_network_component_serializer.h"
 #include "script/w_script_field_registry.h"
@@ -228,6 +229,7 @@ std::unique_ptr<NativeBehaviorRegistry> Engine::behavior_registry_;
 std::unique_ptr<urkern::ThreadPool> Engine::thread_pool_;
 std::unique_ptr<AudioManager> Engine::audio_manager_;
 std::unique_ptr<NetworkManager> Engine::network_manager_;
+std::unique_ptr<MatchmakingManager> Engine::matchmaking_manager_;
 std::unique_ptr<NetworkSceneManager> Engine::network_scene_manager_;
 std::unique_ptr<ReplicationManager> Engine::replication_manager_;
 std::unique_ptr<SceneManager> Engine::scene_manager_;
@@ -285,6 +287,7 @@ void Engine::InitEngine(const EngineProperties& props) {
 
   network_manager_ = std::make_unique<NetworkManager>();
   network_manager_->Init();
+  matchmaking_manager_ = std::make_unique<MatchmakingManager>();
   network_scene_manager_ = std::make_unique<NetworkSceneManager>();
   replication_manager_ = std::make_unique<ReplicationManager>();
   InitializeScriptFieldTypes();
@@ -462,6 +465,8 @@ void Engine::CleanupEngine() {
 #endif
   replication_manager_ = nullptr;
   network_scene_manager_ = nullptr;
+  // before the network manager shuts znet down
+  matchmaking_manager_ = nullptr;
   if (network_manager_) {
     network_manager_->Shutdown();
     network_manager_ = nullptr;

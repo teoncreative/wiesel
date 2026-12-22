@@ -28,6 +28,7 @@ class UIManager;
 class CursorManager;
 class NativeBehaviorRegistry;
 class AudioManager;
+class MatchmakingManager;
 class NetworkManager;
 class NetworkSceneManager;
 class ReplicationManager;
@@ -127,6 +128,10 @@ class Engine {
     return *network_manager_;
   }
 
+  WIESEL_GETTER_FN static MatchmakingManager& matchmaking() {
+    return *matchmaking_manager_;
+  }
+
   WIESEL_GETTER_FN static NetworkSceneManager& network_scene_manager() {
     return *network_scene_manager_;
   }
@@ -201,6 +206,7 @@ class Engine {
   static std::unique_ptr<urkern::ThreadPool> thread_pool_;
   static std::unique_ptr<AudioManager> audio_manager_;
   static std::unique_ptr<NetworkManager> network_manager_;
+  static std::unique_ptr<MatchmakingManager> matchmaking_manager_;
   static std::unique_ptr<NetworkSceneManager> network_scene_manager_;
   static std::unique_ptr<ReplicationManager> replication_manager_;
   static std::unique_ptr<SceneManager> scene_manager_;

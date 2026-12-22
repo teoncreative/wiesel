@@ -4976,6 +4976,7 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Network_SetPredictionSnapDistance);
   WIESEL_ADD_INTERNAL_CALL(Network_SetSyncVar);
   WIESEL_ADD_INTERNAL_CALL(Network_GetSyncVar);
+  RegisterMatchmakingInternalCalls();
   WIESEL_ADD_INTERNAL_CALL(Files_ReadText);
   WIESEL_ADD_INTERNAL_CALL(Files_Exists);
   WIESEL_ADD_INTERNAL_CALL(Files_GetModifiedTime);

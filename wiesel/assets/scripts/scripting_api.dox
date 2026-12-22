@@ -44,6 +44,7 @@
  * - Particles - fire-and-forget particle effects, no entity needed
  * - Trails - trails fed point by point through a handle, for things that
  *   have no entity of their own
+ * - Matchmaking - finds other players and connects the game to them
  * - Files - reads through the virtual file system, writes saves under
  *   user://
  * - Settings - runtime graphics and audio options

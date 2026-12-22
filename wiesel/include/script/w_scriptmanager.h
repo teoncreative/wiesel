@@ -20,6 +20,8 @@
 
 namespace wiesel {
 
+struct MatchmakingEvent;
+
 class MonoBehavior;
 
 class FieldData {
@@ -194,6 +196,7 @@ class ScriptData {
   }
 
   // Network callback methods
+  MonoMethod* on_matchmaking_method() const { return on_matchmaking_method_; }
   MonoMethod* on_client_connected_method() const {
     return on_client_connected_method_;
   }
@@ -251,6 +254,7 @@ class ScriptData {
   std::vector<std::string> network_var_fields_;  // field names of NetworkVariable<T> type
   std::unordered_map<std::string, RpcMethodInfo> rpc_methods_;
   MonoMethod* on_client_connected_method_ = nullptr;
+  MonoMethod* on_matchmaking_method_ = nullptr;
   MonoMethod* on_client_disconnected_method_ = nullptr;
   MonoMethod* on_connected_to_server_method_ = nullptr;
   MonoMethod* on_disconnected_from_server_method_ = nullptr;
@@ -318,6 +322,7 @@ class ScriptInstance {
   void OnUIEvent(const std::string& event_name);
 
   void OnClientConnected(uint64_t session_id);
+  void OnMatchmaking(const MatchmakingEvent& update);
   void OnClientDisconnected(uint64_t session_id);
   void OnConnectedToServer();
   void OnDisconnectedFromServer();
@@ -397,6 +402,9 @@ class ScriptManager {
   MonoClass* font_class() { return font_class_; }
 
   MonoClass* behavior_class() { return behavior_class_; }
+  MonoMethod* dispatch_matchmaking_method() {
+    return dispatch_matchmaking_method_;
+  }
 
   const std::vector<std::string>& script_names() { return script_names_; }
 
@@ -462,6 +470,8 @@ class ScriptManager {
   MonoClass* audio_clip_class_ = nullptr;
   MonoClass* font_class_ = nullptr;
   MonoMethod* set_handle_method_ = nullptr;
+  MonoMethod* dispatch_matchmaking_method_ = nullptr;
+
   struct ScriptComponent {
     const ComponentType* type = nullptr;
     MonoClass* ScriptManager::* wrapper_class = nullptr;

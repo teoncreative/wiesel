@@ -13,5 +13,7 @@
 namespace wiesel {
 
 void RegisterScriptGlue();
+// The part for Matchmaking.cs. RegisterScriptGlue calls it.
+void RegisterMatchmakingInternalCalls();
 
 }  // namespace wiesel

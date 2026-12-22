@@ -1310,6 +1310,58 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern ulong Network_GetLocalSessionId();
 
+        // Matchmaking
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_Connect(string endpoint, string game, string region, bool relayOnly);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Matchmaking_ConnectProject(string region, bool relayOnly);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_Disconnect();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Matchmaking_IsOnline();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string Matchmaking_GetPlayer();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Matchmaking_GetVersion();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_Find(string queue, string[] attributes, string data);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_CancelSearch();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Matchmaking_IsSearching();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_CreateLobby(string[] attributes, string data, int maxPlayers);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_JoinLobby(string code, string data);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_LeaveLobby();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_SetLobby(string[] attributes);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_SetData(string data);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_Kick(string player);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_StartLobby();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string[] Matchmaking_GetLobby();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string[] Matchmaking_GetMatch();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_FinishMatch(string[] result);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Matchmaking_LeaveMatch();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Matchmaking_IsConnected(string player);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Matchmaking_Send(string player, byte[] data, bool reliable, bool ordered, int channel);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Matchmaking_Broadcast(byte[] data, bool reliable, bool ordered, int channel);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern byte[] Matchmaking_Receive();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string Matchmaking_GetSender();
+
         // Network Identity Component
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern uint NetworkIdentity_GetNetId(ulong scenePtr, ulong entityId);

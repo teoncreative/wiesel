@@ -15,6 +15,7 @@
 #pragma once
 
 #include "asset/w_asset_handle.h"
+#include "networking/w_matchmaking_settings.h"
 #include "w_pch.h"
 
 namespace wiesel {
@@ -93,6 +94,7 @@ struct GameInfo {
   AssetHandle start_scene;
   RenderOptionsSerialized render_options;
   InputSettings input;
+  std::optional<MatchmakingSettings> matchmaking;  // online games only
   std::vector<std::string> search_paths;  // ordered pak search directories
 
   // The game's name as one safe directory name, for its per-user data.

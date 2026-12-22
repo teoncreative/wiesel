@@ -1,0 +1,4 @@
+{
+  "queues": { "duo": { "players": [2, 2], "same": ["map"] } },
+  "lobbies": { "max_players": 4 }
+}

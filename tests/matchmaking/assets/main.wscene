@@ -1,0 +1,37 @@
+{
+  "version": 3,
+  "entities": [
+    {
+      "name": "Test",
+      "uuid": "c0a8f1de-6a1e-4f0a-8f43-1f7a2f0d1c55",
+      "Transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "Behaviors": [
+        {
+          "name": "MatchTest",
+          "fields": {}
+        }
+      ]
+    }
+  ]
+}
