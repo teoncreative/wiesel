@@ -62,3 +62,6 @@
 [submodule "vendor/urkern"]
 	path = vendor/urkern
 	url = git@github.com:teoncreative/urkern.git
+[submodule "vendor/zmustr"]
+	path = vendor/zmustr
+	url = git@github.com:teoncreative/zmustr.git
