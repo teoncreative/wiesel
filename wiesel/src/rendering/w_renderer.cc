@@ -2706,7 +2706,9 @@ void Renderer::CreatePermanentResources() {
   quad_vertex_buffer_ = Engine::renderer()->CreateVertexBuffer(
       "Renderer::quad_vertex_buffer_", quad_vertices);
 
-  default_linear_sampler_ = std::make_shared<Sampler>(1, SamplerProps{});
+  // Reads every mip level an image has: rough reflections come from the low ones.
+  default_linear_sampler_ = std::make_shared<Sampler>(
+      static_cast<uint32_t>(VK_LOD_CLAMP_NONE), SamplerProps{});
   default_nearest_sampler_ = std::make_shared<Sampler>(
       1, SamplerProps{VK_FILTER_NEAREST, VK_FILTER_NEAREST, -1.0f});
   shadow_sampler_ = std::make_shared<Sampler>(
