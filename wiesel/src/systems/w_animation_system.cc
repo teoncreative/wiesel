@@ -273,10 +273,6 @@ void AnimationSystem::Update(Scene& scene, float delta_time) {
   }
 
   // Rigs whose bone rotations changed while no clip posed them.
-  // Bone rotations from scripts ran headless on a real rig with a clip
-  // playing: what hangs below a turned bone follows in the same frame.
-  // TOCHECK: unrun on a rig with no clip playing, and nothing of it has
-  // been drawn.
   for (auto [entity, skel] : registry.view<SkeletalAnimRuntime>().each()) {
     if (!skel.pose_dirty || skel.node_transforms.empty()) {
       continue;

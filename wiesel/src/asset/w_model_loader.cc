@@ -173,6 +173,7 @@ static void ProcessNode(Model& model, aiNode* node, const aiScene& scene,
                         std::vector<std::shared_ptr<Mesh>>& meshes,
                         std::unordered_map<aiMesh*, int32_t>& mesh_cache,
                         int32_t parent_node_index);
+static void LinkBones(Model& model);
 static void ExtractAnimations(Model& model, const aiScene& scene);
 
 std::unique_ptr<aiScene> LoadAssimpScene(const std::string& path,
@@ -581,6 +582,7 @@ bool LoadModelAsset(AssetHandle handle) {
 
     tl_decoded_texture_cache.clear();
 
+    LinkBones(*model);
     ExtractAnimations(*model, *assimp_scene);
     uint64_t vertices = 0;
     for (const std::shared_ptr<Mesh>& item : model->meshes) {
@@ -1006,6 +1008,9 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, aiMesh* aiMesh,
                         aiMesh->mTangents[i].z};
     }
 
+      // Points up in the texture, like the green of a normal map.
+      vertex.bi_tangent = {aiMesh->mBitangents[i].x, aiMesh->mBitangents[i].y,
+                           aiMesh->mBitangents[i].z};
     vertices.push_back(vertex);
   }
 
@@ -1108,6 +1113,29 @@ static void ProcessNode(Model& model, aiNode* node, const aiScene& scene,
 
 static void ExtractAnimations(Model& model, const aiScene& scene) {
   if (scene.mNumAnimations == 0) {
+// Links each node to the bone it moves and each bone to the bone above it.
+// A rig needs this with or without animation clips.
+static void LinkBones(Model& model) {
+  for (auto& bone : model.skeleton.bones) {
+    auto node_it = model.node_hierarchy.node_name_to_index.find(bone.name);
+    if (node_it != model.node_hierarchy.node_name_to_index.end()) {
+      int32_t node_idx = node_it->second;
+      model.node_hierarchy.nodes[node_idx].bone_index =
+          model.skeleton.bone_name_to_index[bone.name];
+      int32_t parent_node = model.node_hierarchy.nodes[node_idx].parent_index;
+      while (parent_node >= 0) {
+        auto parent_bone_it = model.skeleton.bone_name_to_index.find(
+            model.node_hierarchy.nodes[parent_node].name);
+        if (parent_bone_it != model.skeleton.bone_name_to_index.end()) {
+          bone.parent_index = parent_bone_it->second;
+          break;
+        }
+        parent_node = model.node_hierarchy.nodes[parent_node].parent_index;
+      }
+    }
+  }
+}
+
     return;
   }
   model.has_animations = true;
@@ -1158,25 +1186,6 @@ static void ExtractAnimations(Model& model, const aiScene& scene) {
     }
 
     model.animation_clips.push_back(std::move(clip));
-  }
-
-  for (auto& bone : model.skeleton.bones) {
-    auto node_it = model.node_hierarchy.node_name_to_index.find(bone.name);
-    if (node_it != model.node_hierarchy.node_name_to_index.end()) {
-      int32_t node_idx = node_it->second;
-      model.node_hierarchy.nodes[node_idx].bone_index =
-          model.skeleton.bone_name_to_index[bone.name];
-      int32_t parent_node = model.node_hierarchy.nodes[node_idx].parent_index;
-      while (parent_node >= 0) {
-        auto parent_bone_it = model.skeleton.bone_name_to_index.find(
-            model.node_hierarchy.nodes[parent_node].name);
-        if (parent_bone_it != model.skeleton.bone_name_to_index.end()) {
-          bone.parent_index = parent_bone_it->second;
-          break;
-        }
-        parent_node = model.node_hierarchy.nodes[parent_node].parent_index;
-      }
-    }
   }
 }
 
