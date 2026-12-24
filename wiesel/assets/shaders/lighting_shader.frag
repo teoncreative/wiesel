@@ -158,6 +158,32 @@ float sampleShadowCascade(vec4 shadowCoord, uint cascadeIndex, float filterRadiu
     return shadow / 16.0;
 }
 
+// How much of the surroundings a surface mirrors. A rough one does not turn
+// into a mirror at flat angles.
+vec3 ambientReflectance(vec3 F0, float roughness, float NdotV) {
+#ifdef USE_IBL
+    vec2 brdf = texture(brdfLUT, vec2(NdotV, roughness)).rg;
+#else
+    // Karis' fit of the same table.
+    vec4 r = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    float a = min(r.x * r.x, exp2(-9.28 * NdotV)) * r.x + r.y;
+    vec2 brdf = vec2(-1.04, 1.04) * a + r.zw;
+#endif
+    return F0 * brdf.x + brdf.y;
+}
+
+vec3 ambientLight(vec3 normal, vec3 viewDir, vec3 diffuseColor, vec3 F0, float roughness, float metallic) {
+    vec3 reflectance = ambientReflectance(F0, roughness, max(dot(normal, viewDir), 0.0));
+    vec3 diffuse = (1.0 - reflectance) * (1.0 - metallic) * diffuseColor;
+#ifdef USE_IBL
+    const float MAX_REFLECTION_LOD = 4.0;
+    vec3 mirrored = textureLod(prefilterMap, reflect(-viewDir, normal), roughness * MAX_REFLECTION_LOD).rgb;
+    return (diffuse * texture(irradianceMap, normal).rgb + reflectance * mirrored) * cam.ambient.w;
+#else
+    return (diffuse + reflectance) * cam.ambient.rgb * cam.ambient.w;
+#endif
+}
+
 void main() {
     vec4 viewData = texture(samplerViewPos, inUV);
     vec3 viewPos = viewData.rgb;
@@ -276,26 +302,7 @@ void main() {
         pointResult += (ambient + lit * shadow) * light.base.color * light.base.density;
     }
 
-    // Scene ambient
-    float NdotV = max(dot(normal, viewDir), 0.0);
-    vec3 F_ambient = F0 + (1.0 - F0) * pow(1.0 - NdotV, 5.0);
-    vec3 kD_ambient = (1.0 - F_ambient) * (1.0 - matMetallic);
-
-    #ifdef USE_IBL
-    vec3 irradiance = texture(irradianceMap, normal).rgb;
-    vec3 iblDiffuse = kD_ambient * diffuseColor * irradiance;
-
-    const float MAX_REFLECTION_LOD = 4.0;
-    vec3 R = reflect(-viewDir, normal);
-    vec3 prefilteredColor = textureLod(prefilterMap, R, matRoughness * MAX_REFLECTION_LOD).rgb;
-    vec2 envBRDF = texture(brdfLUT, vec2(NdotV, matRoughness)).rg;
-    vec3 iblSpecular = prefilteredColor * (F_ambient * envBRDF.x + envBRDF.y);
-
-    vec3 sceneAmbient = (iblDiffuse + iblSpecular) * cam.ambient.w * ambientOcclusion;
-    #else
-    vec3 sceneAmbient = (kD_ambient * diffuseColor + F_ambient) *
-    cam.ambient.rgb * cam.ambient.w * ambientOcclusion;
-    #endif
+    vec3 sceneAmbient = ambientLight(normal, viewDir, diffuseColor, F0, matRoughness, matMetallic) * ambientOcclusion;
 
     vec3 finalColor = clamp(dirResult + pointResult + sceneAmbient
         + albedo.rgb * matEmissive, 0.0, 1.0);
@@ -410,26 +417,7 @@ void main() {
         }
     }
 
-    // Scene ambient
-    float NdotV = max(dot(normal, viewDir), 0.0);
-    vec3 F_ambient = F0 + (1.0 - F0) * pow(1.0 - NdotV, 5.0);
-    vec3 kD_ambient = (1.0 - F_ambient) * (1.0 - matMetallic);
-
-    #ifdef USE_IBL
-    vec3 irradiance = texture(irradianceMap, normal).rgb;
-    vec3 iblDiffuse = kD_ambient * diffuseColor * irradiance;
-
-    const float MAX_REFLECTION_LOD = 4.0;
-    vec3 R = reflect(-viewDir, normal);
-    vec3 prefilteredColor = textureLod(prefilterMap, R, matRoughness * MAX_REFLECTION_LOD).rgb;
-    vec2 envBRDF = texture(brdfLUT, vec2(NdotV, matRoughness)).rg;
-    vec3 iblSpecular = prefilteredColor * (F_ambient * envBRDF.x + envBRDF.y);
-
-    vec3 sceneAmbient = (iblDiffuse + iblSpecular) * cam.ambient.w * ambientOcclusion;
-    #else
-    vec3 sceneAmbient = (kD_ambient * diffuseColor + F_ambient) *
-    cam.ambient.rgb * cam.ambient.w * ambientOcclusion;
-    #endif
+    vec3 sceneAmbient = ambientLight(normal, viewDir, diffuseColor, F0, matRoughness, matMetallic) * ambientOcclusion;
 
     vec3 finalColor = clamp(sunAmbientContrib + sunDiffSpecContrib * shadow + fillResult + pointResult + sceneAmbient
         + albedo.rgb * matEmissive, 0.0, 1.0);
