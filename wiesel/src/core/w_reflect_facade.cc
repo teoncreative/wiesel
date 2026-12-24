@@ -31,7 +31,7 @@ struct FieldEntry {
   std::string type_name;
   AttrSet attrs;
   uint32_t type_id = 0;        // hash of the field's type
-  uint32_t owner_type_id = 0;  // hash of the owning component's type
+  entt::meta_type owner;  // the component it belongs to
   entt::meta_data meta_data;
 };
 
@@ -98,7 +98,7 @@ void RegisterTypeImpl(const entt::type_info& info, const char* name) {
       f.attrs.read_only = pm->read_only;
     }
     f.type_id = ResolveFieldTypeId(data);
-    f.owner_type_id = info.hash();
+    f.owner = meta;
     f.meta_data = data;
     entry->fields.push_back(std::move(f));
   }
@@ -122,7 +122,7 @@ static bool SetTypedField(FieldHandle field, void* owner, const T& value) {
     return false;
   }
   const FieldEntry* fe = AsField(field.raw());
-  entt::meta_type owner_meta = entt::resolve(fe->owner_type_id);
+  entt::meta_type owner_meta = fe->owner;
   if (!owner_meta) {
     return false;
   }
@@ -257,7 +257,7 @@ entt::meta_any ReadFieldErased(FieldHandle field, const void* owner) {
     return {};
   }
   const detail::FieldEntry* fe = detail::AsField(field.raw());
-  entt::meta_type owner_meta = entt::resolve(fe->owner_type_id);
+  entt::meta_type owner_meta = fe->owner;
   if (!owner_meta) {
     return {};
   }
@@ -270,7 +270,7 @@ bool WriteFieldErased(FieldHandle field, void* owner, entt::meta_any value) {
     return false;
   }
   const detail::FieldEntry* fe = detail::AsField(field.raw());
-  entt::meta_type owner_meta = entt::resolve(fe->owner_type_id);
+  entt::meta_type owner_meta = fe->owner;
   if (!owner_meta) {
     return false;
   }
