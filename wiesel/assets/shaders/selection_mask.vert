@@ -1,6 +1,5 @@
 #version 450
-
-#define MAX_BONES 256
+#extension GL_GOOGLE_include_directive : require
 
 layout (location = 0) in vec3 inPosition;
 layout (location = 1) in vec3 inColor;
@@ -16,9 +15,8 @@ layout (push_constant) uniform PushConstants {
     uint useSkinning;
 };
 
-layout (set = 0, binding = 0, std140) uniform BoneMatrices {
-    mat4 bones[MAX_BONES];
-} boneData;
+#define BONE_SET 0
+#include "skinning.glsl"
 
 void main() {
     vec4 pos = vec4(inPosition, 1.0);
@@ -27,10 +25,7 @@ void main() {
         float totalWeight = inBoneWeights.x + inBoneWeights.y
         + inBoneWeights.z + inBoneWeights.w;
         if (totalWeight > 0.0) {
-            mat4 skin = inBoneWeights.x * boneData.bones[inBoneIndices.x]
-            + inBoneWeights.y * boneData.bones[inBoneIndices.y]
-            + inBoneWeights.z * boneData.bones[inBoneIndices.z]
-            + inBoneWeights.w * boneData.bones[inBoneIndices.w];
+            mat4 skin = skinMatrix(inBoneIndices, inBoneWeights);
             pos = skin * pos;
         }
     }

@@ -1,8 +1,8 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 
 // todo: pass via specialization constant
 #define SHADOW_MAP_CASCADE_COUNT 4
-#define MAX_BONES 256
 
 struct InstanceData {
     mat4 modelMatrix;
@@ -23,9 +23,8 @@ layout(set = 1, binding = 0, std140) uniform ShadowMapMatrices {
     int enableShadows;
 } shadowMatrices;
 
-layout(set = 2, binding = 0, std140) uniform BoneMatrices {
-    mat4 bones[MAX_BONES];
-} boneData;
+#define BONE_SET 2
+#include "skinning.glsl"
 
 layout(push_constant) uniform Push {
     int cascadeIndex;
@@ -54,10 +53,7 @@ void main() {
     float totalWeight = inBoneWeights.x + inBoneWeights.y
                       + inBoneWeights.z + inBoneWeights.w;
     if (totalWeight > 0.0) {
-        mat4 skin = inBoneWeights.x * boneData.bones[inBoneIndices.x]
-                  + inBoneWeights.y * boneData.bones[inBoneIndices.y]
-                  + inBoneWeights.z * boneData.bones[inBoneIndices.z]
-                  + inBoneWeights.w * boneData.bones[inBoneIndices.w];
+        mat4 skin = skinMatrix(inBoneIndices, inBoneWeights);
         localPos = skin * localPos;
     }
 

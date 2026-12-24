@@ -35,9 +35,8 @@ layout(set = 1, binding = 1, std140) uniform Camera {
     vec4 ambient; // xyz=color, w=intensity
 } cam;
 
-layout(set = 2, binding = 0, std140) uniform BoneMatrices {
-    mat4 bones[MAX_BONES];
-} boneData;
+#define BONE_SET 2
+#include "skinning.glsl"
 
 layout(location = 0) in vec3 inVertexPosition;
 layout(location = 1) in vec3 inColor;
@@ -82,10 +81,7 @@ void main() {
     float totalWeight = inBoneWeights.x + inBoneWeights.y
                       + inBoneWeights.z + inBoneWeights.w;
     if (totalWeight > 0.0) {
-        mat4 skin = inBoneWeights.x * boneData.bones[inBoneIndices.x]
-                  + inBoneWeights.y * boneData.bones[inBoneIndices.y]
-                  + inBoneWeights.z * boneData.bones[inBoneIndices.z]
-                  + inBoneWeights.w * boneData.bones[inBoneIndices.w];
+        mat4 skin = skinMatrix(inBoneIndices, inBoneWeights);
         localPos = skin * localPos;
         mat3 skin3 = mat3(skin);
         localNormal = skin3 * localNormal;

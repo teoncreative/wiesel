@@ -1,11 +1,10 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_buffer_reference : require
 
 // Poses a skinned mesh for ray tracing: reads Vertex3D vertices, applies the
 // bone palette and writes tightly packed xyz positions. Same math as the
 // skinning in geometry_shader.vert, so traced and rasterized poses agree.
-
-#define MAX_BONES 256
 
 layout(local_size_x = 256) in;
 
@@ -19,9 +18,8 @@ layout(buffer_reference, std430, buffer_reference_align = 4) writeonly buffer Sk
     float values[];
 };
 
-layout(set = 0, binding = 0, std140) uniform BoneMatrices {
-    mat4 bones[MAX_BONES];
-} boneData;
+#define BONE_SET 0
+#include "skinning.glsl"
 
 layout(push_constant) uniform Push {
     VertexWords vertices;
@@ -61,10 +59,7 @@ void main() {
     float totalWeight = boneWeights.x + boneWeights.y
                       + boneWeights.z + boneWeights.w;
     if (totalWeight > 0.0) {
-        mat4 skin = boneWeights.x * boneData.bones[boneIndices.x]
-                  + boneWeights.y * boneData.bones[boneIndices.y]
-                  + boneWeights.z * boneData.bones[boneIndices.z]
-                  + boneWeights.w * boneData.bones[boneIndices.w];
+        mat4 skin = skinMatrix(boneIndices, boneWeights);
         localPos = skin * localPos;
     }
 
