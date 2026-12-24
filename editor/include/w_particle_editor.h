@@ -19,6 +19,7 @@
 #include "rendering/w_camera.h"
 #include "scene/w_components.h"
 #include "scene/w_scene.h"
+#include "w_asset_window.h"
 
 namespace wiesel {
 class ParticleEmitter;
@@ -61,17 +62,16 @@ class ParticleEditor {
  private:
   void CloseNow();
   void Save();
-  // Puts the effect back to what is on disk. Undoable when asked.
-  void Revert(bool undoable);
+  // Puts the effect back to what is on disk, which can be undone.
+  void Revert();
 
-  // Undo works on whole-effect snapshots. An edit is committed once no
-  // widget is being held, so one drag is one step.
+  // An edit is committed once no widget is being held, so one drag is one
+  // step.
   std::string Snapshot() const;
-  void ApplySnapshot(const std::string& snapshot);
-  void ResetHistory();
+  // Null leaves the effect as it is.
+  void ApplySnapshot(const std::string* snapshot);
   void CommitEdit();
-  void Undo();
-  void Redo();
+  void Apply(AssetWindowAction action);
 
   void EnsurePreview();
   void DestroyPreview();
@@ -79,7 +79,6 @@ class ParticleEditor {
   void RestartPreview();
   uint64_t PreviewDroppedParticles();
 
-  void RenderToolbar();
   bool RenderModules();
   void RenderPreviewPane();
   void RenderConfirmClose();
@@ -102,7 +101,6 @@ class ParticleEditor {
 
   bool open_ = false;
   bool focused_ = false;
-  bool dirty_ = false;
   AssetHandle handle_;
   std::shared_ptr<ParticleEffectData> effect_;
 
@@ -110,11 +108,7 @@ class ParticleEditor {
   bool confirm_close_ = false;
   AssetHandle pending_open_;
 
-  std::string committed_;
-  std::string saved_;
-  std::vector<std::string> undo_stack_;
-  std::vector<std::string> redo_stack_;
-  bool edit_pending_ = false;
+  SnapshotHistory history_;
 
   // MultiScene keeps a reference to the vector, so the vector comes first.
   std::vector<std::unique_ptr<Scene>> preview_scenes_;

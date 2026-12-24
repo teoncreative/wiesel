@@ -29,7 +29,6 @@
 #include "ui/w_ui_layout.h"
 #include "util/imgui/imgui_lucide.h"
 #include "util/w_logger.h"
-#include "util/w_vfs.h"
 #include "w_editor_asset_ui.h"
 #include "w_editor_components.h"
 #include "w_engine.h"
@@ -43,26 +42,18 @@ namespace wiesel::editor {
 
 namespace {
 
+using ui::field::BoolField;
+using ui::field::EnumField;
+using ui::field::FloatField;
 using ui::field::PrefixLabel;
+using ui::field::SliderField;
+using ui::field::Vec3Field;
 
-constexpr size_t kMaxUndoSteps = 128;
 constexpr float kMinPreviewSize = 16.0f;
 constexpr float kRestartDelay = 0.5f;
 constexpr float kOrbitSensitivity = 0.4f;
 constexpr float kMinOrbitDistance = 0.5f;
 constexpr float kMaxOrbitDistance = 200.0f;
-constexpr const char* kConfirmPopup = "Unsaved Particle Effect";
-
-bool FloatField(const char* label, float& value, float speed = 0.01f,
-                float min = 0.0f, float max = 0.0f,
-                const char* format = "%.3f") {
-  return ImGui::DragFloat(PrefixLabel(label).c_str(), &value, speed, min, max,
-                          format);
-}
-
-bool SliderField(const char* label, float& value, float min, float max) {
-  return ImGui::SliderFloat(PrefixLabel(label).c_str(), &value, min, max);
-}
 
 bool IntField(const char* label, int32_t& value, int32_t min, int32_t max) {
   int v = value;
@@ -81,25 +72,6 @@ bool CountField(const char* label, uint32_t& value, uint32_t min,
                      static_cast<int>(min), static_cast<int>(max), "%d",
                      ImGuiSliderFlags_AlwaysClamp)) {
     value = static_cast<uint32_t>(std::max(v, 0));
-    return true;
-  }
-  return false;
-}
-
-bool BoolField(const char* label, bool& value) {
-  return ImGui::Checkbox(PrefixLabel(label).c_str(), &value);
-}
-
-bool Vec3Field(const char* label, glm::vec3& value, float speed = 0.01f) {
-  return ImGui::DragFloat3(PrefixLabel(label).c_str(), &value.x, speed);
-}
-
-// `items` is a zero-separated list, as ImGui::Combo takes it.
-template <typename Enum>
-bool EnumField(const char* label, Enum& value, const char* items) {
-  int index = static_cast<int>(value);
-  if (ImGui::Combo(PrefixLabel(label).c_str(), &index, items)) {
-    value = static_cast<Enum>(index);
     return true;
   }
   return false;
@@ -161,7 +133,7 @@ void ParticleEditor::Open(AssetHandle handle) {
                           "  Particle Effect###ParticleEditor");
     return;
   }
-  if (open_ && dirty_) {
+  if (open_ && history_.IsDirty()) {
     pending_open_ = handle;
     confirm_close_ = true;
     return;
@@ -176,16 +148,14 @@ void ParticleEditor::Open(AssetHandle handle) {
   effect_ = std::move(data);
   open_ = true;
   stopped_by_user_ = false;
-  ResetHistory();
-  saved_ = committed_;
-  dirty_ = false;
+  history_.Reset(Snapshot());
 }
 
 void ParticleEditor::RequestClose() {
   if (!open_) {
     return;
   }
-  if (dirty_) {
+  if (history_.IsDirty()) {
     pending_open_ = {};
     confirm_close_ = true;
     return;
@@ -200,15 +170,10 @@ void ParticleEditor::Shutdown() {
 void ParticleEditor::CloseNow() {
   open_ = false;
   focused_ = false;
-  dirty_ = false;
   confirm_close_ = false;
   effect_.reset();
   handle_ = {};
-  committed_.clear();
-  saved_.clear();
-  undo_stack_.clear();
-  redo_stack_.clear();
-  edit_pending_ = false;
+  history_.Reset("");
   DestroyPreview();
 }
 
@@ -221,95 +186,50 @@ void ParticleEditor::Save() {
     LOG_ERROR("Could not save particle effect {}", handle_.ToString());
     return;
   }
-  saved_ = committed_;
-  dirty_ = false;
+  history_.MarkSaved();
 }
 
-void ParticleEditor::Revert(bool undoable) {
-  const AssetMetadata* meta = Engine::asset_manager().GetMetadata(handle_);
-  if (!meta || !effect_) {
-    return;
-  }
-  VfsFile file = Engine::vfs()->Open(meta->virtual_source_path);
-  if (!file) {
-    LOG_ERROR("Could not read {}", meta->virtual_source_path);
-    return;
-  }
-  std::string content((std::istreambuf_iterator<char>(file.Stream())),
-                      std::istreambuf_iterator<char>());
-  nlohmann::json j = nlohmann::json::parse(content, nullptr, false);
-  if (j.is_discarded()) {
-    LOG_ERROR("{} is not valid JSON", meta->virtual_source_path);
-    return;
-  }
-  DeserializeParticleEffect(j, *effect_);
-  if (undoable) {
-    edit_pending_ = true;
-    CommitEdit();
-  } else {
-    ResetHistory();
-  }
-  saved_ = committed_;
-  dirty_ = false;
+void ParticleEditor::Revert() {
+  CommitEdit();
+  ApplySnapshot(&history_.saved());
+  history_.Commit(Snapshot());
 }
 
 std::string ParticleEditor::Snapshot() const {
   return SerializeParticleEffect(*effect_).dump();
 }
 
-void ParticleEditor::ApplySnapshot(const std::string& snapshot) {
-  nlohmann::json j = nlohmann::json::parse(snapshot, nullptr, false);
-  if (!j.is_discarded()) {
-    DeserializeParticleEffect(j, *effect_);
+void ParticleEditor::ApplySnapshot(const std::string* snapshot) {
+  if (snapshot) {
+    DeserializeParticleEffect(nlohmann::json::parse(*snapshot), *effect_);
   }
-}
-
-void ParticleEditor::ResetHistory() {
-  committed_ = Snapshot();
-  undo_stack_.clear();
-  redo_stack_.clear();
-  edit_pending_ = false;
 }
 
 void ParticleEditor::CommitEdit() {
-  if (!edit_pending_ || !effect_) {
-    return;
+  if (history_.IsPending()) {
+    history_.Commit(Snapshot());
   }
-  edit_pending_ = false;
-  std::string now = Snapshot();
-  if (now != committed_) {
-    undo_stack_.push_back(std::move(committed_));
-    if (undo_stack_.size() > kMaxUndoSteps) {
-      undo_stack_.erase(undo_stack_.begin());
-    }
-    redo_stack_.clear();
-    committed_ = std::move(now);
-  }
-  dirty_ = committed_ != saved_;
 }
 
-void ParticleEditor::Undo() {
-  CommitEdit();
-  if (undo_stack_.empty()) {
-    return;
+void ParticleEditor::Apply(AssetWindowAction action) {
+  switch (action) {
+    case AssetWindowAction::None:
+      break;
+    case AssetWindowAction::Undo:
+      CommitEdit();
+      ApplySnapshot(history_.Undo());
+      break;
+    case AssetWindowAction::Redo:
+      CommitEdit();
+      ApplySnapshot(history_.Redo());
+      break;
+    case AssetWindowAction::Revert:
+      Revert();
+      break;
+    case AssetWindowAction::Save:
+      Save();
+      break;
   }
-  redo_stack_.push_back(std::move(committed_));
-  committed_ = std::move(undo_stack_.back());
-  undo_stack_.pop_back();
-  ApplySnapshot(committed_);
-  dirty_ = committed_ != saved_;
-}
-
-void ParticleEditor::Redo() {
-  CommitEdit();
-  if (redo_stack_.empty()) {
-    return;
-  }
-  undo_stack_.push_back(std::move(committed_));
-  committed_ = std::move(redo_stack_.back());
-  redo_stack_.pop_back();
-  ApplySnapshot(committed_);
-  dirty_ = committed_ != saved_;
 }
 
 void ParticleEditor::EnsurePreview() {
@@ -390,9 +310,7 @@ void ParticleEditor::Update(float delta_time) {
   auto current = assets.Get<ParticleEffectData>(handle_);
   if (current && current != effect_) {
     effect_ = std::move(current);
-    ResetHistory();
-    saved_ = committed_;
-    dirty_ = false;
+    history_.Reset(Snapshot());
   }
 
   EnsurePreview();
@@ -479,7 +397,7 @@ void ParticleEditor::Render() {
   }
   focused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
-  RenderToolbar();
+  Apply(AssetWindowToolbar(ICON_LC_SPARKLES, handle_, history_));
   ui::layout::Separator();
 
   bool changed = false;
@@ -505,15 +423,8 @@ void ParticleEditor::Render() {
     ImGui::EndTable();
   }
 
-  if (focused_ && !ImGui::GetIO().WantTextInput) {
-    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z) ||
-        ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y)) {
-      Redo();
-    } else if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) {
-      Undo();
-    } else if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S)) {
-      Save();
-    }
+  if (focused_) {
+    Apply(AssetWindowShortcut());
   }
 
   RenderConfirmClose();
@@ -524,10 +435,9 @@ void ParticleEditor::Render() {
     return;
   }
   if (changed) {
-    dirty_ = true;
-    edit_pending_ = true;
+    history_.Touch();
   }
-  if (edit_pending_ && !ImGui::IsAnyItemActive()) {
+  if (!ImGui::IsAnyItemActive()) {
     CommitEdit();
   }
   if (!keep_open) {
@@ -535,109 +445,28 @@ void ParticleEditor::Render() {
   }
 }
 
-void ParticleEditor::RenderToolbar() {
-  const AssetMetadata* meta = Engine::asset_manager().GetMetadata(handle_);
-  ImGui::AlignTextToFramePadding();
-  ImGui::TextDisabled(ICON_LC_SPARKLES);
-  ImGui::SameLine();
-  ImGui::AlignTextToFramePadding();
-  ImGui::TextUnformatted(meta ? meta->name.c_str() : "Particle Effect");
-  if (dirty_) {
-    ImGui::SameLine();
-    ImGui::TextDisabled("*");
-  }
-
-  const ImGuiStyle& style = ImGui::GetStyle();
-  const char* labels[] = {ICON_LC_UNDO_2 "##undo", ICON_LC_REDO_2 "##redo",
-                          "Revert", "Save"};
-  float tools_width = 0.0f;
-  for (const char* label : labels) {
-    tools_width += ImGui::CalcTextSize(label, nullptr, true).x +
-                   style.FramePadding.x * 2.0f + style.ItemSpacing.x;
-  }
-  float avail = ImGui::GetContentRegionAvail().x;
-  if (avail > tools_width) {
-    ImGui::SameLine();
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + avail - tools_width);
-  }
-
-  bool can_undo = !undo_stack_.empty() || edit_pending_;
-  ImGui::BeginDisabled(!can_undo);
-  if (ImGui::Button(labels[0])) {
-    Undo();
-  }
-  ImGui::EndDisabled();
-  if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-    ImGui::SetTooltip("Undo (Ctrl+Z)");
-  }
-  ImGui::SameLine();
-  ImGui::BeginDisabled(redo_stack_.empty());
-  if (ImGui::Button(labels[1])) {
-    Redo();
-  }
-  ImGui::EndDisabled();
-  if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-    ImGui::SetTooltip("Redo (Ctrl+Y)");
-  }
-  ImGui::SameLine();
-  ImGui::BeginDisabled(!dirty_);
-  if (ImGui::Button(labels[2])) {
-    Revert(true);
-  }
-  ImGui::EndDisabled();
-  if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-    ImGui::SetTooltip("Back to the saved file");
-  }
-  ImGui::SameLine();
-  if (ImGui::Button(labels[3])) {
-    Save();
-  }
-  if (ImGui::IsItemHovered()) {
-    ImGui::SetTooltip("Save (Ctrl+S)");
-  }
-}
-
 void ParticleEditor::RenderConfirmClose() {
-  if (confirm_close_) {
-    confirm_close_ = false;
-    ImGui::OpenPopup(kConfirmPopup);
-  }
-  if (!ImGui::BeginPopupModal(kConfirmPopup, nullptr,
-                              ImGuiWindowFlags_AlwaysAutoResize)) {
+  UnsavedAnswer answer =
+      UnsavedChangesPopup(std::exchange(confirm_close_, false), handle_);
+  if (answer == UnsavedAnswer::None) {
     return;
   }
-  const AssetMetadata* meta = Engine::asset_manager().GetMetadata(handle_);
-  ImGui::Text("'%s' has unsaved changes.", meta ? meta->name.c_str() : "");
-  ImGui::Spacing();
-
-  bool finish = false;
-  if (ImGui::Button("Save")) {
+  AssetHandle next = std::exchange(pending_open_, {});
+  if (answer == UnsavedAnswer::Cancel) {
+    return;
+  }
+  if (answer == UnsavedAnswer::Save) {
     Save();
-    finish = !dirty_;
-  }
-  ImGui::SameLine();
-  if (ImGui::Button("Discard")) {
-    // The edits live in the loaded asset, so dropping them means reloading.
-    Revert(false);
-    finish = true;
-  }
-  ImGui::SameLine();
-  if (ImGui::Button("Cancel")) {
-    pending_open_ = {};
-    ImGui::CloseCurrentPopup();
-  }
-  if (finish) {
-    ImGui::CloseCurrentPopup();
-  }
-  ImGui::EndPopup();
-
-  if (finish) {
-    AssetHandle next = pending_open_;
-    pending_open_ = {};
-    CloseNow();
-    if (next.IsValid()) {
-      Open(next);
+    if (history_.IsDirty()) {
+      return;
     }
+  } else {
+    // The edits live in the loaded asset.
+    Revert();
+  }
+  CloseNow();
+  if (next.IsValid()) {
+    Open(next);
   }
 }
 

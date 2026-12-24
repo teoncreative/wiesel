@@ -10,6 +10,9 @@
 
 #pragma once
 
+#include <imgui.h>
+#include <glm/vec3.hpp>
+
 #include <string>
 
 namespace wiesel {
@@ -28,6 +31,27 @@ namespace wiesel::editor::ui::field {
 // label, e.g.:
 //   ImGui::DragFloat(ui::field::PrefixLabel("Position").c_str(), &pos);
 std::string PrefixLabel(const char* label);
+
+// Labeled rows for plain values. Each returns true when it changed its value.
+// The same min and max means no limit.
+bool FloatField(const char* label, float& value, float speed = 0.01f,
+                float min = 0.0f, float max = 0.0f,
+                const char* format = "%.3f", ImGuiSliderFlags flags = 0);
+bool SliderField(const char* label, float& value, float min, float max);
+bool BoolField(const char* label, bool& value);
+bool Vec3Field(const char* label, glm::vec3& value, float speed = 0.01f,
+               const char* format = "%.3f");
+
+// `items` is a zero-separated list, as ImGui::Combo takes it.
+template <typename Enum>
+bool EnumField(const char* label, Enum& value, const char* items) {
+  int index = static_cast<int>(value);
+  if (!ImGui::Combo(PrefixLabel(label).c_str(), &index, items)) {
+    return false;
+  }
+  value = static_cast<Enum>(index);
+  return true;
+}
 
 // Renders a small texture thumbnail next to `label`; on hover shows a larger
 // preview (up to 256px) in a tooltip. `tex` may be null/unloaded - the

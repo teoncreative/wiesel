@@ -34,6 +34,26 @@ std::string PrefixLabel(const char* label) {
   return labelID;
 }
 
+bool FloatField(const char* label, float& value, float speed, float min,
+                float max, const char* format, ImGuiSliderFlags flags) {
+  return ImGui::DragFloat(PrefixLabel(label).c_str(), &value, speed, min, max,
+                          format, flags);
+}
+
+bool SliderField(const char* label, float& value, float min, float max) {
+  return ImGui::SliderFloat(PrefixLabel(label).c_str(), &value, min, max);
+}
+
+bool BoolField(const char* label, bool& value) {
+  return ImGui::Checkbox(PrefixLabel(label).c_str(), &value);
+}
+
+bool Vec3Field(const char* label, glm::vec3& value, float speed,
+               const char* format) {
+  return ImGui::DragFloat3(PrefixLabel(label).c_str(), &value.x, speed, 0.0f,
+                           0.0f, format);
+}
+
 void RenderTexturePreview(const char* label, Texture* tex) {
   if (!tex) {
     ImGui::TextDisabled("  %s: No", label);
