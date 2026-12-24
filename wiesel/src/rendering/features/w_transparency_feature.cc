@@ -57,9 +57,9 @@ SurfacePipelineSet* TransparencyFeature::GetPipelines(bool ibl, bool glow) {
             PipelineProperties{msaa, CullModeNone, false, true, true, false});
         pipeline->SetVertexData(Vertex3D::GetBindingDescription(),
                                 Vertex3D::GetAttributeDescriptions());
-        pipeline->AddColorAttachment(renderer->GetSwapChainImageFormat());
+        pipeline->AddColorAttachment(kSceneColorFormat);
         if (glow) {
-          pipeline->AddColorAttachment(renderer->GetSwapChainImageFormat());
+          pipeline->AddColorAttachment(kSceneColorFormat);
         }
         pipeline->SetDepthAttachment(renderer->FindDepthFormat());
         pipeline->AddInputLayout(renderer->GetDescriptorLayout("GeometryMesh"));
@@ -115,7 +115,7 @@ void TransparencyFeature::AddPasses(RenderGraph& graph,
     glow = graph.DeclareTransientColor(
         "transparency.glow", static_cast<uint32_t>(ctx.viewport_size.x),
         static_cast<uint32_t>(ctx.viewport_size.y),
-        renderer_->GetSwapChainImageFormat(), msaa_);
+        kSceneColorFormat, msaa_);
   }
   SurfacePipelineSet* pipelines = GetPipelines(use_ibl, write_glow);
   auto ibl_desc = use_ibl ? pool->GetDescriptor("ibl.descriptor") : nullptr;

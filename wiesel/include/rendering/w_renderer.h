@@ -92,6 +92,11 @@ class Setting {
   bool* change_hook;
 };
 
+// The scene is drawn in linear light and may be brighter than the screen.
+// ToneMapFeature turns it into the colors of the screen, everything after it
+// (FXAA, billboards, canvases, debug shapes) works with those.
+inline constexpr VkFormat kSceneColorFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
+
 struct RendererOptions {
   // Pass enable/disable - no pipeline recreation needed
   Setting<bool> ssao_enabled = true;
@@ -125,6 +130,7 @@ struct RendererOptions {
   Setting<float> ssao_strength = 1.5f;
 
   // Effect parameters - push constants, updated every frame
+  Setting<float> exposure = 1.0f;
   Setting<float> bloom_threshold = 0.9f;
   Setting<float> bloom_intensity = 0.0f;
   Setting<float> bloom_scatter = 0.7f;

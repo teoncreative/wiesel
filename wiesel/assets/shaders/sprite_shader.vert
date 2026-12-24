@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "color_space.glsl"
 
 layout(location = 0) in vec2 inUV;
 
@@ -50,6 +53,6 @@ void main() {
     }
 
     outUV = uv;
-    outTint = tint;
+    outTint = vec4(toLinear(tint.rgb), tint.a);
     gl_Position = cam.projection * cam.viewMatrix * modelMatrix * vec4(localPos, 0, 1);
 }

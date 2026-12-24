@@ -158,6 +158,7 @@ static void SerializeRenderOptions(nlohmann::json& j,
       {"ssao_bias", opts.ssao_bias},
       {"ssao_strength", opts.ssao_strength},
       {"ibl_enabled", opts.ibl_enabled},
+      {"exposure", opts.exposure},
       {"bloom_enabled", opts.bloom_enabled},
       {"bloom_threshold", opts.bloom_threshold},
       {"bloom_intensity", opts.bloom_intensity},
@@ -199,6 +200,7 @@ static void DeserializeRenderOptions(const nlohmann::json& j,
   opts.ssao_bias = ro.value("ssao_bias", 0.01f);
   opts.ssao_strength = ro.value("ssao_strength", 1.5f);
   opts.ibl_enabled = ro.value("ibl_enabled", true);
+  opts.exposure = ro.value("exposure", 1.0f);
   opts.bloom_enabled = ro.value("bloom_enabled", false);
   opts.bloom_threshold = ro.value("bloom_threshold", 0.7f);
   opts.bloom_intensity = ro.value("bloom_intensity", 0.6f);

@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "color_space.glsl"
 
 layout(set = 0, binding = 0, std140) uniform GridUBO {
     mat4 invViewProjection;
@@ -78,5 +81,5 @@ void main() {
 
     // Premultiplied alpha
     float a = intensity * fade;
-    outFragColor = vec4(vec3(0.55) * a, a);
+    outFragColor = vec4(toLinear(vec3(0.55)) * a, a);
 }

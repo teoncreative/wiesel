@@ -28,6 +28,7 @@ struct RenderOptionsSerialized {
   float ssao_bias = 0.01f;
   float ssao_strength = 1.5f;
   bool ibl_enabled = true;
+  float exposure = 1.0f;
   bool bloom_enabled = true;
   float bloom_threshold = 0.9f;
   float bloom_intensity = 0.0f;

@@ -281,6 +281,7 @@ void GameLoader::ApplyRenderOptions(const GameInfo& info) {
   settings.ssao_bias = opts.ssao_bias;
   settings.ssao_strength = opts.ssao_strength;
   settings.ibl_enabled = opts.ibl_enabled;
+  settings.exposure = opts.exposure;
   settings.bloom_enabled = opts.bloom_enabled;
   settings.bloom_threshold = opts.bloom_threshold;
   settings.bloom_intensity = opts.bloom_intensity;
@@ -318,6 +319,7 @@ void GameLoader::CaptureRenderOptions(RenderOptionsSerialized& out_opts) {
   out_opts.ssao_bias = settings.ssao_bias;
   out_opts.ssao_strength = settings.ssao_strength;
   out_opts.ibl_enabled = settings.ibl_enabled;
+  out_opts.exposure = settings.exposure;
   out_opts.bloom_enabled = settings.bloom_enabled;
   out_opts.bloom_threshold = settings.bloom_threshold;
   out_opts.bloom_intensity = settings.bloom_intensity;

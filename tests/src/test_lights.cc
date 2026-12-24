@@ -239,3 +239,23 @@ WIESEL_TEST(ScenesAddTheirLightsInLoadOrder) {
   EXPECT_NEAR(lights.direct_lights[1].shadow_softness, 2.0f, 1e-6f);
   EXPECT_NEAR(lights.direct_lights[2].shadow_softness, 3.0f, 1e-6f);
 }
+
+WIESEL_TEST(ColorSpacesUndoEachOther) {
+  for (float c : {0.0f, 0.02f, 0.2f, 0.5f, 1.0f, 1.7f}) {
+    EXPECT_NEAR(LinearToSrgb(SrgbToLinear(c)), c, 1e-5f);
+  }
+  EXPECT_NEAR(SrgbToLinear(0.5f), 0.2140f, 1e-4f);
+}
+
+// Lights are picked in sRGB like every color and shine in linear light.
+WIESEL_TEST(LightsAreGatheredInLinearLight) {
+  LightDirect light;
+  light.base.color = {1.0f, 0.5f, 0.0f};
+  LightGatherer gatherer;
+  gatherer.AddDirect(light, {0, 0, 0}, {0, -1, 0});
+  LightsUniformData lights;
+  gatherer.Write(lights);
+  EXPECT_NEAR(lights.direct_lights[0].base.color.r, 1.0f, 1e-5f);
+  EXPECT_NEAR(lights.direct_lights[0].base.color.g, 0.2140f, 1e-4f);
+  EXPECT_NEAR(lights.direct_lights[0].base.color.b, 0.0f, 1e-5f);
+}

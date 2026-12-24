@@ -31,6 +31,7 @@ layout(set = 1, binding = 1, std140) uniform Camera {
 } cam;
 
 #include "particle_push.glsl"
+#include "color_space.glsl"
 
 layout(location = 0) out vec2 outUV;
 layout(location = 1) out vec4 outColor;
@@ -41,6 +42,6 @@ void main() {
     vec4 viewPos = cam.viewMatrix * vec4(v.position.xyz, 1.0);
     gl_Position = cam.projection * viewPos;
     outUV = v.uv.xy;
-    outColor = v.color;
+    outColor = vec4(toLinear(v.color.rgb), v.color.a);
     outViewDepth = abs(viewPos.z);
 }

@@ -29,7 +29,7 @@ SpriteFeature::SpriteFeature(std::shared_ptr<Renderer> renderer)
       SamplingMode::DISABLED, CullModeNone, false, true, false, false});
   pipeline_->SetVertexData(VertexSprite::GetBindingDescriptions(),
                            VertexSprite::GetAttributeDescriptions());
-  pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  pipeline_->AddColorAttachment(kSceneColorFormat);
   pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("SpriteDraw"));
   pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Global"));
   pipeline_->AddShader(sprite_vert);
@@ -46,7 +46,7 @@ void SpriteFeature::SetupResources(RenderContext& ctx) {
 
   pool.SetTexture("sprite.color", renderer.CreateAttachmentTexture(
                                       {rw, rh, AttachmentTextureType::Offscreen,
-                                       1, renderer.GetSwapChainImageFormat(),
+                                       1, kSceneColorFormat,
                                        SamplingMode::DISABLED, true}));
 
   // Sprite output descriptor: reads sprite.color, linear sampler

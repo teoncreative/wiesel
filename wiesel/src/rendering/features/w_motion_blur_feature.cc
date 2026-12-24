@@ -28,7 +28,7 @@ MotionBlurFeature::MotionBlurFeature(std::shared_ptr<Renderer> renderer)
                                        "engine://shaders/motion_blur.frag"});
   pipeline_ = std::make_shared<Pipeline>(PipelineProperties{
       SamplingMode::DISABLED, CullModeBack, false, false, false, false});
-  pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  pipeline_->AddColorAttachment(kSceneColorFormat);
   pipeline_->AddInputLayout(
       renderer_->GetDescriptorLayout("Postprocess2Input"));
   pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Global"));
@@ -58,7 +58,7 @@ void MotionBlurFeature::AddPasses(RenderGraph& graph,
       .name = "motion_blur.color",
       .width = rw,
       .height = rh,
-      .format = renderer->GetSwapChainImageFormat(),
+      .format = kSceneColorFormat,
       .samples = SamplingMode::DISABLED,
       .type = AttachmentTextureType::Offscreen,
       .layer_count = 1,

@@ -4347,7 +4347,8 @@ void Renderer::SetCameraData(std::shared_ptr<CameraData> camera_data) {
   }
 
   camera_uniform_data_.ambient =
-      glm::vec4(options_.ambient_color, options_.ambient_intensity);
+      glm::vec4(SrgbToLinear(options_.ambient_color),
+                options_.ambient_intensity);
 }
 
 std::shared_ptr<DescriptorSet> Renderer::GetFinalOutputDescriptor() const {

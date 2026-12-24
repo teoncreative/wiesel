@@ -2,8 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 
 #include "view_direction.glsl"
-
-#define MAX_BONES 256
+#include "color_space.glsl"
 
 struct InstanceData {
     mat4 modelMatrix;
@@ -120,7 +119,7 @@ void main() {
     outFlags = inst.materialFlags;
     outViewDir = viewDirection(cam.viewMatrix, cam.projection, cam.position, outWorldPos);
     outEntityId = inst.entityId;
-    outColorTint = inst.colorTint;
+    outColorTint = vec4(toLinear(inst.colorTint.rgb), inst.colorTint.a);
     outMaterialParams = inst.materialParams;
     outShaderParams = inst.shaderParams;
 

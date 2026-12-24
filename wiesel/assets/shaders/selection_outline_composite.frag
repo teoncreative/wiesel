@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "color_space.glsl"
 
 layout (location = 0) in vec2 inUV;
 layout (location = 0) out vec4 outColor;
@@ -24,5 +27,5 @@ void main() {
     // values between 'low' and 'high' fade smoothly
     float outline = raw < 0.3 ? smoothstep(0.0, 0.3, raw) : 1.0;
 
-    outColor = vec4(mix(scene, outlineColor.rgb, outline * outlineColor.a), 1.0);
+    outColor = vec4(mix(scene, toLinear(outlineColor.rgb), outline * outlineColor.a), 1.0);
 }

@@ -36,6 +36,7 @@
 #include "rendering/features/w_sprite_feature.h"
 #include "rendering/features/w_ssao_feature.h"
 #include "rendering/features/w_taa_feature.h"
+#include "rendering/features/w_tone_map_feature.h"
 #include "rendering/features/w_toon_feature.h"
 #include "rendering/features/w_transparency_feature.h"
 #include "rendering/w_renderer.h"
@@ -435,6 +436,7 @@ void SceneManager::CreateDefaultPipeline() {
   default_pipeline_->AddFeature<TAAFeature>(renderer);
   default_pipeline_->AddFeature<BloomFeature>(renderer);
   default_pipeline_->AddFeature<MotionBlurFeature>(renderer);
+  default_pipeline_->AddFeature<ToneMapFeature>(renderer);
   default_pipeline_->AddFeature<FXAAFeature>(renderer);
   default_pipeline_->AddFeature<BillboardFeature>(renderer);
   default_pipeline_->AddFeature<CanvasFeature>(renderer);

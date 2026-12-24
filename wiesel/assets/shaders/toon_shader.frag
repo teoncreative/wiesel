@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "color_space.glsl"
 
 layout(location = 0) in vec2 inUV;
 layout(location = 0) out vec4 outColor;
@@ -30,7 +33,8 @@ float sobelEdge(sampler2D tex, vec2 uv, vec2 texelSize, int channel) {
 }
 
 void main() {
-    vec3 color = texture(sceneColor, inUV).rgb;
+    // Bands are even to the eye, not in linear light.
+    vec3 color = toSrgb(texture(sceneColor, inUV).rgb);
     vec2 texelSize = 1.0 / textureSize(sceneColor, 0);
 
     // Color posterization
@@ -61,5 +65,5 @@ void main() {
     vec3 edgeColor = vec3(0.0);
     vec3 finalColor = mix(toonColor, edgeColor, edgeStrength * edgeMask);
 
-    outColor = vec4(finalColor, 1.0);
+    outColor = vec4(toLinear(finalColor), 1.0);
 }

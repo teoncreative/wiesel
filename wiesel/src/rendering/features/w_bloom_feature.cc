@@ -39,7 +39,7 @@ BloomFeature::BloomFeature(std::shared_ptr<Renderer> renderer)
     props.enable_depth_write = false;
     extract_pipeline_ = std::make_shared<Pipeline>(props);
   }
-  extract_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  extract_pipeline_->AddColorAttachment(kSceneColorFormat);
   extract_pipeline_->AddInputLayout(present_layout);
   extract_pipeline_->AddPushConstant(extract_push_,
                                      VK_SHADER_STAGE_FRAGMENT_BIT);
@@ -58,7 +58,7 @@ BloomFeature::BloomFeature(std::shared_ptr<Renderer> renderer)
     selective_extract_pipeline_ = std::make_shared<Pipeline>(props);
   }
   selective_extract_pipeline_->AddColorAttachment(
-      renderer_->GetSwapChainImageFormat());
+      kSceneColorFormat);
   selective_extract_pipeline_->AddInputLayout(
       renderer_->GetDescriptorLayout("Postprocess2Input"));
   selective_extract_pipeline_->AddInputLayout(present_layout);
@@ -87,7 +87,7 @@ BloomFeature::BloomFeature(std::shared_ptr<Renderer> renderer)
     props.enable_depth_test = false;
     props.enable_depth_write = false;
     auto pipeline = std::make_shared<Pipeline>(props);
-    pipeline->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+    pipeline->AddColorAttachment(kSceneColorFormat);
     pipeline->AddInputLayout(present_layout);
     pipeline->AddPushConstant(blur_push_, VK_SHADER_STAGE_FRAGMENT_BIT);
     pipeline->AddShader(fullscreen_vert);
@@ -111,7 +111,7 @@ BloomFeature::BloomFeature(std::shared_ptr<Renderer> renderer)
     props.enable_depth_write = false;
     composite_pipeline_ = std::make_shared<Pipeline>(props);
   }
-  composite_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  composite_pipeline_->AddColorAttachment(kSceneColorFormat);
   composite_pipeline_->AddInputLayout(
       renderer_->GetDescriptorLayout("Postprocess2Input"));
   composite_pipeline_->AddPushConstant(composite_push_,
@@ -144,7 +144,7 @@ void BloomFeature::AddPasses(RenderGraph& graph,
   float base_radius = 8.0f;
   blur_push_->radius = base_radius * static_cast<float>(opts.bloom_scatter);
 
-  glm::vec3 tint = opts.bloom_tint;
+  glm::vec3 tint = SrgbToLinear(opts.bloom_tint);
   composite_push_->tint_intensity =
       glm::vec4(tint, static_cast<float>(opts.bloom_intensity));
 
@@ -156,7 +156,7 @@ void BloomFeature::AddPasses(RenderGraph& graph,
       .name = {},
       .width = rw / 2,
       .height = rh / 2,
-      .format = renderer->GetSwapChainImageFormat(),
+      .format = kSceneColorFormat,
       .samples = SamplingMode::DISABLED,
       .type = AttachmentTextureType::Offscreen,
       .layer_count = 1,
@@ -172,7 +172,7 @@ void BloomFeature::AddPasses(RenderGraph& graph,
       .name = "bloom.composite",
       .width = rw,
       .height = rh,
-      .format = renderer->GetSwapChainImageFormat(),
+      .format = kSceneColorFormat,
       .samples = SamplingMode::DISABLED,
       .type = AttachmentTextureType::Offscreen,
       .layer_count = 1,

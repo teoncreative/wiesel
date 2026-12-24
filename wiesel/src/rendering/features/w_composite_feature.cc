@@ -26,7 +26,7 @@ CompositeFeature::CompositeFeature(std::shared_ptr<Renderer> renderer)
        "engine://shaders/quad_shader.frag"});
   pipeline_ = std::make_shared<Pipeline>(PipelineProperties{
       renderer_->options().msaa_mode, CullModeBack, false, true, true, false});
-  pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  pipeline_->AddColorAttachment(kSceneColorFormat);
   pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Skybox"));
   pipeline_->AddShader(fullscreen_vert);
   pipeline_->AddShader(composite_frag);
@@ -46,7 +46,7 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
 
   // MSAA color cannot be sampled directly; downstream reads the resolve.
   RGColorTarget composite_target = graph.DeclareTransientColor(
-      "composite.color", rw, rh, renderer->GetSwapChainImageFormat(),
+      "composite.color", rw, rh, kSceneColorFormat,
       renderer->options().msaa_mode);
   RGResource composite_resolve = composite_target.resolve;
 
@@ -105,7 +105,8 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
   }
   graph.PassWritesColor(composite, composite_target);
   graph.SetPassViewport(composite, ctx.viewport_size);
-  graph.SetPassClearColor(composite, renderer->GetClearColor());
+  graph.SetPassClearColor(composite,
+                          SrgbToLinear(renderer->GetClearColor()));
   graph.SetPassResolveFn(
       composite,
       [this, renderer, pool, composite_resolve](RenderGraph& g) {

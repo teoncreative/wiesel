@@ -39,6 +39,7 @@ void LightGatherer::AddDirect(const LightDirect& light,
                               const glm::vec3& direction) {
   LightDirect& added = direct_.emplace_back(light);
   added.base.position = position;
+  added.base.color = SrgbToLinear(light.base.color);
   added.direction = direction;
 }
 
@@ -46,6 +47,7 @@ void LightGatherer::AddPoint(const LightPoint& light,
                              const glm::vec3& position) {
   LightPoint& added = point_.emplace_back(light);
   added.base.position = position;
+  added.base.color = SrgbToLinear(light.base.color);
 }
 
 LightsSkipped LightGatherer::Write(LightsUniformData& lights,

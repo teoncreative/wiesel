@@ -45,7 +45,7 @@ void SetupColorLayer(CameraResourcePool& pool, Renderer& renderer,
                      const std::string& name, glm::vec2 size,
                      SamplingMode samples) {
   SetupColorTarget(pool, renderer, name + ".color", size,
-                   renderer.GetSwapChainImageFormat(), samples);
+                   kSceneColorFormat, samples);
 
   auto output = std::make_shared<DescriptorSet>();
   output->SetLayout(renderer.GetDescriptorLayout("Present"));

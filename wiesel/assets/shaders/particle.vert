@@ -34,6 +34,7 @@ layout(set = 1, binding = 1, std140) uniform Camera {
 } cam;
 
 #include "particle_push.glsl"
+#include "color_space.glsl"
 
 layout(location = 0) out vec2 outUV;
 layout(location = 1) out vec4 outColor;
@@ -102,6 +103,6 @@ void main() {
 
     vec2 unit = vec2(corner.x + 0.5, 0.5 - corner.y);
     outUV = p.uvRect.xy + unit * p.uvRect.zw;
-    outColor = p.color;
+    outColor = vec4(toLinear(p.color.rgb), p.color.a);
     outViewDepth = abs(viewPos.z);
 }

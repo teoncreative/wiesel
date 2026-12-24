@@ -30,7 +30,7 @@ GridFeature::GridFeature(std::shared_ptr<Renderer> renderer)
   // Pipeline: no alpha blend, depth test on, depth write off (read-only depth)
   pipeline_ = std::make_shared<Pipeline>(
       PipelineProperties{msaa, CullModeNone, false, false, true, false});
-  pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  pipeline_->AddColorAttachment(kSceneColorFormat);
   pipeline_->SetDepthAttachment(renderer_->FindDepthFormat());
 
   // Layout: set 0 = one UBO (GridUniformData)

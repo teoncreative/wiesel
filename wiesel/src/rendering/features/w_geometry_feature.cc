@@ -42,7 +42,7 @@ constexpr GBufferTarget kGBufferTargets[] = {
     {"world_pos", "GeoWorldPos", VK_FORMAT_R32G32B32A32_SFLOAT},
     {"depth", "GeoDepth", VK_FORMAT_R32_SFLOAT},
     {"normal", "GeoNormal", VK_FORMAT_R8G8B8A8_UNORM},
-    {"albedo", "GeoAlbedo", VK_FORMAT_R8G8B8A8_UNORM},
+    {"albedo", "GeoAlbedo", VK_FORMAT_R8G8B8A8_SRGB},
     {"material", "GeoMaterial", VK_FORMAT_R16G16B16A16_SFLOAT},
     {"entity_id", "GeoEntityId", VK_FORMAT_R32_UINT},
 };

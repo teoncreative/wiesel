@@ -14,8 +14,10 @@
 
 #include "material_flags.glsl"
 
+#include "color_space.glsl"
+
 struct Surface {
-    vec3 albedo;      // base color, lit by the scene
+    vec3 albedo;      // base color in linear light, see toLinear()
     float alpha;      // cut out below 0.5 when opaque, blended when transparent
     vec3 normal;      // world space, normalized
     float roughness;

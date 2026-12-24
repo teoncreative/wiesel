@@ -27,7 +27,7 @@ LightingFeature::LightingFeature(std::shared_ptr<Renderer> renderer)
   skybox_pipeline_ = std::make_shared<Pipeline>(
       PipelineProperties{renderer_->options().msaa_mode, CullModeFront, false,
                          false, true, false});
-  skybox_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  skybox_pipeline_->AddColorAttachment(kSceneColorFormat);
   skybox_pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Skybox"));
   skybox_pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Global"));
   skybox_pipeline_->AddShader(skybox_vert);
@@ -43,7 +43,7 @@ LightingFeature::LightingFeature(std::shared_ptr<Renderer> renderer)
        "engine://shaders/lighting_shader.frag"});
   lighting_pipeline_ = std::make_shared<Pipeline>(PipelineProperties{
       renderer_->options().msaa_mode, CullModeBack, false, true, true, false});
-  lighting_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  lighting_pipeline_->AddColorAttachment(kSceneColorFormat);
   lighting_pipeline_->AddInputLayout(
       renderer_->GetDescriptorLayout("GeometryOutput"));
   lighting_pipeline_->AddInputLayout(
@@ -67,7 +67,7 @@ LightingFeature::LightingFeature(std::shared_ptr<Renderer> renderer)
     ibl_lighting_pipeline_ = std::make_shared<Pipeline>(
         PipelineProperties{renderer_->options().msaa_mode, CullModeBack, false,
                            true, true, false});
-    ibl_lighting_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+    ibl_lighting_pipeline_->AddColorAttachment(kSceneColorFormat);
     ibl_lighting_pipeline_->AddInputLayout(
         renderer_->GetDescriptorLayout("GeometryOutput"));
     ibl_lighting_pipeline_->AddInputLayout(
@@ -99,7 +99,7 @@ LightingFeature::LightingFeature(std::shared_ptr<Renderer> renderer)
     rt_lighting_pipeline_ = std::make_shared<Pipeline>(
         PipelineProperties{renderer_->options().msaa_mode, CullModeBack, false,
                            true, true, false});
-    rt_lighting_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+    rt_lighting_pipeline_->AddColorAttachment(kSceneColorFormat);
     rt_lighting_pipeline_->AddInputLayout(
         renderer_->GetDescriptorLayout("GeometryOutput"));
     rt_lighting_pipeline_->AddInputLayout(
@@ -123,7 +123,7 @@ LightingFeature::LightingFeature(std::shared_ptr<Renderer> renderer)
     rt_ibl_lighting_pipeline_ = std::make_shared<Pipeline>(
         PipelineProperties{renderer_->options().msaa_mode, CullModeBack, false,
                            true, true, false});
-    rt_ibl_lighting_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+    rt_ibl_lighting_pipeline_->AddColorAttachment(kSceneColorFormat);
     rt_ibl_lighting_pipeline_->AddInputLayout(
         renderer_->GetDescriptorLayout("GeometryOutput"));
     rt_ibl_lighting_pipeline_->AddInputLayout(
@@ -285,9 +285,11 @@ void LightingFeature::AddPasses(RenderGraph& graph,
   graph.SetPassViewport(lighting, ctx.viewport_size);
   if (is_ortho) {
     auto& bg = ctx.camera.background_color;
-    graph.SetPassClearColor(lighting, {bg.r, bg.g, bg.b, bg.a});
+    graph.SetPassClearColor(lighting,
+                            SrgbToLinear(Colorf{bg.r, bg.g, bg.b, bg.a}));
   } else {
-    graph.SetPassClearColor(lighting, renderer->GetClearColor());
+    graph.SetPassClearColor(lighting,
+                            SrgbToLinear(renderer->GetClearColor()));
   }
 
   // Register output for downstream features (e.g. Composite)

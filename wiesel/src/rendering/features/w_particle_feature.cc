@@ -133,9 +133,9 @@ ParticleFeature::ParticleFeature(std::shared_ptr<Renderer> renderer)
     props.enable_depth_write = false;
     props.depth_compare_op = CompareOpLessOrEqual;
     auto pipeline = std::make_shared<Pipeline>(props);
-    pipeline->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+    pipeline->AddColorAttachment(kSceneColorFormat);
     if (glow_target) {
-      pipeline->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+      pipeline->AddColorAttachment(kSceneColorFormat);
     }
     pipeline->SetDepthAttachment(renderer_->FindDepthFormat());
     pipeline->AddPushConstant(push_constant_, VK_SHADER_STAGE_VERTEX_BIT |
@@ -242,7 +242,7 @@ void ParticleFeature::AddPasses(RenderGraph& graph,
     glow = graph.DeclareTransientColor(
         "particle.glow", static_cast<uint32_t>(ctx.viewport_size.x),
         static_cast<uint32_t>(ctx.viewport_size.y),
-        renderer_->GetSwapChainImageFormat(), msaa);
+        kSceneColorFormat, msaa);
   }
 
   View view;

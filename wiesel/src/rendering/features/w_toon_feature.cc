@@ -38,7 +38,7 @@ ToonFeature::ToonFeature(std::shared_ptr<Renderer> renderer)
                                        "engine://shaders/toon_shader.frag"});
   pipeline_ = std::make_shared<Pipeline>(PipelineProperties{
       SamplingMode::DISABLED, CullModeBack, false, false, false, false});
-  pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  pipeline_->AddColorAttachment(kSceneColorFormat);
   pipeline_->AddInputLayout(toon_input_layout_);
   pipeline_->AddPushConstant(push_constants_, VK_SHADER_STAGE_FRAGMENT_BIT);
   pipeline_->AddShader(fullscreen_vert);
@@ -69,7 +69,7 @@ void ToonFeature::AddPasses(RenderGraph& graph,
       .name = "toon.color",
       .width = rw,
       .height = rh,
-      .format = renderer->GetSwapChainImageFormat(),
+      .format = kSceneColorFormat,
       .samples = SamplingMode::DISABLED,
       .type = AttachmentTextureType::Offscreen,
       .layer_count = 1,

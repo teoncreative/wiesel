@@ -61,7 +61,7 @@ Wiesel is a C++ game engine with Vulkan rendering, Jolt Physics, and C# scriptin
 
 Deferred rendering with a render graph (`w_rendergraph.h`). Render features (`w_render_feature.h`) are pluggable components that register passes on the graph:
 
-Geometry -> SSAO -> Lighting -> IBL -> Transparency -> Particles -> Composite -> Toon (optional) -> TAA -> Bloom -> Motion Blur -> FXAA -> Canvas/Sprites -> Debug
+Geometry -> SSAO -> Lighting -> IBL -> Transparency -> Particles -> Composite -> Toon (optional) -> TAA -> Bloom -> Motion Blur -> Tone Map -> FXAA -> Canvas/Sprites -> Debug
 
 Each feature implements `SetupResources()` and `AddPasses()`. Features register outputs by well-known string names (e.g. "GBuffer", "Lighting", "PipelineOutput") that downstream features look up via `RenderResourceRegistry`.
 
@@ -120,14 +120,15 @@ Which server and which queues a game has is `GameInfo::matchmaking` (`networking
 - Geometry vertex shader outputs world-space normals
 - G-buffer normals encoded as `normal * 0.5 + 0.5` (UNORM), decoded as `rgb * 2.0 - 1.0`
 - Depth buffer stores positive linear depth
+- The scene is drawn in linear light (`kSceneColorFormat`, 16 bit float) until `ToneMapFeature` turns it into the sRGB colors of the screen, scaled by `RendererOptions::exposure`. Passes before it write linear light, passes after it screen colors. Every color somebody picks (tints, lights, ambient, clear color, particles, sprites) is sRGB and converted once where it enters the renderer: `SrgbToLinear` (`util/w_color.h`) or `toLinear` (`color_space.glsl`, available in surface shaders, whose `Surface.albedo` is linear)
 - Color/albedo textures use `VK_FORMAT_R8G8B8A8_SRGB`; normal maps and data textures must use `VK_FORMAT_R8G8B8A8_UNORM`
 - SSAO transforms world-space normals to view space with `mat3(cam.viewMatrix) * worldNormal`
 - Which texture slots a mesh samples comes per instance (`InstanceData.materialFlags`, from `Material::GetTextureFlags()`), and `Material::IsTransparent()` picks the pass, so both follow the material a renderer draws with
 - A material can name a surface shader (`.wshader`, `Material::surface_shader`): a `surface()` function pasted into `geometry_shader.frag` and `transparency_shader.frag` at their `//@surface` line. `mesh_surface.glsl` defines what it reads and writes, `SurfacePipelineSet` builds one pipeline per shader, and a shader that does not compile falls back to the engine's own
 - Shaders may `#include "file.glsl"` from the shader directory (needs `#extension GL_GOOGLE_include_directive : require`)
 - A frame's light list holds `MAX_LIGHTS` directional and as many point lights (`LightGatherer`, `scene/w_lights.h`). Past that the point lights nearest the camera are kept and the rest reported once. Directional lights that cast shadows (`LightDirect::cast_shadows`) come first, oldest first; the first of them is the sun and alone gets the cascades, the others only add light. Ray traced shadows trace the same list in the same order. `LightDirect`, `LightPoint` and the camera block are declared by hand in each shader that reads them, so a layout change has to be made in all of them
-- A view direction comes from `viewDirection()` (`view_direction.glsl`), not from the camera position, which means nothing for an orthographic camera
 - Skinned meshes are bent by `skinMatrix()` (`skinning.glsl`), which blends rotations as dual quaternions so joints keep their volume. Every pass that draws or traces a skinned mesh goes through it, or the poses drift apart
+- A view direction comes from `viewDirection()` (`view_direction.glsl`), not from the camera position, which means nothing for an orthographic camera
 - Normals are carried by `InstanceData.normalMatrix`, the inverse transpose of the model matrix (`math::NormalMatrix`), never by the model matrix itself
 - Bloom picks pixels by brightness, or with `RendererOptions::bloom_selective` only what asks for it. A surface shader sets `Surface.glow`; particle effects (`ParticleRendererModule::glow`, also for their trails and script trails) and line renderers (`LineRendererComponent::glow`) ask by a setting. Opaque meshes keep their glow in the alpha of the normal buffer. The transparency and particle passes write a second target each ("TransparencyGlow", "ParticleGlow"), only while `RendererOptions::SelectiveBloom()` holds, through their fragment shaders compiled with `USE_GLOW_TARGET`
 - std140: never use `float arr[N]` (element stride rounds to vec4). `GLM_FORCE_DEFAULT_ALIGNED_GENTYPES` is enabled so `glm::mat3` = 48 bytes, matching std140 layout

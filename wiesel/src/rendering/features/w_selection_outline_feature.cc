@@ -118,7 +118,7 @@ SelectionOutlineFeature::SelectionOutlineFeature(
     props.enable_depth_write = false;
     comp_pipeline_ = std::make_shared<Pipeline>(props);
   }
-  comp_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  comp_pipeline_->AddColorAttachment(kSceneColorFormat);
   comp_pipeline_->AddInputLayout(comp_desc_layout_);
   comp_pipeline_->AddPushConstant(comp_push_constant_,
                                   VK_SHADER_STAGE_FRAGMENT_BIT);
@@ -227,7 +227,7 @@ void SelectionOutlineFeature::AddPasses(RenderGraph& graph,
       .name = "outline.output",
       .width = rw,
       .height = rh,
-      .format = renderer->GetSwapChainImageFormat(),
+      .format = kSceneColorFormat,
       .samples = SamplingMode::DISABLED,
       .type = AttachmentTextureType::Offscreen,
       .layer_count = 1,

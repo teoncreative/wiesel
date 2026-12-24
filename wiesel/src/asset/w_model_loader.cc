@@ -929,19 +929,21 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, aiMesh* aiMesh,
   flags |= MaterialFlagHasOpacityMap *
            LoadTexture(model, mesh, material, aiTextureType_OPACITY, aiScene);
 
-  // Read material base color from assimp.
+  // Read material base color from assimp. Files hold it in linear light.
   bool has_color_texture =
       (flags & MaterialFlagHasTexture) || (flags & MaterialFlagHasAlbedoMap);
   if (!has_color_texture) {
     aiColor4D diffuse_color;
     if (material->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse_color) == AI_SUCCESS) {
-      mesh->mat->SetColorTint(glm::vec4(diffuse_color.r, diffuse_color.g,
-                                        diffuse_color.b, diffuse_color.a));
+      mesh->mat->SetColorTint(glm::vec4(
+          LinearToSrgb({diffuse_color.r, diffuse_color.g, diffuse_color.b}),
+          diffuse_color.a));
     } else {
       aiColor4D base_color;
       if (material->Get(AI_MATKEY_BASE_COLOR, base_color) == AI_SUCCESS) {
-        mesh->mat->SetColorTint(
-            glm::vec4(base_color.r, base_color.g, base_color.b, base_color.a));
+        mesh->mat->SetColorTint(glm::vec4(
+            LinearToSrgb({base_color.r, base_color.g, base_color.b}),
+            base_color.a));
       }
     }
   }
@@ -1006,11 +1008,11 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, aiMesh* aiMesh,
     if (aiMesh->mTangents) {
       vertex.tangent = {aiMesh->mTangents[i].x, aiMesh->mTangents[i].y,
                         aiMesh->mTangents[i].z};
-    }
-
       // Points up in the texture, like the green of a normal map.
       vertex.bi_tangent = {aiMesh->mBitangents[i].x, aiMesh->mBitangents[i].y,
                            aiMesh->mBitangents[i].z};
+    }
+
     vertices.push_back(vertex);
   }
 
@@ -1111,8 +1113,6 @@ static void ProcessNode(Model& model, aiNode* node, const aiScene& scene,
   }
 }
 
-static void ExtractAnimations(Model& model, const aiScene& scene) {
-  if (scene.mNumAnimations == 0) {
 // Links each node to the bone it moves and each bone to the bone above it.
 // A rig needs this with or without animation clips.
 static void LinkBones(Model& model) {
@@ -1136,6 +1136,8 @@ static void LinkBones(Model& model) {
   }
 }
 
+static void ExtractAnimations(Model& model, const aiScene& scene) {
+  if (scene.mNumAnimations == 0) {
     return;
   }
   model.has_animations = true;

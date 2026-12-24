@@ -442,6 +442,8 @@ void EditorLayer::RenderProjectSettingsPopup() {
       }
 
       ImGui::SeparatorText("Post Processing");
+      ImGui::SliderFloat(PrefixLabel("Exposure").c_str(), &settings.exposure,
+                         0.1f, 4.0f);
       ImGui::Checkbox(PrefixLabel("Enable Bloom").c_str(),
                       &settings.bloom_enabled);
       if (settings.bloom_enabled) {

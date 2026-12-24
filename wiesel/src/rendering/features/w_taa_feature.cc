@@ -28,7 +28,7 @@ TAAFeature::TAAFeature(std::shared_ptr<Renderer> renderer)
                                            "engine://shaders/taa.frag"});
   taa_pipeline_ = std::make_shared<Pipeline>(PipelineProperties{
       SamplingMode::DISABLED, CullModeBack, false, false, false, false});
-  taa_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  taa_pipeline_->AddColorAttachment(kSceneColorFormat);
   taa_pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("TAA"));
   taa_pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Global"));
   taa_pipeline_->AddShader(fullscreen_vert);
@@ -41,7 +41,7 @@ TAAFeature::TAAFeature(std::shared_ptr<Renderer> renderer)
        "engine://shaders/quad_shader.frag"});
   copy_pipeline_ = std::make_shared<Pipeline>(PipelineProperties{
       SamplingMode::DISABLED, CullModeBack, false, false, false, false});
-  copy_pipeline_->AddColorAttachment(renderer_->GetSwapChainImageFormat());
+  copy_pipeline_->AddColorAttachment(kSceneColorFormat);
   copy_pipeline_->AddInputLayout(renderer_->GetDescriptorLayout("Present"));
   copy_pipeline_->AddShader(fullscreen_vert);
   copy_pipeline_->AddShader(copy_frag);
@@ -70,7 +70,7 @@ void TAAFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
     props.height = rh;
     props.type = AttachmentTextureType::Offscreen;
     props.image_count = 1;
-    props.image_format = renderer->GetSwapChainImageFormat();
+    props.image_format = kSceneColorFormat;
     props.sampling_mode = SamplingMode::DISABLED;
     props.sampled = true;
     history_texture_ = renderer->CreateAttachmentTexture(props);
@@ -85,7 +85,7 @@ void TAAFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
       .name = "taa.output",
       .width = rw,
       .height = rh,
-      .format = renderer->GetSwapChainImageFormat(),
+      .format = kSceneColorFormat,
       .samples = SamplingMode::DISABLED,
       .type = AttachmentTextureType::Offscreen,
       .layer_count = 1,
