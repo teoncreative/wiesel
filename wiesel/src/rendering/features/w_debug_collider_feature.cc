@@ -9,6 +9,7 @@
 //        http://www.apache.org/licenses/LICENSE-2.0
 //
 
+#include "rendering/w_mesh_render_utils.h"
 #include "rendering/features/w_debug_collider_feature.h"
 
 #include <vk_mem_alloc.h>
@@ -899,14 +900,8 @@ void DebugColliderFeature::AddPasses(RenderGraph& graph,
                         mr.skeleton_root);
                   }
                 }
-                if (skel && skel->rest_pose_bounds.Valid()) {
-                  AABB wb = skel->rest_pose_bounds.Transformed(
-                      dt->GetTransformMatrix());
-                  if (skel->max_bone_reach > 0.0f) {
-                    glm::vec3 expand(skel->max_bone_reach);
-                    wb.min -= expand;
-                    wb.max += expand;
-                  }
+                if (const AABB* bounds = PoseBounds(skel, mr.model_handle)) {
+                  AABB wb = bounds->Transformed(dt->GetTransformMatrix());
                   glm::vec3 center = wb.Center();
                   glm::vec3 extents = wb.Extents();
                   glm::mat4 m = glm::translate(glm::mat4(1.0f), center) *

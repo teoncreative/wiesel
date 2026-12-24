@@ -13,7 +13,16 @@
 #include <imgui.h>
 #include <imnodes.h>
 
+#include "ui/w_ui_draw.h"
+
 namespace wiesel::editor {
+
+namespace {
+
+// How far from the corner of the window the first nodes are put.
+constexpr float kScrollMargin = 40.0f;
+
+}  // namespace
 
 NodeGraphEditor::NodeGraphEditor() {
   context_ = ImNodes::EditorContextCreate();
@@ -22,6 +31,56 @@ NodeGraphEditor::NodeGraphEditor() {
 NodeGraphEditor::~NodeGraphEditor() {
   if (context_) {
     ImNodes::EditorContextFree(context_);
+  }
+}
+
+void NodeGraphEditor::Reset() {
+  seeded_nodes_.clear();
+  drawn_links_.clear();
+  ClearSelection();
+  scroll_to_nodes_ = true;
+}
+
+void NodeGraphEditor::ClearSelection() {
+  ImNodes::EditorContextSet(context_);
+  ImNodes::ClearNodeSelection();
+  ImNodes::ClearLinkSelection();
+  link_to_select_ = -1;
+  node_to_select_ = -1;
+}
+
+void NodeGraphEditor::SyncNodes(INodeGraphDelegate& delegate) {
+  std::unordered_set<int> nodes;
+  std::unordered_set<int> links;
+  ImVec2 corner(FLT_MAX, FLT_MAX);
+  for (int i = 0; i < delegate.GetNodeCount(); i++) {
+    int node_id = delegate.GetNodeId(i);
+    glm::vec2 pos = delegate.GetNodePosition(node_id);
+    corner.x = std::min(corner.x, pos.x);
+    corner.y = std::min(corner.y, pos.y);
+    nodes.insert(node_id);
+    if (seeded_nodes_.insert(node_id).second || reload_positions_) {
+      ImNodes::SetNodeGridSpacePos(node_id, ImVec2(pos.x, pos.y));
+    }
+  }
+  reload_positions_ = false;
+  for (int i = 0; i < delegate.GetLinkCount(); i++) {
+    links.insert(delegate.GetLinkId(i));
+  }
+  // imnodes keeps what is gone in its selection.
+  auto is_gone_from = [](const std::unordered_set<int>& now) {
+    return [&now](int id) { return !now.contains(id); };
+  };
+  if (std::erase_if(seeded_nodes_, is_gone_from(nodes)) > 0) {
+    ImNodes::ClearNodeSelection();
+  }
+  if (std::erase_if(drawn_links_, is_gone_from(links)) > 0) {
+    ImNodes::ClearLinkSelection();
+  }
+  if (scroll_to_nodes_ && !nodes.empty()) {
+    scroll_to_nodes_ = false;
+    ImNodes::EditorContextResetPanning(
+        ImVec2(kScrollMargin - corner.x, kScrollMargin - corner.y));
   }
 }
 
@@ -73,23 +132,34 @@ void NodeGraphEditor::Render(INodeGraphDelegate& delegate) {
   ImNodes::PushStyleVar(ImNodesStyleVar_LinkThickness, 2.5f);
   ImNodes::PushStyleVar(ImNodesStyleVar_PinCircleRadius, 4.5f);
 
-  // Seed any node imnodes hasn't seen yet. Covers both the first render of
-  // an existing graph and nodes added at runtime via OnAddNode - without the
-  // seed, the same-frame position readback below asserts inside imnodes.
-  for (int i = 0; i < delegate.GetNodeCount(); i++) {
-    int node_id = delegate.GetNodeId(i);
-    if (seeded_nodes_.insert(node_id).second) {
-      glm::vec2 pos = delegate.GetNodePosition(node_id);
-      ImNodes::SetNodeEditorSpacePos(node_id, ImVec2(pos.x, pos.y));
-    }
-  }
+  SyncNodes(delegate);
 
   ImNodes::BeginNodeEditor();
+
+  if (const char* hint = delegate.GetHint()) {
+    const ImVec2 min = ImGui::GetWindowPos();
+    const ImVec2 size = ImGui::GetWindowSize();
+    ImGui::GetWindowDrawList()->AddText(
+        ui::draw::GetCenteredTextPos(
+            min, ImVec2(min.x + size.x, min.y + size.y), hint),
+        ImGui::GetColorU32(ImGuiCol_TextDisabled), hint);
+  }
 
   // Render nodes
   for (int i = 0; i < delegate.GetNodeCount(); i++) {
     int node_id = delegate.GetNodeId(i);
 
+    unsigned int outline = delegate.GetNodeOutline(node_id);
+    if (outline != 0) {
+      ImNodes::PushColorStyle(ImNodesCol_NodeOutline, outline);
+      ImNodes::PushStyleVar(ImNodesStyleVar_NodeBorderThickness, 3.0f);
+    }
+    unsigned int title = delegate.GetNodeTitleColor(node_id);
+    if (title != 0) {
+      ImNodes::PushColorStyle(ImNodesCol_TitleBar, title);
+      ImNodes::PushColorStyle(ImNodesCol_TitleBarHovered, title);
+      ImNodes::PushColorStyle(ImNodesCol_TitleBarSelected, title);
+    }
     ImNodes::BeginNode(node_id);
 
     // Title bar
@@ -113,6 +183,15 @@ void NodeGraphEditor::Render(INodeGraphDelegate& delegate) {
     ImNodes::EndOutputAttribute();
 
     ImNodes::EndNode();
+    if (title != 0) {
+      ImNodes::PopColorStyle();
+      ImNodes::PopColorStyle();
+      ImNodes::PopColorStyle();
+    }
+    if (outline != 0) {
+      ImNodes::PopStyleVar();
+      ImNodes::PopColorStyle();
+    }
   }
 
   // Render links
@@ -120,7 +199,18 @@ void NodeGraphEditor::Render(INodeGraphDelegate& delegate) {
     int link_id = delegate.GetLinkId(i);
     int from_pin = delegate.GetLinkFromPin(link_id);
     int to_pin = delegate.GetLinkToPin(link_id);
+    if (from_pin < 0 || to_pin < 0) {
+      continue;
+    }
+    unsigned int color = delegate.GetLinkColor(link_id);
+    if (color != 0) {
+      ImNodes::PushColorStyle(ImNodesCol_Link, color);
+    }
     ImNodes::Link(link_id, from_pin, to_pin);
+    if (color != 0) {
+      ImNodes::PopColorStyle();
+    }
+    drawn_links_.insert(link_id);
   }
 
   // Capture "editor hovered" while we're still inside the imnodes scrolling
@@ -130,6 +220,22 @@ void NodeGraphEditor::Render(INodeGraphDelegate& delegate) {
   const bool editor_hovered_this_frame = ImNodes::IsEditorHovered();
 
   ImNodes::EndNodeEditor();
+  const bool focused =
+      ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) &&
+      !ImGui::GetIO().WantTextInput;
+
+  if (link_to_select_ >= 0 && drawn_links_.contains(link_to_select_)) {
+    ImNodes::ClearNodeSelection();
+    ImNodes::ClearLinkSelection();
+    ImNodes::SelectLink(link_to_select_);
+    link_to_select_ = -1;
+  }
+  if (seeded_nodes_.contains(node_to_select_)) {
+    ImNodes::ClearNodeSelection();
+    ImNodes::ClearLinkSelection();
+    ImNodes::SelectNode(node_to_select_);
+    node_to_select_ = -1;
+  }
 
   // Detect right-click targets. IsNodeHovered / IsLinkHovered must be called
   // after EndNodeEditor per the imnodes API.
@@ -172,6 +278,7 @@ void NodeGraphEditor::Render(INodeGraphDelegate& delegate) {
           if (seeded_nodes_.insert(new_id).second) {
             ImNodes::SetNodeScreenSpacePos(
                 new_id, ImVec2(context_menu_pos_.x, context_menu_pos_.y));
+            node_to_select_ = new_id;
           }
         }
       }
@@ -183,7 +290,9 @@ void NodeGraphEditor::Render(INodeGraphDelegate& delegate) {
     if (right_clicked_node_ >= 0) {
       ImGui::TextDisabled("%s", delegate.GetNodeTitle(right_clicked_node_));
       ImGui::Separator();
-      if (ImGui::MenuItem("Remove State")) {
+      delegate.RenderNodeMenu(right_clicked_node_);
+      if (delegate.CanDeleteNode(right_clicked_node_) &&
+          ImGui::MenuItem("Remove State")) {
         delegate.OnNodeDeleted(right_clicked_node_);
         right_clicked_node_ = -1;
       }
@@ -232,7 +341,8 @@ void NodeGraphEditor::Render(INodeGraphDelegate& delegate) {
     if (seeded_nodes_.count(node_id) == 0) {
       continue;
     }
-    ImVec2 pos = ImNodes::GetNodeEditorSpacePos(node_id);
+    // Grid space, so that scrolling does not move the nodes.
+    ImVec2 pos = ImNodes::GetNodeGridSpacePos(node_id);
     delegate.SetNodePosition(node_id, {pos.x, pos.y});
   }
 
@@ -244,6 +354,11 @@ void NodeGraphEditor::Render(INodeGraphDelegate& delegate) {
     int to_node = to_pin / 2;
     if (from_node != to_node) {
       delegate.OnLinkCreated(from_node, to_node);
+      for (int i = 0; i < delegate.GetLinkCount(); i++) {
+        if (!drawn_links_.contains(delegate.GetLinkId(i))) {
+          link_to_select_ = delegate.GetLinkId(i);
+        }
+      }
     }
   }
 
@@ -270,7 +385,7 @@ void NodeGraphEditor::Render(INodeGraphDelegate& delegate) {
   }
 
   // Handle delete key
-  if (ImGui::IsKeyPressed(ImGuiKey_Delete)) {
+  if (focused && ImGui::IsKeyPressed(ImGuiKey_Delete)) {
     if (num_selected_links > 0) {
       std::vector<int> selected(num_selected_links);
       ImNodes::GetSelectedLinks(selected.data());
@@ -283,7 +398,9 @@ void NodeGraphEditor::Render(INodeGraphDelegate& delegate) {
       std::vector<int> selected(num_selected_nodes);
       ImNodes::GetSelectedNodes(selected.data());
       for (int node_id : selected) {
-        delegate.OnNodeDeleted(node_id);
+        if (delegate.CanDeleteNode(node_id)) {
+          delegate.OnNodeDeleted(node_id);
+        }
       }
       ImNodes::ClearNodeSelection();
     }

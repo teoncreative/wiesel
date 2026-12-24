@@ -127,6 +127,16 @@ static std::string DescribeException(MonoObject* exception) {
   return out;
 }
 
+std::string ToString(MonoString* text) {
+  if (!text) {
+    return "";
+  }
+  char* utf8 = mono_string_to_utf8(text);
+  std::string out = utf8 ? utf8 : "";
+  mono_free(utf8);
+  return out;
+}
+
 MonoObject* InvokeSafe(MonoMethod* method, MonoObject* obj, void** args,
                        bool* had_exception) {
   MonoObject* exception = nullptr;
@@ -1107,8 +1117,6 @@ void ScriptManager::LoadCoreDll() {
       core_assembly_image_, "WieselEngine", "AudioSourceComponent");
   sprite_renderer_class_ = mono_class_from_name(
       core_assembly_image_, "WieselEngine", "SpriteRendererComponent");
-  sprite_animator_class_ = mono_class_from_name(
-      core_assembly_image_, "WieselEngine", "AnimatorComponent");
   billboard_renderer_class_ = mono_class_from_name(
       core_assembly_image_, "WieselEngine", "BillboardRendererComponent");
   billboard_text_class_ = mono_class_from_name(
@@ -1116,6 +1124,7 @@ void ScriptManager::LoadCoreDll() {
   particle_emitter_class_ = mono_class_from_name(
       core_assembly_image_, "WieselEngine", "ParticleEmitterComponent");
   line_renderer_class_ = GetCoreClass("LineRendererComponent");
+  bone_attachment_class_ = GetCoreClass("BoneAttachmentComponent");
   mesh_renderer_class_ = GetCoreClass("MeshRendererComponent");
   skinned_mesh_renderer_class_ = GetCoreClass("SkinnedMeshRendererComponent");
   camera_class_ = mono_class_from_name(core_assembly_image_, "WieselEngine",
@@ -1410,6 +1419,11 @@ void ScriptManager::RegisterComponents() {
         "AnimatorComponent", &ScriptManager::animator_component_class_);
   }
 
+  if (bone_attachment_class_) {
+    RegisterComponent<BoneAttachmentComponent>(
+        "BoneAttachmentComponent", &ScriptManager::bone_attachment_class_);
+  }
+
   if (audio_source_class_) {
     RegisterComponent<AudioSourceComponent>(
         "AudioSourceComponent", &ScriptManager::audio_source_class_);
@@ -1465,11 +1479,6 @@ void ScriptManager::RegisterComponents() {
   if (billboard_text_class_) {
     RegisterComponent<BillboardTextComponent>(
         "BillboardTextComponent", &ScriptManager::billboard_text_class_);
-  }
-
-  if (sprite_animator_class_) {
-    RegisterComponent<AnimatorComponent>(
-        "AnimatorComponent", &ScriptManager::sprite_animator_class_);
   }
 
   if (ui_document_class_) {

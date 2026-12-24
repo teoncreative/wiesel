@@ -285,15 +285,11 @@ void ShadowFeature::AddPasses(RenderGraph& graph,
           p.mr = &mr;
           p.transform = draw_transform;
           p.skel = skel;
-          p.skip_cull = !(skel && skel->rest_pose_bounds.Valid());
-          if (!p.skip_cull) {
-            p.world_bounds = skel->rest_pose_bounds.Transformed(
-                draw_transform->GetTransformMatrix());
-            if (skel->max_bone_reach > 0.0f) {
-              glm::vec3 expand(skel->max_bone_reach);
-              p.world_bounds.min -= expand;
-              p.world_bounds.max += expand;
-            }
+          const AABB* bounds = PoseBounds(skel, mr.model_handle);
+          p.skip_cull = !bounds;
+          if (bounds) {
+            p.world_bounds =
+                bounds->Transformed(draw_transform->GetTransformMatrix());
           }
           p.alpha_test = prep.transparent;
           p.double_sided = IsMaterialDoubleSided(prep.material);

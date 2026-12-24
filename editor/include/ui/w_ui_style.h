@@ -78,4 +78,9 @@ constexpr float kBadgeRounding = 3.0f;
 constexpr ImU32 kLogWarnColor = IM_COL32(0xff, 0xa5, 0x2a, 0xff);
 constexpr ImU32 kLogErrorColor = IM_COL32(0xe6, 0x3f, 0x3f, 0xff);
 
+// --- Animation --------------------------------------------------------------
+
+// What an entity in the scene plays right now.
+constexpr ImU32 kPlayingColor = IM_COL32(0x66, 0xd9, 0x7a, 0xff);
+
 }  // namespace wiesel::editor::ui::style

@@ -1102,19 +1102,19 @@ void RenderComponentImGui(AnimatorComponent& component, Entity entity) {
     ImGui::DragFloat(PrefixLabel("Speed").c_str(), &component.playback_speed,
                      0.01f, -10.0f, 10.0f);
 
-    // Current state
-    std::string state_label = component.GetCurrentState();
-    if (state_label.empty()) {
-      state_label = "(None)";
+    AnimationPlayer& player = component.player;
+    size_t layers =
+        player.controller() ? player.controller()->layers.size() : 0;
+    for (size_t i = 0; i < layers; i++) {
+      ImGui::Text("%s: %s", player.controller()->layers[i].name.c_str(),
+                  player.CurrentState(i).c_str());
+      float progress = player.TransitionProgress(i);
+      if (progress < 1.0f) {
+        ImGui::ProgressBar(progress, ImVec2(-1, 0), "Blending...");
+      }
     }
-    ImGui::Text("State: %s", state_label.c_str());
-
-    // Show blending progress if skeletal runtime is active
     if (entity.HasComponent<SkeletalAnimRuntime>()) {
       auto& skel = entity.GetComponent<SkeletalAnimRuntime>();
-      if (skel.is_blending) {
-        ImGui::ProgressBar(skel.blend_weight, ImVec2(-1, 0), "Blending...");
-      }
       ImGui::TextDisabled("Bones: %zu  Nodes: %zu", skel.bone_matrices.size(),
                           skel.node_transforms.size());
     }
@@ -1127,7 +1127,7 @@ void RenderComponentImGui(AnimatorComponent& component, Entity entity) {
 
     // Parameters
     if (ImGui::TreeNode("Parameters")) {
-      for (auto& [name, param] : component.state_machine.parameters) {
+      for (auto& [name, param] : player.parameters) {
         ImGui::PushID(name.c_str());
         ImGui::Text("%s", name.c_str());
         ImGui::SameLine();
@@ -1156,6 +1156,24 @@ void RenderComponentImGui(AnimatorComponent& component, Entity entity) {
   if (!visible) {
     entity.RemoveComponent<AnimatorComponent>();
     visible = true;
+  }
+}
+
+void RenderComponentImGui(BoneAttachmentComponent& component, Entity entity) {
+  bool visible = true;
+  if (editor::ui::section::ClosableTreeNode("Bone Attachment", &visible)) {
+    ImGui::InputText(PrefixLabel("Bone").c_str(), &component.bone);
+    ImGui::TreePop();
+  }
+  if (!visible) {
+    entity.RemoveComponent<BoneAttachmentComponent>();
+  }
+}
+
+void RenderAddComponentImGui_BoneAttachmentComponent(Entity entity) {
+  if (ImGui::MenuItem("Bone Attachment") &&
+      !entity.HasComponent<BoneAttachmentComponent>()) {
+    entity.AddComponent<BoneAttachmentComponent>();
   }
 }
 
@@ -1946,6 +1964,10 @@ void InitializeEditorComponents() {
       "Animator", "Rendering", RenderComponentImGui,
       RenderAddComponentImGui_AnimatorComponent, nullptr,
       ICON_LC_FILM, 20);
+  ComponentUiRegistry::Register<BoneAttachmentComponent>(
+      "Bone Attachment", "Rendering", RenderComponentImGui,
+      RenderAddComponentImGui_BoneAttachmentComponent, nullptr,
+      ICON_LC_PAPERCLIP, 21);
   ComponentUiRegistry::Register<CameraComponent>(
       "Camera", "Rendering", RenderComponentImGui,
       RenderAddComponentImGui_CameraComponent, nullptr,

@@ -428,14 +428,13 @@ void EditorLayer::OnAttach() {
                 .on_confirm =
                     [this](const std::string& name,
                            const std::string& vfs_path) {
-                      auto data =
-                          std::make_shared<AnimControllerAssetData>();
                       AssetHandle handle =
-                          AssetRegistry::Create<AnimControllerAssetData>(
+                          AssetRegistry::Create<AnimationController>(
                               name, AssetType::AnimController, vfs_path,
-                              data);
+                              std::make_shared<AnimationController>(
+                                  MakeAnimationController()));
                       if (handle.IsValid()) {
-                        anim_controller_editor_.Open(handle, data);
+                        anim_controller_editor_.Open(handle);
                         ScanProjectAssets();
                       }
                     },
@@ -619,14 +618,7 @@ void EditorLayer::OnAttach() {
     selected_entity_ = EntityRef{};
   };
   ab_cb.on_open_anim_controller = [this](AssetHandle handle) {
-    auto data = Engine::asset_manager().Get<AnimControllerAssetData>(handle);
-    if (!data) {
-      Engine::asset_manager().LoadSync(handle);
-      data = Engine::asset_manager().Get<AnimControllerAssetData>(handle);
-    }
-    if (data) {
-      anim_controller_editor_.Open(handle, data);
-    }
+    anim_controller_editor_.Open(handle);
   };
   ab_cb.on_open_anim_clip = [this](AssetHandle handle) {
     auto data = Engine::asset_manager().Get<AnimClipAssetData>(handle);
@@ -884,6 +876,7 @@ void EditorLayer::OnEvent(Event& event) {
   // Ctrl+Z / Ctrl+Y for undo/redo (edit mode only, not when code editor focused)
   if (editor_state_ == EditorState::Edit && !code_editor_focused_ &&
       !particle_editor_.IsFocused() &&
+      !anim_controller_editor_.IsFocused() &&
       event.GetEventType() == KeyPressedEvent::GetStaticType()) {
     auto& key_event = static_cast<KeyPressedEvent&>(event);
     if (key_event.GetKeyCode() == KeyZ && Engine::window()->IsCtrlDown() &&
@@ -952,8 +945,9 @@ void EditorLayer::OnBeginPresent() {
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift |
                                  ImGuiKey_P)) {
       command_palette_.Open();
-    } else if (!particle_editor_.IsFocused()) {
-      // The particle editor has its own undo, redo and save.
+    } else if (!particle_editor_.IsFocused() &&
+               !anim_controller_editor_.IsFocused()) {
+      // These have an undo, redo and save of their own.
       command_palette_.DispatchShortcuts();
     }
   }

@@ -12,7 +12,7 @@
 
 // Umbrella header for the editor's UI utility library. Pulls in every
 // sub-namespace under wiesel::editor::ui (style, draw, layout, popup,
-// section, row, button, field). Callers should typically:
+// section, row, list, button, field). Callers should typically:
 //
 //   #include "ui/w_ui.h"
 //   namespace ui = wiesel::editor::ui;
@@ -28,6 +28,7 @@
 #include "ui/w_ui_draw.h"
 #include "ui/w_ui_field.h"
 #include "ui/w_ui_layout.h"
+#include "ui/w_ui_list.h"
 #include "ui/w_ui_popup.h"
 #include "ui/w_ui_row.h"
 #include "ui/w_ui_section.h"

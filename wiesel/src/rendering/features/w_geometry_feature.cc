@@ -206,7 +206,7 @@ void GeometryFeature::AddPasses(RenderGraph& graph,
           if (!ResolveSkeletonRoot(scene, mr, draw_transform, skel)) {
             return;
           }
-          if (FrustumCullSkinned(frustum, skel,
+          if (FrustumCullSkinned(frustum, skel, mr.model_handle,
                                  draw_transform->GetTransformMatrix())) {
             return;
           }

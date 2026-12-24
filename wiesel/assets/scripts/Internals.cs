@@ -506,11 +506,23 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern float Animator_GetFloat(ulong scenePtr, ulong entityId, string name);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Animator_Play(ulong scenePtr, ulong entityId, string stateName);
+        public static extern void Animator_Play(ulong scenePtr, ulong entityId, string stateName, float blend, string layer);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Animator_Stop(ulong scenePtr, ulong entityId);
+        public static extern float Animator_GetSpeed(ulong scenePtr, ulong entityId);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern string Animator_GetCurrentState(ulong scenePtr, ulong entityId);
+        public static extern void Animator_SetSpeed(ulong scenePtr, ulong entityId, float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string Animator_GetState(ulong scenePtr, ulong entityId, string layer);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Animator_GetStateTime(ulong scenePtr, ulong entityId, string layer);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Animator_SetReachTarget(ulong scenePtr, ulong entityId, string name, float x, float y, float z, float pitch, float yaw, float roll, bool turns, float weight);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Animator_ClearReachTarget(ulong scenePtr, ulong entityId, string name);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string BoneAttachment_GetBone(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void BoneAttachment_SetBone(ulong scenePtr, ulong entityId, string bone);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Animator_GetIsPlaying(ulong scenePtr, ulong entityId);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
@@ -883,31 +895,6 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void BillboardText_SetOccludedAlpha(ulong scenePtr, ulong entityId, float value);
 
-        // SpriteAnimatorComponent
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SpriteAnimator_Play(ulong scenePtr, ulong entityId, string stateName, bool restart);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SpriteAnimator_Stop(ulong scenePtr, ulong entityId);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern bool SpriteAnimator_GetIsPlaying(ulong scenePtr, ulong entityId);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern string SpriteAnimator_GetCurrentState(ulong scenePtr, ulong entityId);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern int SpriteAnimator_GetCurrentFrame(ulong scenePtr, ulong entityId);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SpriteAnimator_SetBool(ulong scenePtr, ulong entityId, string name, bool value);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SpriteAnimator_SetInt(ulong scenePtr, ulong entityId, string name, int value);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SpriteAnimator_SetFloat(ulong scenePtr, ulong entityId, string name, float value);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SpriteAnimator_SetTrigger(ulong scenePtr, ulong entityId, string name);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern bool SpriteAnimator_GetBool(ulong scenePtr, ulong entityId, string name);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern int SpriteAnimator_GetInt(ulong scenePtr, ulong entityId, string name);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern float SpriteAnimator_GetFloat(ulong scenePtr, ulong entityId, string name);
 
         // AudioSourceComponent
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

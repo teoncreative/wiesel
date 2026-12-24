@@ -10,36 +10,53 @@
 
 #pragma once
 
-#include "animation/w_animation_controller_asset.h"
+#include "animation/w_animation_player.h"
 #include "w_node_graph_editor.h"
-
-#include <memory>
 
 namespace wiesel::editor {
 
-// INodeGraphDelegate implementation for AnimControllerAssetData.
-// Maps states to nodes and transitions to links.
+// Shows the state machine of a layer as a graph: states are nodes and
+// transitions links. The transitions from any state come out of a node of
+// their own.
 class AnimGraphDelegate : public INodeGraphDelegate {
  public:
-  explicit AnimGraphDelegate(
-      std::shared_ptr<AnimControllerAssetData> controller);
+  enum class Change {
+    None,
+    Layout,  // where the nodes are
+    Data,
+  };
 
-  // --- Node access ---
+  // The layer to show, by the next Render. `player` may be null and plays
+  // the layer at `index`.
+  void Bind(AnimationLayer& layer, size_t index, const AnimationPlayer* player);
+  // Forgets the selection, for another layer or another controller.
+  void Reset();
+  // What was edited since the last call.
+  Change TakeChange();
+
+  // Editor ids, -1 for none.
+  int selected_state() const { return selected_state_; }
+
+  int selected_transition() const { return selected_transition_; }
+
   int GetNodeCount() const override;
   int GetNodeId(int index) const override;
   const char* GetNodeTitle(int node_id) const override;
   glm::vec2 GetNodePosition(int node_id) const override;
   void SetNodePosition(int node_id, glm::vec2 pos) override;
   bool HasInputPin(int node_id) const override;
+  bool CanDeleteNode(int node_id) const override;
+  unsigned int GetNodeTitleColor(int node_id) const override;
+  unsigned int GetNodeOutline(int node_id) const override;
   void RenderNodeBody(int node_id) override;
+  void RenderNodeMenu(int node_id) override;
 
-  // --- Link access ---
   int GetLinkCount() const override;
   int GetLinkId(int index) const override;
   int GetLinkFromPin(int link_id) const override;
   int GetLinkToPin(int link_id) const override;
+  unsigned int GetLinkColor(int link_id) const override;
 
-  // --- Editing ---
   void OnLinkCreated(int from_node_id, int to_node_id) override;
   void OnLinkDeleted(int link_id) override;
   void OnNodeDeleted(int node_id) override;
@@ -47,31 +64,27 @@ class AnimGraphDelegate : public INodeGraphDelegate {
 
   int GetAddableNodeTypeCount() const override;
   const char* GetAddableNodeType(int index) const override;
+  const char* GetHint() const override;
 
-  // --- Selection ---
   void OnNodeSelected(int node_id) override;
   void OnLinkSelected(int link_id) override;
   void OnSelectionCleared() override;
 
-  // The currently selected node/link for the properties sidebar
-  int selected_node_id = -1;
-  int selected_link_id = -1;
-
-  // Render the properties panel for the currently selected item
-  void RenderProperties();
-
-  bool is_dirty = false;
-
  private:
-  std::shared_ptr<AnimControllerAssetData> controller_;
-  int32_t next_id_ = 1;
+  int FindNodeByName(const std::string& name) const;
 
-  AnimControllerAssetData::State* FindStateById(int node_id);
-  const AnimControllerAssetData::State* FindStateById(int node_id) const;
-  AnimationTransition* FindTransitionById(int link_id);
-  std::string FindStateNameById(int node_id) const;
-  int FindNodeIdByName(const std::string& name) const;
-  void EnsureIds();
+  AnimationLayer* layer_ = nullptr;
+  size_t index_ = 0;
+  const AnimationPlayer* player_ = nullptr;
+  int playing_node_ = -1;
+  // The asset has no place for this one, so it starts beside the states.
+  std::optional<glm::vec2> any_state_position_;
+  int selected_state_ = -1;
+  int selected_transition_ = -1;
+  Change change_ = Change::None;
 };
+
+// One line about what a motion plays.
+std::string DescribeMotion(const Motion& motion);
 
 }  // namespace wiesel::editor

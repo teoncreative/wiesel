@@ -1089,6 +1089,16 @@ void InitializeComponentSerializers() {
         a.playback_speed = aj.value("playback_speed", 1.0f);
       });
 
+  ComponentRegistry::Register<BoneAttachmentComponent>(
+      "BoneAttachment",
+      [](BoneAttachmentComponent& attachment, Entity& /*entity*/) -> json {
+        return {{"bone", attachment.bone}};
+      },
+      [](BoneAttachmentComponent& attachment, const json& saved,
+         Entity& /*entity*/, Scene* /*scene*/) {
+        attachment.bone = saved.value("bone", "");
+      });
+
   ComponentRegistry::Register<NetworkIdentityComponent>(
       "NetworkIdentity",
       [](NetworkIdentityComponent& n, Entity& /*entity*/) -> json {

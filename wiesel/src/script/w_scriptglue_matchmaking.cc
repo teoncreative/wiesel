@@ -14,6 +14,7 @@
 
 #include "game/w_game_info.h"
 #include "networking/w_matchmaking_manager.h"
+#include "script/mono/w_mono_util.h"
 #include "script/w_scriptglue.h"
 #include "script/w_scriptmanager.h"
 #include "util/w_logger.h"
@@ -24,13 +25,6 @@
 namespace wiesel {
 
 namespace {
-
-std::string ToString(MonoString* text) {
-  char* utf8 = text != nullptr ? mono_string_to_utf8(text) : nullptr;
-  std::string out = utf8 != nullptr ? utf8 : "";
-  mono_free(utf8);
-  return out;
-}
 
 MonoString* ToMono(const std::string& text) {
   return mono_string_new(Engine::script_manager().app_domain(), text.c_str());

@@ -11,219 +11,221 @@
 #include "w_anim_graph_delegate.h"
 
 #include <imgui.h>
-#include <misc/cpp/imgui_stdlib.h>
 
 #include "asset/w_asset_manager.h"
-#include "w_engine.h"
+#include "ui/w_ui_style.h"
+#include "util/imgui/imgui_lucide.h"
+#include "w_anim_controller_edit.h"
 
 namespace wiesel::editor {
 
-AnimGraphDelegate::AnimGraphDelegate(
-    std::shared_ptr<AnimControllerAssetData> controller)
-    : controller_(std::move(controller)) {
-  EnsureIds();
+namespace {
+
+// Editor ids start at 1.
+constexpr int kAnyStateNode = 0;
+constexpr float kAnyStateGap = 190.0f;
+constexpr float kNodeWidth = 110.0f;
+constexpr unsigned int kAnyStateLink = IM_COL32(110, 140, 190, 200);
+constexpr unsigned int kAnyStateTitle = IM_COL32(66, 84, 114, 255);
+
+}  // namespace
+
+std::string DescribeMotion(const Motion& motion) {
+  if (motion.kind == MotionKind::Clip || motion.points.size() == 1) {
+    const AssetMetadata* meta =
+        motion.points.empty()
+            ? nullptr
+            : Engine::asset_manager().GetMetadata(motion.points[0].clip);
+    return meta ? meta->name : "No clip";
+  }
+  return std::format("Blend of {} clips", motion.points.size());
 }
 
-void AnimGraphDelegate::EnsureIds() {
-  // Assign IDs to states and transitions that don't have them yet
-  for (auto& state : controller_->states) {
-    if (state.editor_id < 0) {
-      state.editor_id = next_id_++;
-    } else if (state.editor_id >= next_id_) {
-      next_id_ = state.editor_id + 1;
+void AnimGraphDelegate::Bind(AnimationLayer& layer, size_t index,
+                             const AnimationPlayer* player) {
+  layer_ = &layer;
+  index_ = index;
+  player_ = player;
+  playing_node_ = player ? FindNodeByName(player->CurrentState(index)) : -1;
+  if (layer.any_state_pos || any_state_position_) {
+    return;
+  }
+  glm::vec2 corner = {kAnyStateGap, 0.0f};
+  if (!layer.states.empty()) {
+    corner = layer.states[0].editor_pos;
+    for (const AnimationState& state : layer.states) {
+      corner = glm::min(corner, state.editor_pos);
     }
   }
-  for (auto& trans : controller_->transitions) {
-    if (trans.editor_id < 0) {
-      trans.editor_id = next_id_++;
-    } else if (trans.editor_id >= next_id_) {
-      next_id_ = trans.editor_id + 1;
-    }
-  }
+  any_state_position_ = corner - glm::vec2(kAnyStateGap, 0.0f);
 }
 
-AnimControllerAssetData::State* AnimGraphDelegate::FindStateById(int node_id) {
-  for (auto& s : controller_->states) {
-    if (s.editor_id == node_id) {
-      return &s;
-    }
-  }
-  return nullptr;
+void AnimGraphDelegate::Reset() {
+  layer_ = nullptr;
+  any_state_position_.reset();
+  OnSelectionCleared();
+  change_ = Change::None;
 }
 
-const AnimControllerAssetData::State* AnimGraphDelegate::FindStateById(
-    int node_id) const {
-  for (const auto& s : controller_->states) {
-    if (s.editor_id == node_id) {
-      return &s;
-    }
-  }
-  return nullptr;
+AnimGraphDelegate::Change AnimGraphDelegate::TakeChange() {
+  return std::exchange(change_, Change::None);
 }
 
-AnimationTransition* AnimGraphDelegate::FindTransitionById(int link_id) {
-  for (auto& t : controller_->transitions) {
-    if (t.editor_id == link_id) {
-      return &t;
-    }
-  }
-  return nullptr;
+int AnimGraphDelegate::FindNodeByName(const std::string& name) const {
+  int32_t index = layer_->FindState(name);
+  return index < 0 ? -1 : layer_->states[index].editor_id;
 }
 
-std::string AnimGraphDelegate::FindStateNameById(int node_id) const {
-  const auto* state = FindStateById(node_id);
-  return state ? state->name : "";
-}
-
-int AnimGraphDelegate::FindNodeIdByName(const std::string& name) const {
-  for (const auto& s : controller_->states) {
-    if (s.name == name) {
-      return s.editor_id;
-    }
-  }
-  return -1;
-}
-
-// --- Node access ---
+// --- Nodes ---
 
 int AnimGraphDelegate::GetNodeCount() const {
-  return static_cast<int>(controller_->states.size());
+  return static_cast<int>(layer_->states.size()) + 1;
 }
 
 int AnimGraphDelegate::GetNodeId(int index) const {
-  return controller_->states[index].editor_id;
+  return index == 0 ? kAnyStateNode : layer_->states[index - 1].editor_id;
 }
 
 const char* AnimGraphDelegate::GetNodeTitle(int node_id) const {
-  const auto* state = FindStateById(node_id);
-  return state ? state->name.c_str() : "???";
+  const AnimationState* state = FindState(*layer_, node_id);
+  return state ? state->name.c_str() : "Any State";
 }
 
 glm::vec2 AnimGraphDelegate::GetNodePosition(int node_id) const {
-  const auto* state = FindStateById(node_id);
-  return state ? state->editor_pos : glm::vec2{0, 0};
+  const AnimationState* state = FindState(*layer_, node_id);
+  return state ? state->editor_pos
+               : layer_->any_state_pos.value_or(
+                     any_state_position_.value_or(glm::vec2(0.0f)));
 }
 
 void AnimGraphDelegate::SetNodePosition(int node_id, glm::vec2 pos) {
-  auto* state = FindStateById(node_id);
-  if (state) {
+  // Called every frame, moved or not.
+  if (glm::distance(GetNodePosition(node_id), pos) < 0.01f) {
+    return;
+  }
+  if (AnimationState* state = FindState(*layer_, node_id)) {
     state->editor_pos = pos;
+  } else {
+    layer_->any_state_pos = pos;
+  }
+  if (change_ == Change::None) {
+    change_ = Change::Layout;
   }
 }
 
-bool AnimGraphDelegate::HasInputPin(int /*node_id*/) const {
-  return true;
+bool AnimGraphDelegate::HasInputPin(int node_id) const {
+  return node_id != kAnyStateNode;
+}
+
+bool AnimGraphDelegate::CanDeleteNode(int node_id) const {
+  return node_id != kAnyStateNode;
+}
+
+unsigned int AnimGraphDelegate::GetNodeTitleColor(int node_id) const {
+  return node_id == kAnyStateNode ? kAnyStateTitle : 0;
+}
+
+unsigned int AnimGraphDelegate::GetNodeOutline(int node_id) const {
+  return node_id == playing_node_ ? ui::style::kPlayingColor : 0;
 }
 
 void AnimGraphDelegate::RenderNodeBody(int node_id) {
-  const auto* state = FindStateById(node_id);
+  const AnimationState* state = FindState(*layer_, node_id);
   if (!state) {
+    ImGui::TextDisabled("Checked in every state");
     return;
   }
-  ImGui::PushItemWidth(100);
-  if (controller_->default_state == state->name) {
-    ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), "Default");
+  const std::string motion = DescribeMotion(state->motion);
+  ImGui::TextDisabled("%s", motion.c_str());
+  // Not narrower than this, whatever the name of the clip.
+  ImGui::SameLine(0.0f, 0.0f);
+  ImGui::Dummy(
+      ImVec2(std::max(kNodeWidth - ImGui::CalcTextSize(motion.c_str()).x, 0.0f),
+             0.0f));
+  if (state->speed != 1.0f || !state->speed_parameter.empty()) {
+    ImGui::TextDisabled("Speed %.2f %s%s", state->speed,
+                        state->speed_parameter.empty() ? "" : "x ",
+                        state->speed_parameter.c_str());
   }
-  ImGui::TextDisabled("Speed: %.2f", state->speed);
-  ImGui::PopItemWidth();
+  if (layer_->default_state == state->name) {
+    ImGui::TextUnformatted(ICON_LC_STAR " Default");
+  }
+  if (node_id == playing_node_) {
+    // Fills up while the motion plays, once per round.
+    float time = player_->StateTime(index_);
+    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ui::style::kPlayingColor);
+    ImGui::ProgressBar(time - std::floor(time), ImVec2(kNodeWidth, 4.0f), "");
+    ImGui::PopStyleColor();
+  }
 }
 
-// --- Link access ---
+void AnimGraphDelegate::RenderNodeMenu(int node_id) {
+  const AnimationState* state = FindState(*layer_, node_id);
+  if (state && ImGui::MenuItem("Make Default", nullptr, false,
+                               layer_->default_state != state->name)) {
+    layer_->default_state = state->name;
+    change_ = Change::Data;
+  }
+}
+
+// --- Links ---
 
 int AnimGraphDelegate::GetLinkCount() const {
-  return static_cast<int>(controller_->transitions.size());
+  return static_cast<int>(layer_->transitions.size());
 }
 
 int AnimGraphDelegate::GetLinkId(int index) const {
-  return controller_->transitions[index].editor_id;
+  return layer_->transitions[index].editor_id;
 }
 
 int AnimGraphDelegate::GetLinkFromPin(int link_id) const {
-  const auto* trans =
-      const_cast<AnimGraphDelegate*>(this)->FindTransitionById(link_id);
-  if (!trans) {
+  const AnimationTransition* transition = FindTransition(*layer_, link_id);
+  if (!transition) {
     return -1;
   }
-  int from_node = FindNodeIdByName(trans->from_state);
-  return from_node >= 0 ? from_node * 2 + 1 : -1;  // output pin
+  int node = transition->from_state.empty()
+                 ? kAnyStateNode
+                 : FindNodeByName(transition->from_state);
+  return node < 0 ? -1 : node * 2 + 1;
 }
 
 int AnimGraphDelegate::GetLinkToPin(int link_id) const {
-  const auto* trans =
-      const_cast<AnimGraphDelegate*>(this)->FindTransitionById(link_id);
-  if (!trans) {
-    return -1;
-  }
-  int to_node = FindNodeIdByName(trans->to_state);
-  return to_node >= 0 ? to_node * 2 : -1;  // input pin
+  const AnimationTransition* transition = FindTransition(*layer_, link_id);
+  int node = transition ? FindNodeByName(transition->to_state) : -1;
+  return node < 0 ? -1 : node * 2;
+}
+
+unsigned int AnimGraphDelegate::GetLinkColor(int link_id) const {
+  const AnimationTransition* transition = FindTransition(*layer_, link_id);
+  return transition && transition->from_state.empty() ? kAnyStateLink : 0;
 }
 
 // --- Editing ---
 
 void AnimGraphDelegate::OnLinkCreated(int from_node_id, int to_node_id) {
-  AnimationTransition trans;
-  trans.from_state = FindStateNameById(from_node_id);
-  trans.to_state = FindStateNameById(to_node_id);
-  trans.editor_id = next_id_++;
-  controller_->transitions.push_back(std::move(trans));
-  is_dirty = true;
+  const AnimationState* from = FindState(*layer_, from_node_id);
+  const AnimationState* to = FindState(*layer_, to_node_id);
+  if (!to) {
+    return;
+  }
+  AddTransition(*layer_, from ? from->name : "", to->name);
+  change_ = Change::Data;
 }
 
 void AnimGraphDelegate::OnLinkDeleted(int link_id) {
-  auto& transitions = controller_->transitions;
-  transitions.erase(std::remove_if(transitions.begin(), transitions.end(),
-                                   [link_id](const AnimationTransition& t) {
-                                     return t.editor_id == link_id;
-                                   }),
-                    transitions.end());
-  if (selected_link_id == link_id) {
-    selected_link_id = -1;
-  }
-  is_dirty = true;
+  RemoveTransition(*layer_, link_id);
+  change_ = Change::Data;
 }
 
 void AnimGraphDelegate::OnNodeDeleted(int node_id) {
-  std::string name = FindStateNameById(node_id);
-  if (name.empty()) {
-    return;
-  }
-
-  // Remove all transitions referencing this state
-  auto& transitions = controller_->transitions;
-  transitions.erase(std::remove_if(transitions.begin(), transitions.end(),
-                                   [&name](const AnimationTransition& t) {
-                                     return t.from_state == name ||
-                                            t.to_state == name;
-                                   }),
-                    transitions.end());
-
-  // Remove the state
-  auto& states = controller_->states;
-  states.erase(
-      std::remove_if(states.begin(), states.end(),
-                     [node_id](const AnimControllerAssetData::State& s) {
-                       return s.editor_id == node_id;
-                     }),
-      states.end());
-
-  if (selected_node_id == node_id) {
-    selected_node_id = -1;
-  }
-  is_dirty = true;
+  RemoveState(*layer_, node_id);
+  change_ = Change::Data;
 }
 
 void AnimGraphDelegate::OnAddNode(const std::string& /*type*/,
                                   glm::vec2 position) {
-  AnimControllerAssetData::State state;
-  state.name = "State" + std::to_string(controller_->states.size());
-  state.editor_pos = position;
-  state.editor_id = next_id_++;
-  controller_->states.push_back(std::move(state));
-
-  if (controller_->default_state.empty()) {
-    controller_->default_state = controller_->states.back().name;
-  }
-  is_dirty = true;
+  AddState(*layer_, position);
+  change_ = Change::Data;
 }
 
 int AnimGraphDelegate::GetAddableNodeTypeCount() const {
@@ -234,189 +236,25 @@ const char* AnimGraphDelegate::GetAddableNodeType(int /*index*/) const {
   return "Add State";
 }
 
+const char* AnimGraphDelegate::GetHint() const {
+  return layer_->states.empty() ? "Right-click to add a state" : nullptr;
+}
+
 // --- Selection ---
 
 void AnimGraphDelegate::OnNodeSelected(int node_id) {
-  selected_node_id = node_id;
-  selected_link_id = -1;
+  selected_state_ = node_id == kAnyStateNode ? -1 : node_id;
+  selected_transition_ = -1;
 }
 
 void AnimGraphDelegate::OnLinkSelected(int link_id) {
-  selected_link_id = link_id;
-  selected_node_id = -1;
+  selected_transition_ = link_id;
+  selected_state_ = -1;
 }
 
 void AnimGraphDelegate::OnSelectionCleared() {
-  selected_node_id = -1;
-  selected_link_id = -1;
-}
-
-// --- Properties sidebar ---
-
-void AnimGraphDelegate::RenderProperties() {
-  if (selected_node_id >= 0) {
-    auto* state = FindStateById(selected_node_id);
-    if (state) {
-      ImGui::TextColored(ImVec4(0.86f, 0.26f, 0.26f, 1.0f), "State");
-      ImGui::Separator();
-      ImGui::Spacing();
-      ImGui::InputText("Name", &state->name);
-      // Animation clip picker
-      {
-        std::string clip_name = "(None)";
-        if (state->clip_handle.IsValid()) {
-          const auto* meta =
-              Engine::asset_manager().GetMetadata(state->clip_handle);
-          if (meta) {
-            clip_name = meta->name;
-          }
-        }
-        if (ImGui::BeginCombo("Clip", clip_name.c_str())) {
-          for (AssetHandle h :
-               Engine::asset_manager().GetAllOfType(AssetType::AnimClip)) {
-            const auto* m = Engine::asset_manager().GetMetadata(h);
-            if (!m) {
-              continue;
-            }
-            bool selected = (state->clip_handle == h);
-            if (ImGui::Selectable(m->name.c_str(), selected)) {
-              state->clip_handle = h;
-              is_dirty = true;
-            }
-          }
-          ImGui::EndCombo();
-        }
-      }
-      ImGui::DragFloat("Speed", &state->speed, 0.01f, 0.0f, 10.0f);
-
-      bool is_default = (controller_->default_state == state->name);
-      if (ImGui::Checkbox("Default State", &is_default)) {
-        if (is_default) {
-          controller_->default_state = state->name;
-        }
-      }
-      is_dirty = true;
-    }
-  } else if (selected_link_id >= 0) {
-    auto* trans = FindTransitionById(selected_link_id);
-    if (trans) {
-      ImGui::TextColored(ImVec4(0.86f, 0.26f, 0.26f, 1.0f), "Transition");
-      ImGui::Separator();
-      ImGui::Spacing();
-      ImGui::Text("From: %s", trans->from_state.empty()
-                                  ? "(Any)"
-                                  : trans->from_state.c_str());
-      ImGui::Text("To: %s", trans->to_state.c_str());
-      ImGui::DragFloat("Blend Duration", &trans->blend_duration, 0.01f, 0.0f,
-                       5.0f);
-
-      ImGui::Spacing();
-      ImGui::TextColored(ImVec4(0.86f, 0.26f, 0.26f, 1.0f), "Conditions");
-      ImGui::Spacing();
-      auto& params = controller_->default_parameters;
-
-      for (size_t i = 0; i < trans->conditions.size(); i++) {
-        auto& cond = trans->conditions[i];
-        ImGui::PushID(static_cast<int>(i));
-
-        // Dark box around each condition
-        ImVec2 region = ImGui::GetContentRegionAvail();
-        ImVec2 cursor = ImGui::GetCursorScreenPos();
-        ImGui::GetWindowDrawList()->AddRectFilled(
-            cursor, ImVec2(cursor.x + region.x, cursor.y + 4.0f),
-            IM_COL32(0, 0, 0, 0));  // spacer
-
-        ImGui::BeginGroup();
-        ImGui::PushStyleColor(ImGuiCol_ChildBg,
-                              ImVec4(0.06f, 0.06f, 0.06f, 1.0f));
-        ImGui::BeginChild(
-            ("##cond" + std::to_string(i)).c_str(), ImVec2(-1, 0),
-            ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_Borders);
-
-        // Parameter dropdown + remove button
-        std::string param_label =
-            cond.param_name.empty() ? "(Select Parameter)" : cond.param_name;
-        ImGui::SetNextItemWidth(-30);
-        if (ImGui::BeginCombo("##param", param_label.c_str())) {
-          for (const auto& [name, param] : params) {
-            const char* type_suffix = "";
-            switch (param.type) {
-              case AnimParamType::Bool:
-                type_suffix = " (Bool)";
-                break;
-              case AnimParamType::Int:
-                type_suffix = " (Int)";
-                break;
-              case AnimParamType::Float:
-                type_suffix = " (Float)";
-                break;
-              case AnimParamType::Trigger:
-                type_suffix = " (Trigger)";
-                break;
-            }
-            std::string display = name + type_suffix;
-            if (ImGui::Selectable(display.c_str(), cond.param_name == name)) {
-              cond.param_name = name;
-              cond.param_type = param.type;
-            }
-          }
-          ImGui::EndCombo();
-        }
-        ImGui::SameLine();
-        if (ImGui::SmallButton("X")) {
-          ImGui::EndChild();
-          ImGui::PopStyleColor();
-          ImGui::EndGroup();
-          trans->conditions.erase(trans->conditions.begin() +
-                                  static_cast<ptrdiff_t>(i));
-          ImGui::PopID();
-          is_dirty = true;
-          break;
-        }
-
-        // Operator and value on the same line where possible
-        if (cond.param_type == AnimParamType::Trigger) {
-          ImGui::TextDisabled("Fires when triggered");
-        } else if (cond.param_type == AnimParamType::Bool) {
-          const char* bool_ops[] = {"==", "!="};
-          int op_idx = (cond.op == ConditionOp::NotEquals) ? 1 : 0;
-          ImGui::SetNextItemWidth(60);
-          if (ImGui::Combo("##op", &op_idx, bool_ops, 2)) {
-            cond.op =
-                (op_idx == 1) ? ConditionOp::NotEquals : ConditionOp::Equals;
-          }
-          ImGui::SameLine();
-          ImGui::Checkbox("##val", &cond.value.b);
-        } else {
-          const char* num_ops[] = {"==", "!=", ">", "<"};
-          int op_idx = static_cast<int>(cond.op);
-          ImGui::SetNextItemWidth(60);
-          if (ImGui::Combo("##op", &op_idx, num_ops, 4)) {
-            cond.op = static_cast<ConditionOp>(op_idx);
-          }
-          ImGui::SameLine();
-          ImGui::SetNextItemWidth(-30);
-          if (cond.param_type == AnimParamType::Int) {
-            ImGui::InputInt("##val", &cond.value.i);
-          } else {
-            ImGui::DragFloat("##val", &cond.value.f, 0.01f);
-          }
-        }
-
-        ImGui::EndChild();
-        ImGui::PopStyleColor();
-        ImGui::EndGroup();
-        ImGui::Spacing();
-        ImGui::PopID();
-      }
-      if (ImGui::Button("+ Condition")) {
-        trans->conditions.push_back({});
-      }
-      is_dirty = true;
-    }
-  } else {
-    ImGui::TextDisabled("Select a node or link to view properties");
-  }
+  selected_state_ = -1;
+  selected_transition_ = -1;
 }
 
 }  // namespace wiesel::editor

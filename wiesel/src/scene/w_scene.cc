@@ -19,8 +19,6 @@
 #include <RmlUi/Core.h>
 #include "ai/w_agent_controller.h"
 #include "animation/w_animation.h"
-#include "animation/w_animation_controller.h"
-#include "animation/w_animator.h"
 #include "asset/w_asset_manager.h"
 #include "asset/w_asset_registry.h"
 #include "audio/w_audio.h"

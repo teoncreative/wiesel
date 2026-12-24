@@ -75,17 +75,22 @@ inline bool FrustumCullMesh(const FrustumPlanes& frustum,
   return false;
 }
 
+// What a skinned mesh fills in its current pose, or null when nobody knows. A
+// rig measures only its own model, not an outfit of another one that it moves.
+inline const AABB* PoseBounds(const SkeletalAnimRuntime* skel,
+                              AssetHandle model) {
+  return skel && skel->model_handle == model && skel->pose_bounds.Valid()
+             ? &skel->pose_bounds
+             : nullptr;
+}
+
 // Frustum cull a skinned mesh. Returns true if the mesh should be culled.
 inline bool FrustumCullSkinned(const FrustumPlanes& frustum,
                                const SkeletalAnimRuntime* skel,
+                               AssetHandle model,
                                const glm::mat4& world_transform) {
-  if (skel && skel->rest_pose_bounds.Valid()) {
-    AABB world_bounds = skel->rest_pose_bounds.Transformed(world_transform);
-    if (skel->max_bone_reach > 0.0f) {
-      glm::vec3 expand(skel->max_bone_reach);
-      world_bounds.min -= expand;
-      world_bounds.max += expand;
-    }
+  if (const AABB* bounds = PoseBounds(skel, model)) {
+    AABB world_bounds = bounds->Transformed(world_transform);
     return frustum.IsBoxOutside(world_bounds.min, world_bounds.max);
   }
   return false;

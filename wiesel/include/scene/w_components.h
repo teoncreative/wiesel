@@ -14,9 +14,7 @@
 #include <urkern/uuid.h>
 #include <entt/entt.hpp>
 #include "animation/w_animation_clip_asset.h"
-#include "animation/w_animation_controller.h"
-#include "animation/w_animator.h"
-#include "animation/w_state_machine.h"
+#include "animation/w_animation_player.h"
 #include "core/w_reflect.h"
 #include "events/w_events.h"
 #include "math/w_aabb.h"
@@ -294,58 +292,56 @@ struct AnimatorComponent : public IComponent {
   WPROPERTY(Serializable)
   AssetHandle controller_handle;  // -> .wanimcontroller
 
-  StateMachineRuntime state_machine;  // runtime state (not serialized)
+  AnimationPlayer player;  // runtime state (not serialized)
 
   WPROPERTY(Serializable)
   float playback_speed = 1.0f;
   WPROPERTY(Serializable)
   bool playing = true;
+};
 
-  // Parameter API (delegates to state_machine)
-  void SetBool(const std::string& name, bool value);
-  void SetInt(const std::string& name, int value);
-  void SetFloat(const std::string& name, float value);
-  void SetTrigger(const std::string& name);
-  bool GetBool(const std::string& name) const;
-  int GetInt(const std::string& name) const;
-  float GetFloat(const std::string& name) const;
+// Keeps an entity on a bone, or on any other node, of the rig above it: a
+// weapon in a hand, a hat on a head. The entity takes over place and turn of
+// the node, so an offset belongs on a child of it.
+WCLASS()
 
-  // Direct state change
-  void Play(const std::string& state_name);
-  void Stop();
-  std::string GetCurrentState() const;
+struct BoneAttachmentComponent : public IComponent {
+  BoneAttachmentComponent() = default;
+
+  WPROPERTY(Serializable)
+  std::string bone;
+};
+
+// A rotation laid over a bone on top of what the animation gave it, in the
+// bone's own space. `node` indexes the model's node hierarchy.
+struct BonePoseOverride {
+  int32_t node = -1;
+  glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+  // 0 leaves the bone as animated, 1 applies the whole rotation.
+  float weight = 1.0f;
 };
 
 // Transient runtime data for skeletal animation, on the entity skinned
 // meshes name as their skeleton root. SkinnedMeshSystem creates it and keeps
 // it on the model those meshes draw.
 struct SkeletalAnimRuntime {
-  // Crossfade blending
-  bool is_blending = false;
-  std::string prev_clip_name;
-  float prev_clip_time = 0.0f;
-  float blend_weight = 0.0f;
-  float blend_duration = 0.25f;
-  float blend_elapsed = 0.0f;
-  std::vector<glm::mat4> prev_bone_matrices;
-  std::vector<glm::mat4> prev_node_transforms;
-
   // Computed each frame
   std::vector<glm::mat4> bone_matrices;
   std::vector<glm::mat4> node_transforms;
 
-  // Max distance any bone reaches from origin in the current clip.
-  // Used to expand frustum culling bounds.
-  float max_bone_reach = 0.0f;
+  // The model with nothing moved, and the pose the animation made, before
+  // anything below is laid over it.
+  LocalPose rest;
+  LocalPose animated;
+  // The neutral stance of the model, which constraints measure from.
+  LocalPose reference;
 
   // Rotations scripts lay over bones, applied after the animation and
-  // before skinning. One per bone.
+  // before the constraints. One per bone.
   std::vector<BonePoseOverride> bone_overrides;
-  // The animated pose from before the overrides, kept while there are any,
-  // so a crossfade blends from the animation and not from the overrides.
-  std::vector<glm::mat4> animated_node_transforms;
-  // Set when the overrides changed, so a rig with no clip playing is posed
-  // again.
+  // Where scripts want bones to be, in world space. One per constraint.
+  std::vector<ReachTarget> reach_targets;
+  // Set when the rig has to be posed again.
   bool pose_dirty = false;
 
   // Lays `rotation` over the bone at a node of the model, or replaces what
@@ -354,14 +350,21 @@ struct SkeletalAnimRuntime {
   void ClearBoneOverride(int32_t node);
   void ClearBoneOverrides();
 
+  void SetReachTarget(const ReachTarget& target);
+  // An empty name clears them all.
+  void ClearReachTarget(const std::string& name);
+
   // GPU resources for bone matrices (shared by all skinned meshes referencing
   // this entity as skeleton_root). Created once and kept across models.
   std::shared_ptr<UniformBuffer> bone_ubo;
   std::shared_ptr<DescriptorSet> bone_descriptor;
 
-  // Rest pose AABB computed from skinned vertices with bone matrices applied.
-  // Used for frustum culling and debug bounds visualization.
-  AABB rest_pose_bounds;
+  // Holds the mesh as it is posed. Used for frustum culling and debug bounds
+  // visualization.
+  AABB pose_bounds;
+  // How far from each bone the vertices are that it moves, before the size
+  // of the bone.
+  std::vector<float> bone_reach;
 
   // The model the rig plays, and the asset version its pose was built from.
   AssetHandle model_handle;
@@ -381,8 +384,12 @@ struct SkeletalAnimRuntime {
   // The same for a model at hand, null while it is not loaded.
   void SyncModel(const Model* model, uint32_t version);
 
-  // The rest pose and its bounds.
   void BuildRestPose(const Model& model);
+
+  // Makes the final pose out of the animated one: the rotations of scripts,
+  // then the constraints of `player`, null for none. `world` places the rig.
+  void FinishPose(const Model& model, const AnimationPlayer* player,
+                  const glm::mat4& world);
 
   // Copies the bone matrices into the buffer the skinned meshes draw with.
   void UploadBones();

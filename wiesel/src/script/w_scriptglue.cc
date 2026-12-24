@@ -9,6 +9,7 @@
 //
 
 #include "script/w_scriptglue.h"
+#include "script/mono/w_mono_util.h"
 #include "util/w_logger.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
@@ -1809,110 +1810,6 @@ void Internals_BillboardText_SetOccludedAlpha(uint64_t sp, uint64_t eid,
 
 #undef GET_BILLBOARD_TEXT_OR_RETURN
 
-// --- AnimatorComponent bindings ---
-
-#define GET_ANIMATOR_OR_RETURN(scene_ptr, entity_id, retval) \
-  VALIDATE_SCENE_OR_RETURN(scene_ptr, entity_id, retval);    \
-  if (!scene->HasComponent<AnimatorComponent>(handle))       \
-    return retval;                                           \
-  auto& anim = scene->GetComponent<AnimatorComponent>(handle)
-
-void Internals_SpriteAnimator_Play(uint64_t sp, uint64_t eid, MonoString* state,
-                                   bool /*restart*/) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, );
-  char* cstr = mono_string_to_utf8(state);
-  anim.Play(cstr);
-  mono_free(cstr);
-}
-
-void Internals_SpriteAnimator_Stop(uint64_t sp, uint64_t eid) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, );
-  anim.Stop();
-}
-
-bool Internals_SpriteAnimator_GetIsPlaying(uint64_t sp, uint64_t eid) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, false);
-  return anim.playing;
-}
-
-MonoString* Internals_SpriteAnimator_GetCurrentState(uint64_t sp,
-                                                     uint64_t eid) {
-  GET_ANIMATOR_OR_RETURN(
-      sp, eid, mono_string_new(Engine::script_manager().app_domain(), ""));
-  return mono_string_new(Engine::script_manager().app_domain(),
-                         anim.GetCurrentState().c_str());
-}
-
-int Internals_SpriteAnimator_GetCurrentFrame(uint64_t sp, uint64_t eid) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, 0);
-  if (scene->HasComponent<SpriteAnimRuntime>(handle)) {
-    return static_cast<int>(
-        scene->GetComponent<SpriteAnimRuntime>(handle).current_frame_index);
-  }
-  return 0;
-}
-
-void Internals_SpriteAnimator_SetBool(uint64_t sp, uint64_t eid,
-                                      MonoString* name, bool val) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, );
-  char* cstr = mono_string_to_utf8(name);
-  anim.SetBool(cstr, val);
-  mono_free(cstr);
-}
-
-void Internals_SpriteAnimator_SetInt(uint64_t sp, uint64_t eid,
-                                     MonoString* name, int val) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, );
-  char* cstr = mono_string_to_utf8(name);
-  anim.SetInt(cstr, val);
-  mono_free(cstr);
-}
-
-void Internals_SpriteAnimator_SetFloat(uint64_t sp, uint64_t eid,
-                                       MonoString* name, float val) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, );
-  char* cstr = mono_string_to_utf8(name);
-  anim.SetFloat(cstr, val);
-  mono_free(cstr);
-}
-
-void Internals_SpriteAnimator_SetTrigger(uint64_t sp, uint64_t eid,
-                                         MonoString* name) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, );
-  char* cstr = mono_string_to_utf8(name);
-  anim.SetTrigger(cstr);
-  mono_free(cstr);
-}
-
-bool Internals_SpriteAnimator_GetBool(uint64_t sp, uint64_t eid,
-                                      MonoString* name) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, false);
-  char* cstr = mono_string_to_utf8(name);
-  bool val = anim.GetBool(cstr);
-  mono_free(cstr);
-  return val;
-}
-
-int Internals_SpriteAnimator_GetInt(uint64_t sp, uint64_t eid,
-                                    MonoString* name) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, 0);
-  char* cstr = mono_string_to_utf8(name);
-  int val = anim.GetInt(cstr);
-  mono_free(cstr);
-  return val;
-}
-
-float Internals_SpriteAnimator_GetFloat(uint64_t sp, uint64_t eid,
-                                        MonoString* name) {
-  GET_ANIMATOR_OR_RETURN(sp, eid, 0.0f);
-  char* cstr = mono_string_to_utf8(name);
-  float val = anim.GetFloat(cstr);
-  mono_free(cstr);
-  return val;
-}
-
-#undef GET_ANIMATOR_OR_RETURN
-
 // --- Audio bindings ---
 
 void Internals_Audio_PlayPath(MonoString* path, int bus, float volume,
@@ -3321,25 +3218,144 @@ void Internals_Canvas_SetSortOrder(Scene* s, entt::entity e, int32_t v) {
 }
 
 // --- AnimatorComponent ---
-void Internals_Animator_SetBool(Scene* s, entt::entity e, MonoString* name,
+
+#define GET_ANIMATOR_OR_RETURN(scene_ptr, entity_id, retval) \
+  VALIDATE_SCENE_OR_RETURN(scene_ptr, entity_id, retval);    \
+  if (!scene->HasComponent<AnimatorComponent>(handle))       \
+    return retval;                                           \
+  auto& animator = scene->GetComponent<AnimatorComponent>(handle)
+
+void Internals_Animator_SetBool(uint64_t sp, uint64_t eid, MonoString* name,
                                 bool value) {
-  char* cstr = mono_string_to_utf8(name);
-  s->GetComponent<AnimatorComponent>(e).SetBool(cstr, value);
-  mono_free(cstr);
+  GET_ANIMATOR_OR_RETURN(sp, eid, );
+  animator.player.SetBool(ToString(name), value);
 }
 
-void Internals_Animator_SetInt(Scene* s, entt::entity e, MonoString* name,
+void Internals_Animator_SetInt(uint64_t sp, uint64_t eid, MonoString* name,
                                int value) {
-  char* cstr = mono_string_to_utf8(name);
-  s->GetComponent<AnimatorComponent>(e).SetInt(cstr, value);
-  mono_free(cstr);
+  GET_ANIMATOR_OR_RETURN(sp, eid, );
+  animator.player.SetInt(ToString(name), value);
 }
 
-void Internals_Animator_SetFloat(Scene* s, entt::entity e, MonoString* name,
+void Internals_Animator_SetFloat(uint64_t sp, uint64_t eid, MonoString* name,
                                  float value) {
-  char* cstr = mono_string_to_utf8(name);
-  s->GetComponent<AnimatorComponent>(e).SetFloat(cstr, value);
-  mono_free(cstr);
+  GET_ANIMATOR_OR_RETURN(sp, eid, );
+  animator.player.SetFloat(ToString(name), value);
+}
+
+void Internals_Animator_SetTrigger(uint64_t sp, uint64_t eid,
+                                   MonoString* name) {
+  GET_ANIMATOR_OR_RETURN(sp, eid, );
+  animator.player.SetTrigger(ToString(name));
+}
+
+bool Internals_Animator_GetBool(uint64_t sp, uint64_t eid, MonoString* name) {
+  GET_ANIMATOR_OR_RETURN(sp, eid, false);
+  return animator.player.GetBool(ToString(name));
+}
+
+int Internals_Animator_GetInt(uint64_t sp, uint64_t eid, MonoString* name) {
+  GET_ANIMATOR_OR_RETURN(sp, eid, 0);
+  return animator.player.GetInt(ToString(name));
+}
+
+float Internals_Animator_GetFloat(uint64_t sp, uint64_t eid, MonoString* name) {
+  GET_ANIMATOR_OR_RETURN(sp, eid, 0.0f);
+  return animator.player.GetFloat(ToString(name));
+}
+
+void Internals_Animator_Play(uint64_t sp, uint64_t eid, MonoString* state,
+                             float blend, MonoString* layer) {
+  GET_ANIMATOR_OR_RETURN(sp, eid, );
+  animator.player.Play(ToString(state), blend, ToString(layer));
+}
+
+// The place of a layer in the controller, the first one without a name.
+static size_t FindLayer(const AnimationPlayer& player, MonoString* name) {
+  std::string wanted = ToString(name);
+  if (wanted.empty() || !player.controller()) {
+    return 0;
+  }
+  return static_cast<size_t>(player.controller()->FindLayer(wanted));
+}
+
+MonoString* Internals_Animator_GetState(uint64_t sp, uint64_t eid,
+                                        MonoString* layer) {
+  MonoDomain* domain = Engine::script_manager().app_domain();
+  GET_ANIMATOR_OR_RETURN(sp, eid, mono_string_new(domain, ""));
+  std::string state =
+      animator.player.CurrentState(FindLayer(animator.player, layer));
+  return mono_string_new(domain, state.c_str());
+}
+
+float Internals_Animator_GetStateTime(uint64_t sp, uint64_t eid,
+                                      MonoString* layer) {
+  GET_ANIMATOR_OR_RETURN(sp, eid, 0.0f);
+  return animator.player.StateTime(FindLayer(animator.player, layer));
+}
+
+bool Internals_Animator_GetIsPlaying(uint64_t sp, uint64_t eid) {
+  GET_ANIMATOR_OR_RETURN(sp, eid, false);
+  return animator.playing;
+}
+
+void Internals_Animator_SetIsPlaying(uint64_t sp, uint64_t eid, bool value) {
+  GET_ANIMATOR_OR_RETURN(sp, eid, );
+  animator.playing = value;
+}
+
+float Internals_Animator_GetSpeed(uint64_t sp, uint64_t eid) {
+  GET_ANIMATOR_OR_RETURN(sp, eid, 0.0f);
+  return animator.playback_speed;
+}
+
+void Internals_Animator_SetSpeed(uint64_t sp, uint64_t eid, float value) {
+  GET_ANIMATOR_OR_RETURN(sp, eid, );
+  animator.playback_speed = value;
+}
+
+#undef GET_ANIMATOR_OR_RETURN
+
+void Internals_Animator_SetReachTarget(uint64_t sp, uint64_t eid,
+                                       MonoString* name, float x, float y,
+                                       float z, float pitch, float yaw,
+                                       float roll, bool turns, float weight) {
+  VALIDATE_SCENE_OR_RETURN(sp, eid, );
+  if (SkeletalAnimRuntime* skel = AnimationSystem::EnsureSkeletalRuntime(
+          scene->GetRegistry(), handle)) {
+    ReachTarget target{ToString(name), {x, y, z}, std::nullopt, weight};
+    if (turns) {
+      target.rotation = math::EulerToQuat({pitch, yaw, roll});
+    }
+    skel->SetReachTarget(target);
+  }
+}
+
+void Internals_Animator_ClearReachTarget(uint64_t sp, uint64_t eid,
+                                         MonoString* name) {
+  VALIDATE_SCENE_OR_RETURN(sp, eid, );
+  if (auto* skel = scene->GetRegistry().try_get<SkeletalAnimRuntime>(handle)) {
+    skel->ClearReachTarget(ToString(name));
+  }
+}
+
+// --- BoneAttachmentComponent ---
+
+MonoString* Internals_BoneAttachment_GetBone(uint64_t sp, uint64_t eid) {
+  MonoDomain* domain = Engine::script_manager().app_domain();
+  VALIDATE_SCENE_OR_RETURN(sp, eid, mono_string_new(domain, ""));
+  auto* attachment =
+      scene->GetRegistry().try_get<BoneAttachmentComponent>(handle);
+  return mono_string_new(domain, attachment ? attachment->bone.c_str() : "");
+}
+
+void Internals_BoneAttachment_SetBone(uint64_t sp, uint64_t eid,
+                                      MonoString* bone) {
+  VALIDATE_SCENE_OR_RETURN(sp, eid, );
+  if (auto* attachment =
+          scene->GetRegistry().try_get<BoneAttachmentComponent>(handle)) {
+    attachment->bone = ToString(bone);
+  }
 }
 
 // --- Bone rotations from scripts ---
@@ -3416,58 +3432,6 @@ void Internals_Animator_ClearBoneRotation(uint64_t sp, uint64_t eid, int bone) {
   } else {
     skel->ClearBoneOverride(bone);
   }
-}
-
-void Internals_Animator_SetTrigger(Scene* s, entt::entity e, MonoString* name) {
-  char* cstr = mono_string_to_utf8(name);
-  s->GetComponent<AnimatorComponent>(e).SetTrigger(cstr);
-  mono_free(cstr);
-}
-
-bool Internals_Animator_GetBool(Scene* s, entt::entity e, MonoString* name) {
-  char* cstr = mono_string_to_utf8(name);
-  bool val = s->GetComponent<AnimatorComponent>(e).GetBool(cstr);
-  mono_free(cstr);
-  return val;
-}
-
-int Internals_Animator_GetInt(Scene* s, entt::entity e, MonoString* name) {
-  char* cstr = mono_string_to_utf8(name);
-  int val = s->GetComponent<AnimatorComponent>(e).GetInt(cstr);
-  mono_free(cstr);
-  return val;
-}
-
-float Internals_Animator_GetFloat(Scene* s, entt::entity e, MonoString* name) {
-  char* cstr = mono_string_to_utf8(name);
-  float val = s->GetComponent<AnimatorComponent>(e).GetFloat(cstr);
-  mono_free(cstr);
-  return val;
-}
-
-void Internals_Animator_Play(Scene* s, entt::entity e, MonoString* stateName,
-                             float /*blendTime*/) {
-  char* cstr = mono_string_to_utf8(stateName);
-  s->GetComponent<AnimatorComponent>(e).Play(cstr);
-  mono_free(cstr);
-}
-
-MonoString* Internals_Animator_GetCurrentState(Scene* s, entt::entity e) {
-  auto& anim = s->GetComponent<AnimatorComponent>(e);
-  return mono_string_new(Engine::script_manager().app_domain(),
-                         anim.GetCurrentState().c_str());
-}
-
-bool Internals_Animator_GetIsPlaying(Scene* s, entt::entity e) {
-  return s->GetComponent<AnimatorComponent>(e).playing;
-}
-
-void Internals_Animator_SetIsPlaying(Scene* s, entt::entity e, bool value) {
-  s->GetComponent<AnimatorComponent>(e).playing = value;
-}
-
-void Internals_Animator_Stop(Scene* s, entt::entity e) {
-  s->GetComponent<AnimatorComponent>(e).Stop();
 }
 
 // SceneManager internal calls
@@ -4610,8 +4574,14 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Animator_GetInt);
   WIESEL_ADD_INTERNAL_CALL(Animator_GetFloat);
   WIESEL_ADD_INTERNAL_CALL(Animator_Play);
-  WIESEL_ADD_INTERNAL_CALL(Animator_Stop);
-  WIESEL_ADD_INTERNAL_CALL(Animator_GetCurrentState);
+  WIESEL_ADD_INTERNAL_CALL(Animator_GetState);
+  WIESEL_ADD_INTERNAL_CALL(Animator_GetStateTime);
+  WIESEL_ADD_INTERNAL_CALL(Animator_GetSpeed);
+  WIESEL_ADD_INTERNAL_CALL(Animator_SetSpeed);
+  WIESEL_ADD_INTERNAL_CALL(Animator_SetReachTarget);
+  WIESEL_ADD_INTERNAL_CALL(Animator_ClearReachTarget);
+  WIESEL_ADD_INTERNAL_CALL(BoneAttachment_GetBone);
+  WIESEL_ADD_INTERNAL_CALL(BoneAttachment_SetBone);
   WIESEL_ADD_INTERNAL_CALL(Animator_GetIsPlaying);
   WIESEL_ADD_INTERNAL_CALL(Animator_SetIsPlaying);
   // SceneManager
@@ -4845,18 +4815,6 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(BillboardText_SetOccludedAlpha);
 
   // SpriteAnimator
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_Play);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_Stop);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_GetIsPlaying);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_GetCurrentState);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_GetCurrentFrame);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_SetBool);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_SetInt);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_SetFloat);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_SetTrigger);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_GetBool);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_GetInt);
-  WIESEL_ADD_INTERNAL_CALL(SpriteAnimator_GetFloat);
 
   WIESEL_ADD_INTERNAL_CALL(AudioSource_Play);
   WIESEL_ADD_INTERNAL_CALL(AudioSource_PlayClip);

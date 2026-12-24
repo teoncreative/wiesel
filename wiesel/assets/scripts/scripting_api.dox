@@ -29,8 +29,10 @@
  * - BoxColliderComponent, SphereColliderComponent - collision shapes
  * - LightDirectComponent, LightPointComponent - lighting
  * - AudioSourceComponent - positional audio
- * - AnimatorComponent - skeletal animation, bone poses
- * - SpriteRendererComponent, SpriteAnimatorComponent - 2D sprites
+ * - AnimatorComponent - plays an animation controller, bone poses, hands and
+ *   feet that reach for something
+ * - BoneAttachmentComponent - keeps an entity on a bone
+ * - SpriteRendererComponent - 2D sprites
  * - ParticleEmitterComponent - plays a particle effect at an entity
  * - LineRendererComponent - a ribbon through points a script moves
  * - UIDocumentComponent - RmlUi documents with data binding

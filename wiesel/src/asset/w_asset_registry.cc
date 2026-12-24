@@ -13,8 +13,7 @@
 #include <nlohmann/json.hpp>
 
 #include "animation/w_animation_clip_asset.h"
-#include "animation/w_animation_controller.h"
-#include "animation/w_animation_controller_asset.h"
+#include "animation/w_animation_controller_serializer.h"
 #include "asset/w_asset_properties.h"
 #include "asset/w_model_loader.h"
 #include "cursor/w_cursor.h"
@@ -275,94 +274,33 @@ AssetHandle AssetRegistry::PinEmbeddedHandle(const AssetHandle& owner,
   return pinned;
 }
 
-// --- Helper functions - transition conditions (animation controller) ---
+// --- Helper functions - skeletal clips ---
 
-static void ParseTransitionConditions(const nlohmann::json& conds_json,
-                                      std::vector<TransitionCondition>& out) {
-  for (const auto& condj : conds_json) {
-    TransitionCondition cond;
-    cond.param_name = condj.value("param", "");
-
-    std::string type_str = condj.value("type", "Bool");
-    if (type_str == "Bool") {
-      cond.param_type = AnimParamType::Bool;
-    } else if (type_str == "Int") {
-      cond.param_type = AnimParamType::Int;
-    } else if (type_str == "Float") {
-      cond.param_type = AnimParamType::Float;
-    } else if (type_str == "Trigger") {
-      cond.param_type = AnimParamType::Trigger;
-    }
-
-    std::string op_str = condj.value("op", "Equals");
-    if (op_str == "Equals") {
-      cond.op = ConditionOp::Equals;
-    } else if (op_str == "NotEquals") {
-      cond.op = ConditionOp::NotEquals;
-    } else if (op_str == "Greater") {
-      cond.op = ConditionOp::Greater;
-    } else if (op_str == "Less") {
-      cond.op = ConditionOp::Less;
-    }
-
-    if (cond.param_type == AnimParamType::Bool ||
-        cond.param_type == AnimParamType::Trigger) {
-      cond.value.b = condj.value("value", true);
-    } else if (cond.param_type == AnimParamType::Int) {
-      cond.value.i = condj.value("value", 0);
-    } else if (cond.param_type == AnimParamType::Float) {
-      cond.value.f = condj.value("value", 0.0f);
-    }
-
-    if (!cond.param_name.empty()) {
-      out.push_back(std::move(cond));
-    }
-  }
+static nlohmann::json SaveChannelRest(const ChannelRest& rest) {
+  const NodeTransform& at = rest.local;
+  const glm::quat& above = rest.parent_rotation;
+  return {{"position", {at.position.x, at.position.y, at.position.z}},
+          {"rotation",
+           {at.rotation.w, at.rotation.x, at.rotation.y, at.rotation.z}},
+          {"scale", {at.scale.x, at.scale.y, at.scale.z}},
+          {"parent_rotation", {above.w, above.x, above.y, above.z}},
+          {"place", {rest.place.x, rest.place.y, rest.place.z}}};
 }
 
-static nlohmann::json SerializeTransitionConditions(
-    const std::vector<TransitionCondition>& conditions) {
-  nlohmann::json arr = nlohmann::json::array();
-  for (const auto& cond : conditions) {
-    nlohmann::json cj;
-    cj["param"] = cond.param_name;
-
-    switch (cond.param_type) {
-      case AnimParamType::Bool:
-        cj["type"] = "Bool";
-        cj["value"] = cond.value.b;
-        break;
-      case AnimParamType::Int:
-        cj["type"] = "Int";
-        cj["value"] = cond.value.i;
-        break;
-      case AnimParamType::Float:
-        cj["type"] = "Float";
-        cj["value"] = cond.value.f;
-        break;
-      case AnimParamType::Trigger:
-        cj["type"] = "Trigger";
-        cj["value"] = cond.value.b;
-        break;
-    }
-
-    switch (cond.op) {
-      case ConditionOp::Equals:
-        cj["op"] = "Equals";
-        break;
-      case ConditionOp::NotEquals:
-        cj["op"] = "NotEquals";
-        break;
-      case ConditionOp::Greater:
-        cj["op"] = "Greater";
-        break;
-      case ConditionOp::Less:
-        cj["op"] = "Less";
-        break;
-    }
-    arr.push_back(cj);
-  }
-  return arr;
+static ChannelRest LoadChannelRest(const nlohmann::json& saved) {
+  auto vector = [&saved](const char* key, float fallback) {
+    std::vector<float> v = saved.value(key, std::vector<float>(3, fallback));
+    return glm::vec3(v.at(0), v.at(1), v.at(2));
+  };
+  auto rotation = [&saved](const char* key) {
+    std::vector<float> v =
+        saved.value(key, std::vector<float>{1.0f, 0.0f, 0.0f, 0.0f});
+    return glm::quat(v.at(0), v.at(1), v.at(2), v.at(3));
+  };
+  return {
+      {vector("position", 0.0f), rotation("rotation"), vector("scale", 1.0f)},
+      rotation("parent_rotation"),
+      vector("place", 0.0f)};
 }
 
 // --- Helper functions - property curves (animation clips) ---
@@ -946,9 +884,6 @@ void InitializeAssetRegistry() {
             j["duration"] = data->duration;
             j["ticks_per_second"] = data->ticks_per_second;
             j["loop"] = data->loop;
-            if (data->max_bone_reach > 0.0f) {
-              j["max_bone_reach"] = data->max_bone_reach;
-            }
 
             if (!data->property_curves.empty()) {
               nlohmann::json curves = nlohmann::json::array();
@@ -963,6 +898,9 @@ void InitializeAssetRegistry() {
               for (const auto& ch : data->bone_channels) {
                 nlohmann::json chj;
                 chj["node"] = ch.node_name;
+                if (ch.rest) {
+                  chj["rest"] = SaveChannelRest(*ch.rest);
+                }
                 nlohmann::json pos = nlohmann::json::array();
                 for (const auto& k : ch.position_keys) {
                   pos.push_back({{"t", k.time},
@@ -994,7 +932,6 @@ void InitializeAssetRegistry() {
             data->duration = j.value("duration", 0.0f);
             data->ticks_per_second = j.value("ticks_per_second", 25.0f);
             data->loop = j.value("loop", true);
-            data->max_bone_reach = j.value("max_bone_reach", 0.0f);
 
             if (j.contains("property_curves") &&
                 j["property_curves"].is_array()) {
@@ -1007,6 +944,9 @@ void InitializeAssetRegistry() {
               for (const auto& chj : j["bone_channels"]) {
                 AnimationChannel ch;
                 ch.node_name = chj.value("node", "");
+                if (chj.contains("rest")) {
+                  ch.rest = LoadChannelRest(chj["rest"]);
+                }
                 if (chj.contains("position") && chj["position"].is_array()) {
                   for (const auto& kj : chj["position"]) {
                     auto v = kj["v"];
@@ -1054,131 +994,18 @@ void InitializeAssetRegistry() {
           .Unload = nullptr,
           .Serialize = [](AssetHandle handle) -> nlohmann::json {
             auto data =
-                Engine::asset_manager().Get<AnimControllerAssetData>(handle);
-            nlohmann::json j;
-            if (!data) {
-              return j;
-            }
-            j["version"] = 1;
-            j["default_state"] = data->default_state;
-            nlohmann::json states = nlohmann::json::array();
-            for (const auto& s : data->states) {
-              nlohmann::json sj;
-              sj["name"] = s.name;
-              if (s.clip_handle.IsValid()) {
-                sj["clip"] = s.clip_handle.ToString();
-              }
-              sj["speed"] = s.speed;
-              sj["editor_pos"] = {s.editor_pos.x, s.editor_pos.y};
-              sj["editor_id"] = s.editor_id;
-              states.push_back(sj);
-            }
-            j["states"] = states;
-            nlohmann::json transitions = nlohmann::json::array();
-            for (const auto& t : data->transitions) {
-              nlohmann::json tj;
-              tj["from"] = t.from_state;
-              tj["to"] = t.to_state;
-              tj["blend"] = t.blend_duration;
-              if (!t.conditions.empty()) {
-                tj["conditions"] = SerializeTransitionConditions(t.conditions);
-              }
-              tj["editor_id"] = t.editor_id;
-              transitions.push_back(tj);
-            }
-            j["transitions"] = transitions;
-
-            if (!data->default_parameters.empty()) {
-              nlohmann::json params;
-              for (const auto& [name, param] : data->default_parameters) {
-                nlohmann::json pj;
-                switch (param.type) {
-                  case AnimParamType::Bool:
-                    pj["type"] = "Bool";
-                    pj["value"] = param.b;
-                    break;
-                  case AnimParamType::Int:
-                    pj["type"] = "Int";
-                    pj["value"] = param.i;
-                    break;
-                  case AnimParamType::Float:
-                    pj["type"] = "Float";
-                    pj["value"] = param.f;
-                    break;
-                  case AnimParamType::Trigger:
-                    pj["type"] = "Trigger";
-                    pj["value"] = false;
-                    break;
-                }
-                params[name] = pj;
-              }
-              j["parameters"] = params;
-            }
-            return j;
+                Engine::asset_manager().Get<AnimationController>(handle);
+            return data ? SaveAnimationController(*data) : nlohmann::json();
           },
           .Deserialize = [](AssetHandle handle,
                             const nlohmann::json& j) -> bool {
-            auto data = std::make_shared<AnimControllerAssetData>();
-            data->default_state = j.value("default_state", "");
-
-            if (j.contains("states") && j["states"].is_array()) {
-              for (const auto& sj : j["states"]) {
-                AnimControllerAssetData::State state;
-                state.name = sj.value("name", "");
-                std::string clip_ref = sj.value("clip", "");
-                if (!clip_ref.empty()) {
-                  state.clip_handle = AssetHandle::FromString(clip_ref);
-                }
-                state.speed = sj.value("speed", 1.0f);
-                if (sj.contains("editor_pos") && sj["editor_pos"].is_array()) {
-                  state.editor_pos = {sj["editor_pos"][0].get<float>(),
-                                      sj["editor_pos"][1].get<float>()};
-                }
-                state.editor_id = sj.value("editor_id", -1);
-                if (!state.name.empty()) {
-                  if (state.clip_handle.IsValid()) {
-                    Engine::asset_manager().AddDependency(handle,
-                                                          state.clip_handle);
-                  }
-                  data->states.push_back(std::move(state));
-                }
-              }
+            auto data = LoadAnimationController(j);
+            if (!data) {
+              return false;
             }
-
-            if (j.contains("transitions") && j["transitions"].is_array()) {
-              for (const auto& tj : j["transitions"]) {
-                AnimationTransition trans;
-                trans.from_state = tj.value("from", "");
-                trans.to_state = tj.value("to", "");
-                trans.blend_duration = tj.value("blend", 0.0f);
-                if (tj.contains("conditions") && tj["conditions"].is_array()) {
-                  ParseTransitionConditions(tj["conditions"], trans.conditions);
-                }
-                trans.editor_id = tj.value("editor_id", -1);
-                if (!trans.to_state.empty()) {
-                  data->transitions.push_back(std::move(trans));
-                }
-              }
+            for (AssetHandle clip : ClipsOf(*data)) {
+              Engine::asset_manager().AddDependency(handle, clip);
             }
-
-            if (j.contains("parameters") && j["parameters"].is_object()) {
-              for (auto& [name, pj] : j["parameters"].items()) {
-                std::string type_str = pj.value("type", "Bool");
-                if (type_str == "Bool") {
-                  data->default_parameters[name] =
-                      AnimParam::MakeBool(pj.value("value", false));
-                } else if (type_str == "Int") {
-                  data->default_parameters[name] =
-                      AnimParam::MakeInt(pj.value("value", 0));
-                } else if (type_str == "Float") {
-                  data->default_parameters[name] =
-                      AnimParam::MakeFloat(pj.value("value", 0.0f));
-                } else if (type_str == "Trigger") {
-                  data->default_parameters[name] = AnimParam::MakeTrigger();
-                }
-              }
-            }
-
             Engine::asset_manager().Store(handle, data);
             return true;
           },

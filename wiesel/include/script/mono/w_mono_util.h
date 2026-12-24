@@ -37,6 +37,9 @@ namespace wiesel {
 MonoObject* InvokeSafe(MonoMethod* method, MonoObject* obj, void** args,
                        bool* had_exception = nullptr);
 
+// Empty for null.
+std::string ToString(MonoString* text);
+
 }  // namespace wiesel
 
 #endif  //WIESEL_PARENT_W_MONO_UTIL_H

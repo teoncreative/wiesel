@@ -452,11 +452,11 @@ class ScriptManager {
   MonoClass* animator_component_class_ = nullptr;
   MonoClass* audio_source_class_ = nullptr;
   MonoClass* sprite_renderer_class_ = nullptr;
-  MonoClass* sprite_animator_class_ = nullptr;
   MonoClass* billboard_renderer_class_ = nullptr;
   MonoClass* billboard_text_class_ = nullptr;
   MonoClass* particle_emitter_class_ = nullptr;
   MonoClass* line_renderer_class_ = nullptr;
+  MonoClass* bone_attachment_class_ = nullptr;
   MonoClass* mesh_renderer_class_ = nullptr;
   MonoClass* skinned_mesh_renderer_class_ = nullptr;
   MonoClass* camera_class_ = nullptr;

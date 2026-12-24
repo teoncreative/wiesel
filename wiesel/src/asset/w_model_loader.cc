@@ -18,6 +18,7 @@
 #include <set>
 
 #include "animation/w_animation_clip_asset.h"
+#include "animation/w_pose.h"
 #include "asset/w_asset_manager.h"
 #include "asset/w_asset_properties.h"
 #include "asset/w_asset_registry.h"
@@ -582,8 +583,12 @@ bool LoadModelAsset(AssetHandle handle) {
 
     tl_decoded_texture_cache.clear();
 
+    model->node_hierarchy.IndexPlainNames();
     LinkBones(*model);
     ExtractAnimations(*model, *assimp_scene);
+    if (model->has_animations) {
+      UseBindPoseAsReference(*model);
+    }
     uint64_t vertices = 0;
     for (const std::shared_ptr<Mesh>& item : model->meshes) {
       item->Allocate();
@@ -679,18 +684,7 @@ bool LoadModelAsset(AssetHandle handle) {
           clip_data->ticks_per_second = clip.ticks_per_second;
           clip_data->loop = true;
           clip_data->bone_channels = clip.channels;
-
-          // Compute max bone reach from all position keyframes
-          float max_reach = 0.0f;
-          for (const auto& ch : clip.channels) {
-            for (const auto& [time, value] : ch.position_keys) {
-              float dist = glm::length(value);
-              if (dist > max_reach) {
-                max_reach = dist;
-              }
-            }
-          }
-          clip_data->max_bone_reach = max_reach;
+          RememberRest(clip_data->bone_channels, model->node_hierarchy);
 
           AssetHandle clip_handle =
               AssetRegistry::Create<AnimClipAssetData>(

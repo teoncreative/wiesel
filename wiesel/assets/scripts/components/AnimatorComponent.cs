@@ -10,19 +10,41 @@ namespace WieselEngine
             set { Internals.Animator_SetIsPlaying(entity.ScenePtr, entity.Id, value); }
         }
 
+        /// <summary>1 plays at the speed of the controller, 0 stands still.</summary>
+        public float Speed
+        {
+            get { return Internals.Animator_GetSpeed(entity.ScenePtr, entity.Id); }
+            set { Internals.Animator_SetSpeed(entity.ScenePtr, entity.Id, value); }
+        }
+
+        /// <summary>The state the first layer of the controller is in.</summary>
         public string CurrentState
         {
-            get { return Internals.Animator_GetCurrentState(entity.ScenePtr, entity.Id); }
+            get { return GetState(null); }
         }
 
-        public void Play(string stateName)
+        /// <summary>The state a layer is in, the first layer for null.</summary>
+        public string GetState(string layer)
         {
-            Internals.Animator_Play(entity.ScenePtr, entity.Id, stateName);
+            return Internals.Animator_GetState(entity.ScenePtr, entity.Id, layer);
         }
 
-        public void Stop()
+        /// <summary>
+        /// How many times a layer has played the motion of its state. From 1
+        /// on a motion that does not loop is over.
+        /// </summary>
+        public float GetStateTime(string layer = null)
         {
-            Internals.Animator_Stop(entity.ScenePtr, entity.Id);
+            return Internals.Animator_GetStateTime(entity.ScenePtr, entity.Id, layer);
+        }
+
+        /// <summary>
+        /// Goes to a state within <paramref name="blend"/> seconds. Without a
+        /// layer it is the first one that has a state of that name.
+        /// </summary>
+        public void Play(string stateName, float blend = 0.0f, string layer = null)
+        {
+            Internals.Animator_Play(entity.ScenePtr, entity.Id, stateName, blend, layer);
         }
 
         public void SetBool(string name, bool value)
@@ -114,6 +136,35 @@ namespace WieselEngine
         public void ClearBoneRotations()
         {
             Internals.Animator_ClearBoneRotation(entity.ScenePtr, entity.Id, -1);
+        }
+
+        /// <summary>
+        /// Bends an arm or a leg so that a hand or foot gets to a place in
+        /// the world, or as close as the limb is long.
+        /// </summary>
+        /// <remarks>
+        /// <paramref name="name"/> is a Reach constraint of the controller,
+        /// whose settings are used then, or a bone with two bones above it.
+        /// The target stays until it is set again or cleared.
+        /// </remarks>
+        public void SetReachTarget(string name, Vector3f position, float weight = 1.0f)
+        {
+            Internals.Animator_SetReachTarget(entity.ScenePtr, entity.Id, name,
+                position.X, position.Y, position.Z, 0, 0, 0, false, weight);
+        }
+
+        /// <summary>The same, and turns the hand or foot like the pose.</summary>
+        public void SetReachTarget(string name, Pose pose, float weight = 1.0f)
+        {
+            Internals.Animator_SetReachTarget(entity.ScenePtr, entity.Id, name,
+                pose.Position.X, pose.Position.Y, pose.Position.Z,
+                pose.Rotation.X, pose.Rotation.Y, pose.Rotation.Z, true, weight);
+        }
+
+        /// <summary>Lets go of a target, or of all of them for null.</summary>
+        public void ClearReachTarget(string name = null)
+        {
+            Internals.Animator_ClearReachTarget(entity.ScenePtr, entity.Id, name);
         }
 
         /// <summary>

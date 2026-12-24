@@ -9,7 +9,6 @@
 //
 
 #include "animation/w_animation.h"
-#include "animation/w_animator.h"
 #include "math/w_math.h"
 #include "rendering/w_mesh.h"
 #include "rendering/w_mesh_renderer.h"
@@ -187,13 +186,15 @@ std::vector<glm::mat4> BentArm(float elbow) {
   return pose;
 }
 
-std::vector<glm::mat4> Skin(const Model& model,
-                            const std::vector<glm::mat4>& pose) {
-  std::vector<glm::mat4> bones(pose.size());
-  for (size_t i = 0; i < pose.size(); i++) {
-    bones[i] = pose[i] * model.skeleton.bones[i].inverse_bind_matrix;
-  }
-  return bones;
+// The arm with the elbow bent and rotations laid over it.
+SkeletalAnimRuntime PosedArm(const Model& arm, float elbow,
+                             std::vector<BonePoseOverride> overrides) {
+  SkeletalAnimRuntime rig;
+  rig.BuildRestPose(arm);
+  rig.animated[2].rotation = glm::quat_cast(TurnZ(elbow));
+  rig.bone_overrides = std::move(overrides);
+  rig.FinishPose(arm, nullptr, glm::mat4(1.0f));
+  return rig;
 }
 
 void ExpectSame(const glm::mat4& a, const glm::mat4& b) {
@@ -210,27 +211,25 @@ void ExpectSame(const glm::mat4& a, const glm::mat4& b) {
 // keeps the bend the animation gave it.
 WIESEL_TEST(BoneRotationCarriesEverythingBelowWithItsAnimation) {
   Model arm = MakeArm();
-  std::vector<glm::mat4> pose = BentArm(90.0f);
-  std::vector<glm::mat4> bones = Skin(arm, pose);
-
-  BonePoseOverride shoulder{1, glm::quat_cast(TurnZ(90.0f)), 1.0f};
-  Animator::ApplyOverrides(arm, std::span(&shoulder, 1), pose, bones);
+  SkeletalAnimRuntime rig =
+      PosedArm(arm, 90.0f, {{1, glm::quat_cast(TurnZ(90.0f)), 1.0f}});
 
   // By hand: the shoulder turned 90 around Z, then the animated elbow bend.
   glm::mat4 shoulder_pose = Move(1, 0, 0) * TurnZ(90.0f);
   glm::mat4 elbow_pose = shoulder_pose * Move(1, 0, 0) * TurnZ(90.0f);
   glm::mat4 wrist_pose = elbow_pose * Move(1, 0, 0);
-  ExpectSame(pose[0], glm::mat4(1.0f));
-  ExpectSame(pose[1], shoulder_pose);
-  ExpectSame(pose[2], elbow_pose);
-  ExpectSame(pose[3], wrist_pose);
+  ExpectSame(rig.node_transforms[0], glm::mat4(1.0f));
+  ExpectSame(rig.node_transforms[1], shoulder_pose);
+  ExpectSame(rig.node_transforms[2], elbow_pose);
+  ExpectSame(rig.node_transforms[3], wrist_pose);
   // The upper arm now points up and the forearm back along -X.
-  ExpectPosition(pose[2], 1, 1, 0);
-  ExpectPosition(pose[3], 0, 1, 0);
+  ExpectPosition(rig.node_transforms[2], 1, 1, 0);
+  ExpectPosition(rig.node_transforms[3], 0, 1, 0);
 
-  // Skinning follows for every bone that moved.
   for (int i = 0; i < 4; i++) {
-    ExpectSame(bones[i], pose[i] * arm.skeleton.bones[i].inverse_bind_matrix);
+    ExpectSame(
+        rig.bone_matrices[i],
+        rig.node_transforms[i] * arm.skeleton.bones[i].inverse_bind_matrix);
   }
 }
 
@@ -238,44 +237,29 @@ WIESEL_TEST(BoneRotationsDoNotDependOnTheOrderTheyAreGivenIn) {
   Model arm = MakeArm();
   BonePoseOverride shoulder{1, glm::quat_cast(TurnZ(40.0f)), 1.0f};
   BonePoseOverride wrist{3, glm::quat_cast(TurnZ(-25.0f)), 1.0f};
-
-  std::vector<glm::mat4> forward = BentArm(30.0f);
-  std::vector<glm::mat4> forward_bones = Skin(arm, forward);
-  BonePoseOverride one_way[] = {shoulder, wrist};
-  Animator::ApplyOverrides(arm, one_way, forward, forward_bones);
-
-  std::vector<glm::mat4> backward = BentArm(30.0f);
-  std::vector<glm::mat4> backward_bones = Skin(arm, backward);
-  BonePoseOverride other_way[] = {wrist, shoulder};
-  Animator::ApplyOverrides(arm, other_way, backward, backward_bones);
-
+  SkeletalAnimRuntime forward = PosedArm(arm, 30.0f, {shoulder, wrist});
+  SkeletalAnimRuntime backward = PosedArm(arm, 30.0f, {wrist, shoulder});
   for (int i = 0; i < 4; i++) {
-    ExpectSame(forward[i], backward[i]);
-    ExpectSame(forward_bones[i], backward_bones[i]);
+    ExpectSame(forward.node_transforms[i], backward.node_transforms[i]);
+    ExpectSame(forward.bone_matrices[i], backward.bone_matrices[i]);
   }
   // Both took effect: the wrist is turned against its animated pose.
   glm::mat4 expected_wrist = Move(1, 0, 0) * TurnZ(40.0f) * Move(1, 0, 0) *
                              TurnZ(30.0f) * Move(1, 0, 0) * TurnZ(-25.0f);
-  ExpectSame(forward[3], expected_wrist);
+  ExpectSame(forward.node_transforms[3], expected_wrist);
 }
 
 WIESEL_TEST(BoneRotationWeightScalesTheTurn) {
   Model arm = MakeArm();
-  std::vector<glm::mat4> pose = BentArm(0.0f);
-  std::vector<glm::mat4> bones = Skin(arm, pose);
-  BonePoseOverride half{1, glm::quat_cast(TurnZ(90.0f)), 0.5f};
-  Animator::ApplyOverrides(arm, std::span(&half, 1), pose, bones);
-  ExpectSame(pose[1], Move(1, 0, 0) * TurnZ(45.0f));
+  glm::quat turn = glm::quat_cast(TurnZ(90.0f));
+  SkeletalAnimRuntime half = PosedArm(arm, 0.0f, {{1, turn, 0.5f}});
+  ExpectSame(half.node_transforms[1], Move(1, 0, 0) * TurnZ(45.0f));
 
   // No weight leaves the pose as animated.
-  std::vector<glm::mat4> untouched = BentArm(0.0f);
-  std::vector<glm::mat4> untouched_bones = Skin(arm, untouched);
-  BonePoseOverride none{1, glm::quat_cast(TurnZ(90.0f)), 0.0f};
-  Animator::ApplyOverrides(arm, std::span(&none, 1), untouched,
-                           untouched_bones);
+  SkeletalAnimRuntime none = PosedArm(arm, 0.0f, {{1, turn, 0.0f}});
   std::vector<glm::mat4> animated = BentArm(0.0f);
   for (int i = 0; i < 4; i++) {
-    ExpectSame(untouched[i], animated[i]);
+    ExpectSame(none.node_transforms[i], animated[i]);
   }
 }
 
@@ -283,14 +267,12 @@ WIESEL_TEST(BoneRotationWeightScalesTheTurn) {
 // bones by the indices of a model the rig had before.
 WIESEL_TEST(BoneRotationForAMissingBoneIsIgnored) {
   Model arm = MakeArm();
-  std::vector<glm::mat4> pose = BentArm(20.0f);
-  std::vector<glm::mat4> bones = Skin(arm, pose);
-  BonePoseOverride stray[] = {{17, glm::quat_cast(TurnZ(90.0f)), 1.0f},
-                              {-1, glm::quat_cast(TurnZ(90.0f)), 1.0f}};
-  Animator::ApplyOverrides(arm, stray, pose, bones);
+  glm::quat turn = glm::quat_cast(TurnZ(90.0f));
+  SkeletalAnimRuntime rig =
+      PosedArm(arm, 20.0f, {{17, turn, 1.0f}, {-1, turn, 1.0f}});
   std::vector<glm::mat4> animated = BentArm(20.0f);
   for (int i = 0; i < 4; i++) {
-    ExpectSame(pose[i], animated[i]);
+    ExpectSame(rig.node_transforms[i], animated[i]);
   }
 }
 
@@ -370,18 +352,13 @@ WIESEL_TEST(RigOnAnotherModelStartsOver) {
 
   // The wrist is node 3 of the arm. The gun has no such node.
   rig.SetBoneOverride(3, glm::quat_cast(TurnZ(90.0f)), 1.0f);
-  rig.animated_node_transforms = rig.node_transforms;
-  rig.is_blending = true;
-  rig.prev_node_transforms = rig.node_transforms;
-  rig.prev_bone_matrices = rig.bone_matrices;
+  rig.SetReachTarget({"wrist", {1.0f, 1.0f, 0.0f}, std::nullopt, 1.0f});
 
   rig.SetModel(gun_handle);
   EXPECT_TRUE(rig.model_handle == gun_handle);
   EXPECT_TRUE(rig.bone_overrides.empty());
-  EXPECT_TRUE(rig.animated_node_transforms.empty());
-  EXPECT_TRUE(!rig.is_blending);
-  EXPECT_TRUE(rig.prev_node_transforms.empty());
-  EXPECT_TRUE(rig.prev_bone_matrices.empty());
+  EXPECT_TRUE(rig.reach_targets.empty());
+  EXPECT_TRUE(rig.animated.empty());
   EXPECT_TRUE(rig.node_transforms.empty());
   EXPECT_TRUE(!rig.initialized);
   EXPECT_TRUE(rig.model_version == 0);

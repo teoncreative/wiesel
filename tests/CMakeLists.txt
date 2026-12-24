@@ -9,9 +9,11 @@ add_executable(wiesel-tests ${TEST_SOURCES})
 # Engine headers arrive transitively; wiesel exports them PUBLIC.
 target_include_directories(wiesel-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
-# The editor undo stack is plain logic with no ImGui in it, so it is compiled
-# in directly rather than linked against the editor executable.
+# These parts of the editor are plain logic with no ImGui in them, so they are
+# compiled in directly rather than linked against the editor executable.
 target_sources(wiesel-tests PRIVATE
+        ${CMAKE_SOURCE_DIR}/editor/src/w_anim_controller_edit.cc
+        ${CMAKE_SOURCE_DIR}/editor/src/w_snapshot_history.cc
         ${CMAKE_SOURCE_DIR}/editor/src/w_undo.cc
         ${CMAKE_SOURCE_DIR}/editor/src/w_matchmaking_export.cc)
 target_include_directories(wiesel-tests PRIVATE ${CMAKE_SOURCE_DIR}/editor/include)
