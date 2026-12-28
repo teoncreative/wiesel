@@ -350,7 +350,6 @@ void SceneManager::ActivateLoadedScene() {
 
 void SceneManager::EndFrame() {
   // Destroy callbacks are script code too.
-  // TOCHECK: unrun, no headless frame gets here.
   WalkLoadedScenes([](Scene& scene) { scene.ProcessDestroyQueue(); });
   ProcessPendingUnloads();
 }

@@ -88,6 +88,7 @@ class EditorLayer : public Layer {
 
   void OnBeginPresent() override;
   void OnPostPresent() override;
+  void OnFrameEnd() override;
   void OnPrePresent() override;
 
  private:

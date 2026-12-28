@@ -45,7 +45,7 @@ void SceneLayer::OnPresent() {
                            {renderer->GetFinalOutputDescriptor()});
 }
 
-void SceneLayer::OnPostPresent() {
+void SceneLayer::OnFrameEnd() {
   Engine::scene_manager().EndFrame();
 }
 

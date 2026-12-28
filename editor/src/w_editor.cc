@@ -1074,7 +1074,9 @@ void EditorLayer::OnPostPresent() {
     }
     pending_pick_ndc_ = {-2, -2};  // reset
   }
+}
 
+void EditorLayer::OnFrameEnd() {
   Engine::scene_manager().EndFrame();
 }
 

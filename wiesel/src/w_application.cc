@@ -214,10 +214,7 @@ void Application::Run() {
         LOG_INFO("Headless: ran {} frames, stopping", frames_run);
         is_running_ = false;
       }
-      continue;
-    }
-
-    if (!is_minimized_) {
+    } else if (!is_minimized_) {
       renderer->BeginRender();
       renderer->stats_.frame_time_ms = delta_time_ * 1000.0f;
       for (const auto& layer : layers_) {
@@ -235,6 +232,9 @@ void Application::Run() {
       for (const auto& layer : layers_) {
         layer->OnPostPresent();
       }
+    }
+    for (const auto& layer : layers_) {
+      layer->OnFrameEnd();
     }
   }
 }

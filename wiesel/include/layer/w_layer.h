@@ -38,6 +38,10 @@ class Layer {
 
   virtual void OnPostPresent() {}
 
+  // After every frame, also when nothing was drawn: without a window or while
+  // it is minimized.
+  virtual void OnFrameEnd() {}
+
  protected:
   friend class Application;
 

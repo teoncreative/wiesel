@@ -32,7 +32,7 @@ class SceneLayer : public Layer {
   void OnPrePresent() override;
   void OnBeginPresent() override;
   void OnPresent() override;
-  void OnPostPresent() override;
+  void OnFrameEnd() override;
 };
 }  // namespace wiesel
 
