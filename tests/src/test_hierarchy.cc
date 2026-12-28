@@ -627,3 +627,12 @@ WIESEL_TEST(LocalMatrixRoundTripsThroughPositionRotationAndScale) {
   EXPECT_NEAR(copy.GetPosition().x, 3.0f, 1e-4f);
   EXPECT_NEAR(copy.GetScale().y, 0.5f, 1e-4f);
 }
+
+// Standing still is a direction scripts ask for, and must not come back as
+// something that is not a number.
+WIESEL_TEST(DirectionOfNothingIsNothing) {
+  TransformComponent transform;
+  const glm::vec3 nothing(0.0f);
+  EXPECT_TRUE(transform.LocalToWorldDirection(nothing) == nothing);
+  EXPECT_TRUE(transform.WorldToLocalDirection(nothing) == nothing);
+}

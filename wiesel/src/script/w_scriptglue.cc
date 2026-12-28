@@ -2825,7 +2825,8 @@ bool Internals_Physics_Raycast(Scene* scene, float ox, float oy, float oz,
                                float* outNx, float* outNy, float* outNz,
                                float* outDist) {
   glm::vec3 origin(ox, oy, oz);
-  glm::vec3 dir = glm::normalize(glm::vec3(dx, dy, dz));
+  glm::vec3 dir =
+      math::Direction(glm::vec3(dx, dy, dz), glm::vec3(0.0f));
   glm::vec3 to = origin + dir * maxDist;
   entt::entity ignore = static_cast<entt::entity>(ignoreEntity);
 

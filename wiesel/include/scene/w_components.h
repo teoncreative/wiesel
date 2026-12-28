@@ -162,11 +162,13 @@ struct TransformComponent : public IComponent {
 
   // Direction conversion between local and world space
   glm::vec3 LocalToWorldDirection(const glm::vec3& dir) const {
-    return glm::normalize(glm::mat3(transform_matrix_) * dir);
+    return math::Direction(glm::mat3(transform_matrix_) * dir,
+                           glm::vec3(0.0f));
   }
 
   glm::vec3 WorldToLocalDirection(const glm::vec3& dir) const {
-    return glm::normalize(glm::inverse(glm::mat3(transform_matrix_)) * dir);
+    return math::Direction(glm::inverse(glm::mat3(transform_matrix_)) * dir,
+                           glm::vec3(0.0f));
   }
 
   // Point conversion between local and world space
