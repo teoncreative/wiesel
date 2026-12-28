@@ -153,16 +153,14 @@ void LightingFeature::SetupResources(RenderContext& ctx) {
   // If SSAO is disabled, create a fallback descriptor with a 1x1 white texture
   // so the lighting shader has a valid binding (it checks cam.enableSSAO in
   // the shader and won't sample it, but Vulkan requires a valid descriptor).
-  if (!pool.HasDescriptor("ssao.blur_v.output")) {
-    auto fallback_desc = std::make_shared<DescriptorSet>();
-    fallback_desc->SetLayout(renderer.GetDescriptorLayout("SSAOBlur"));
-    fallback_desc->AddCombinedImageSampler(0, no_ssao_->image_view_,
-                                           renderer.GetDefaultNearestSampler());
-    fallback_desc->AddCombinedImageSampler(1, no_ssao_->image_view_,
-                                           renderer.GetDefaultNearestSampler());
-    fallback_desc->Bake();
-    pool.SetDescriptor("ssao.blur_v.output", fallback_desc);
-  }
+  auto fallback_desc = std::make_shared<DescriptorSet>();
+  fallback_desc->SetLayout(renderer.GetDescriptorLayout("SSAOBlur"));
+  fallback_desc->AddCombinedImageSampler(0, no_ssao_->image_view_,
+                                         renderer.GetDefaultNearestSampler());
+  fallback_desc->AddCombinedImageSampler(1, no_ssao_->image_view_,
+                                         renderer.GetDefaultNearestSampler());
+  fallback_desc->Bake();
+  pool.SetDescriptor("lighting.no_ssao", fallback_desc);
 
   // RT shadow descriptor for reading the shadow mask in the lighting shader
   if (rt_shadow_desc_layout_ && pool.HasTexture("rt_shadow.mask")) {
@@ -198,6 +196,13 @@ void LightingFeature::AddPasses(RenderGraph& graph,
   RGResource geo_material = registry.Get("GeoMaterial");
   RGResource ssao_blur_v = registry.Get("SSAOBlurV");
   RGResource shadow_depth = registry.Get("ShadowDepth");
+
+  // What SSAO left there reads images that are gone once it is turned off.
+  // This pass is not the only one that looks there.
+  if (!ssao_blur_v.IsValid()) {
+    pool->SetDescriptor("ssao.blur_v.output",
+                        pool->GetDescriptor("lighting.no_ssao"));
+  }
 
   // Check if RT shadow mask is available and shadows are enabled
   bool use_rt_shadows = renderer_->options().shadows_enabled &&

@@ -15,11 +15,14 @@
 
 namespace wiesel {
 
+// Keeps what the GPU may still use for a few frames. Safe to push to from any
+// thread: assets that load in the background replace what was there before.
 class DeletionQueue {
  public:
   using DeleteFn = std::move_only_function<void()>;
 
   void Push(DeleteFn fn, uint32_t frames_to_wait = 2) {
+    std::lock_guard lock(mutex_);
     entries_.push_back({std::move(fn), frames_to_wait});
   }
 
@@ -33,15 +36,12 @@ class DeletionQueue {
   // Safe against re-entrant Push() calls from within fn().
   void Flush() {
     // Swap out so new entries pushed during execution don't invalidate iteration
-    std::vector<Entry> current;
-    std::swap(current, entries_);
-
+    std::vector<Entry> current = TakeAll();
     for (auto& entry : current) {
       if (entry.frames_remaining == 0) {
         entry.fn();
       } else {
-        --entry.frames_remaining;
-        entries_.push_back(std::move(entry));
+        Push(std::move(entry.fn), entry.frames_remaining - 1);
       }
     }
   }
@@ -49,16 +49,20 @@ class DeletionQueue {
   // Force-delete everything immediately (e.g. on shutdown).
   // Keeps flushing until empty since deletions can cascade.
   void FlushAll() {
-    while (!entries_.empty()) {
-      std::vector<Entry> current;
-      std::swap(current, entries_);
+    while (Size() > 0) {
+      // Gone before the next look at the size: what an entry holds may push
+      // more when it is released.
+      std::vector<Entry> current = TakeAll();
       for (auto& entry : current) {
         entry.fn();
       }
     }
   }
 
-  size_t Size() const { return entries_.size(); }
+  size_t Size() const {
+    std::lock_guard lock(mutex_);
+    return entries_.size();
+  }
 
  private:
   struct Entry {
@@ -66,6 +70,12 @@ class DeletionQueue {
     uint32_t frames_remaining;
   };
 
+  std::vector<Entry> TakeAll() {
+    std::lock_guard lock(mutex_);
+    return std::exchange(entries_, {});
+  }
+
+  mutable std::mutex mutex_;
   std::vector<Entry> entries_;
 };
 
