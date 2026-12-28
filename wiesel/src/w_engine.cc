@@ -433,6 +433,8 @@ void Engine::BroadcastEvent(Event& event) {
 
 void Engine::CleanupAssets() {
   asset_manager_->WaitForAsyncLoads();
+  // They hold textures, which have to go before the device does.
+  FontCache::Clear();
   asset_manager_->Clear();
   asset_manager_ = nullptr;
 }
