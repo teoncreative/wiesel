@@ -13,6 +13,7 @@
 #include <wpak/wpak.h>
 #include "asset/w_asset_manager.h"
 #include "asset/w_model_loader.h"
+#include "game/w_asset_export.h"
 #include "game/w_game_loader.h"
 #include "mono_compiler.h"
 #include "scene/w_prefab.h"
@@ -570,28 +571,8 @@ void EditorLayer::ExportGame() {
 
     fs::path export_dir =
         fs::path(selected_dir) / active_project_->GetSettings().name;
-    ExportGame(selected_dir);
+    ExportGame(export_dir);
   });
-}
-
-// An exported game cannot look for the materials and textures of a model by
-// name, so models nobody has opened yet are imported now.
-// TOCHECK: built but never run, it needs the editor. Export a project with a
-// model that was just copied into its assets.
-static void ImportAppModels() {
-  AssetManager& manager = Engine::asset_manager();
-  for (const AssetHandle& handle : manager.GetAllOfType(AssetType::Model)) {
-    const AssetMetadata* meta = manager.GetMetadata(handle);
-    if (!meta || !meta->virtual_source_path.starts_with("app://") ||
-        AreModelLinksComplete(handle)) {
-      continue;
-    }
-    DCON_LOG_INFO("Export: Importing {}", meta->virtual_source_path);
-    manager.Unload(handle);
-    manager.LoadSync(handle);
-    // What it links is created there.
-    Engine::app().ExecuteQueue();
-  }
 }
 
 void EditorLayer::ExportGame(const std::filesystem::path& export_dir) {
@@ -600,10 +581,6 @@ void EditorLayer::ExportGame(const std::filesystem::path& export_dir) {
 
   DCON_LOG_INFO("Exporting game to: {}", export_dir.string());
 
-  int next_pak_index_ = 1;
-
-  ImportAppModels();
-
   // Write gameinfo.wgame with search_paths for the export
   {
     GameInfo export_info = active_project_->GetGameInfo();
@@ -611,46 +588,23 @@ void EditorLayer::ExportGame(const std::filesystem::path& export_dir) {
     export_info.Save(export_dir / "gameinfo.wgame");
   }
 
-  // Pack app assets (excluding build artifacts and source files)
-  fs::path src_assets = active_project_->GetAssetsDirectory();
-  if (fs::exists(src_assets)) {
-    auto app_files = Wpak::CollectFiles(src_assets);
-    if (app_files) {
-      // Filter out files that shouldn't be in the export
-      std::vector<Wpak::PackEntry> filtered;
-      for (const Wpak::PackEntry& entry : *app_files) {
-        fs::path rel(entry.relative_path);
-        std::string ext = rel.extension().string();
-        std::string first_dir =
-            rel.begin() != rel.end() ? rel.begin()->string() : "";
-
-        // Skip build artifacts and source files
-        if (first_dir == "obj" || first_dir == "bin" || first_dir == "out") {
-          continue;
-        }
-        if (ext == ".cs" || ext == ".csproj" || ext == ".sln" ||
-            ext == ".pdb" || ext == ".mdb") {
-          continue;
-        }
-
-        filtered.push_back(entry);
-      }
-
-      auto pack_result =
-          Wpak::WriteArchive(export_dir, filtered, "app://", next_pak_index_);
-      if (!pack_result) {
-        DCON_LOG_ERROR("Export: Failed to pack app assets: {}",
-                       Wpak::ErrorToString(pack_result.error()));
-        return;
-      }
-      next_pak_index_ += static_cast<int>(pack_result->size());
-      DCON_LOG_INFO("Export: Packed {} assets ({} excluded)", filtered.size(),
-                    app_files->size() - filtered.size());
-    }
+  // TOCHECK: the editor's part of an export has not run since it packs baked
+  // assets. The packing itself has.
+  if (std::expected<AssetExportSummary, std::string> assets =
+          ExportAssets(export_dir)) {
+    DCON_LOG_INFO(
+        "Export: Packed {} files, {:.1f} MB. {} sources left out, {} assets "
+        "could not be baked",
+        assets->files, static_cast<double>(assets->bytes) / 1e6,
+        assets->left_out, assets->bake.failed);
+  } else {
+    DCON_LOG_ERROR("Export: {}", assets.error());
+    return;
   }
 
   // Compile scripts (build in project's out/ dir, copy DLLs to export)
   {
+    fs::path src_assets = active_project_->GetAssetsDirectory();
     fs::path project_dir = active_project_->GetProjectDirectory();
     fs::path build_out = project_dir / "out";
 #ifdef NDEBUG
@@ -717,25 +671,6 @@ void EditorLayer::ExportGame(const std::filesystem::path& export_dir) {
       if (debug_build && fs::exists(build_out / "App.pdb")) {
         fs::copy_file(build_out / "App.pdb", export_dir / "App.pdb",
                       fs::copy_options::overwrite_existing);
-      }
-    }
-  }
-
-  // Pack engine assets
-  {
-    std::optional<fs::path> engine_assets =
-        Engine::vfs()->GetPhysicalPath("engine://");
-    if (engine_assets.has_value() && fs::exists(*engine_assets)) {
-      auto files = Wpak::CollectFiles(*engine_assets);
-      if (files) {
-        auto pack_result = Wpak::WriteArchive(export_dir, *files,
-                                              "engine://", next_pak_index_);
-        if (!pack_result) {
-          DCON_LOG_ERROR("Export: Failed to pack engine assets: {}",
-                         Wpak::ErrorToString(pack_result.error()));
-        } else {
-          next_pak_index_ += static_cast<int>(pack_result->size());
-        }
       }
     }
   }

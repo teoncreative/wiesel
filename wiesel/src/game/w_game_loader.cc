@@ -139,6 +139,18 @@ void GameLoader::MountSearchPaths(const std::vector<std::string>& search_paths,
   }
 }
 
+static constexpr std::string_view kMetaExtension = ".meta";
+
+// Whether an exported game has this asset in its baked form alone. Then only
+// its .meta tells that it exists.
+static bool IsBakedWithoutSource(const std::string& vfs_path) {
+  VirtualFileSystem& vfs = *Engine::vfs();
+  // In a folder it is the .meta of a file somebody deleted.
+  return !vfs.FileExists(vfs_path) &&
+         !vfs.GetPhysicalPath(vfs_path + std::string(kMetaExtension)) &&
+         BakeCache::Has(AssetRegistry::ReadMetaFile(vfs_path).handle);
+}
+
 void GameLoader::ScanVfsPrefix(const std::string& prefix,
                                RegisterFn register_fn,
                                std::vector<std::string>& scenes_to_preload) {
@@ -148,12 +160,15 @@ void GameLoader::ScanVfsPrefix(const std::string& prefix,
   VirtualFileSystem* vfs = Engine::vfs().get();
   std::vector<std::string> all_files = vfs->ListFiles(prefix, true);
 
-  for (const std::string& vfs_path : all_files) {
-    fs::path rel_path(vfs_path.substr(prefix.size()));
-    std::string ext = rel_path.extension().string();
-    if (ext == ".meta") {
+  for (const std::string& file : all_files) {
+    const bool is_meta = file.ends_with(kMetaExtension);
+    const std::string vfs_path =
+        is_meta ? file.substr(0, file.size() - kMetaExtension.size()) : file;
+    if (is_meta && !IsBakedWithoutSource(vfs_path)) {
       continue;
     }
+    fs::path rel_path(vfs_path.substr(prefix.size()));
+    std::string ext = rel_path.extension().string();
 
     AssetType type = ExtToAssetType(ext);
     if (type == AssetType::None) {

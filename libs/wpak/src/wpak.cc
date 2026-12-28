@@ -10,6 +10,8 @@
 
 #include "wpak/wpak.h"
 
+#include <zstd.h>
+
 #include <urkern/buffer.h>
 
 #include <algorithm>
@@ -27,8 +29,8 @@ const char* ErrorToString(Error error) {
       return "Not a valid WPAK archive";
     case Error::kUnsupportedVersion:
       return "Unsupported WPAK version";
-    case Error::kCompressionUnsupported:
-      return "Compressed entries not yet supported";
+    case Error::kDecompressionFailed:
+      return "A compressed entry is broken";
     case Error::kDirectoryNotFound:
       return "Directory does not exist";
     case Error::kPathNotADirectory:
@@ -134,12 +136,21 @@ std::expected<std::vector<uint8_t>, Error> ReadEntry(
 
   file.seekg(entry.offset);
 
-  if (entry.compressed) {
-    return std::unexpected(Error::kCompressionUnsupported);
+  std::vector<uint8_t> stored(entry.compressed ? entry.compressed_size
+                                               : entry.size);
+  file.read(reinterpret_cast<char*>(stored.data()),
+            static_cast<std::streamsize>(stored.size()));
+  if (!file) {
+    return std::unexpected(Error::kFileReadFailed);
   }
-
+  if (!entry.compressed) {
+    return stored;
+  }
   std::vector<uint8_t> data(entry.size);
-  file.read(reinterpret_cast<char*>(data.data()), entry.size);
+  if (ZSTD_decompress(data.data(), data.size(), stored.data(),
+                      stored.size()) != data.size()) {
+    return std::unexpected(Error::kDecompressionFailed);
+  }
   return data;
 }
 
@@ -168,6 +179,27 @@ std::expected<std::vector<PackEntry>, Error> CollectFiles(
   return files;
 }
 
+// The content compressed, or nothing when that is hardly smaller, as for
+// sounds, pictures and baked assets.
+static std::vector<char> Compress(const std::vector<char>& content) {
+  constexpr int kQuick = 1;
+  constexpr int kThorough = 12;
+  // Loading what is not compressed is faster, so it has to be worth it.
+  const size_t worthwhile = content.size() - content.size() / 16;
+  std::vector<char> out(ZSTD_compressBound(content.size()));
+  for (int level : {kQuick, kThorough}) {
+    const size_t size = ZSTD_compress(out.data(), out.size(), content.data(),
+                                      content.size(), level);
+    if (ZSTD_isError(size) || size >= worthwhile) {
+      return {};
+    }
+    if (level == kThorough) {
+      out.resize(size);
+    }
+  }
+  return out;
+}
+
 // Write a single archive from a subset of files.
 static std::expected<void, Error> WriteSingleArchive(
     const std::filesystem::path& output_path,
@@ -193,43 +225,48 @@ static std::expected<void, Error> WriteSingleArchive(
     data_offset += sizeof(uint8_t);             // compressed flag
   }
 
-  // Build the entire metadata blob in a buffer, then dump at once.
+  // The payloads come first: how large they are when compressed is only known
+  // afterwards.
   urkern::Buffer meta;
   meta.Write("WPAK", 4);
   meta.WriteInt<uint32_t>(kCurrentVersion);
   meta.WriteInt<uint32_t>(static_cast<uint32_t>(files.size()));
 
+  pak.seekp(static_cast<std::streamoff>(data_offset));
   uint64_t current_offset = data_offset;
   for (size_t i = 0; i < files.size(); i++) {
-    meta.WriteInt<uint32_t>(static_cast<uint32_t>(prefixed_names[i].length()));
-    meta.Write(prefixed_names[i].data(), prefixed_names[i].length());
-    meta.WriteInt<uint64_t>(current_offset);
-    meta.WriteInt<uint64_t>(files[i]->size);
-    meta.WriteInt<uint64_t>(files[i]->size);  // compressed_size == size
-    meta.WriteInt<uint8_t>(0);                // compressed flag
-    current_offset += files[i]->size;
-  }
-
-  pak.write(meta.data(), static_cast<std::streamsize>(meta.size()));
-
-  // Stream file payloads directly from source files into the archive.
-  for (size_t i = 0; i < files.size(); i++) {
-    const auto* file = files[i];
-
-    std::ifstream input(file->full_path, std::ios::binary);
+    std::ifstream input(files[i]->full_path, std::ios::binary);
     if (!input.is_open()) {
       return std::unexpected(Error::kFileReadFailed);
     }
+    std::vector<char> content(files[i]->size);
+    input.read(content.data(), static_cast<std::streamsize>(content.size()));
+    if (!input) {
+      return std::unexpected(Error::kFileReadFailed);
+    }
+    const std::vector<char> compressed = Compress(content);
+    const std::vector<char>& stored =
+        compressed.empty() ? content : compressed;
+    pak.write(stored.data(), static_cast<std::streamsize>(stored.size()));
 
-    std::vector<char> buffer(file->size);
-    input.read(buffer.data(), file->size);
-    pak.write(buffer.data(), file->size);
+    meta.WriteInt<uint32_t>(static_cast<uint32_t>(prefixed_names[i].length()));
+    meta.Write(prefixed_names[i].data(), prefixed_names[i].length());
+    meta.WriteInt<uint64_t>(current_offset);
+    meta.WriteInt<uint64_t>(content.size());
+    meta.WriteInt<uint64_t>(stored.size());
+    meta.WriteInt<uint8_t>(compressed.empty() ? 0 : 1);
+    current_offset += stored.size();
 
     if (progress) {
       progress(global_offset + i, global_total, prefixed_names[i]);
     }
   }
 
+  pak.seekp(0);
+  pak.write(meta.data(), static_cast<std::streamsize>(meta.size()));
+  if (!pak) {
+    return std::unexpected(Error::kFileCreateFailed);
+  }
   return {};
 }
 

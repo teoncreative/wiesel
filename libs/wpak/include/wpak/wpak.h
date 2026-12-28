@@ -46,7 +46,7 @@ enum class Error {
   kFileOpenFailed,
   kInvalidMagic,
   kUnsupportedVersion,
-  kCompressionUnsupported,
+  kDecompressionFailed,
   kDirectoryNotFound,
   kPathNotADirectory,
   kEmptyVfsPrefix,
@@ -82,7 +82,8 @@ using ProgressCallback =
 
 // Write one or more v2 archives into output_dir with prefixed entry names.
 // Entries are named as prefix + relative_path (e.g. "engine://shaders/geo.frag").
-// Archives are split at kIdealArchiveSize. Files are named pak_01.wpak, pak_02.wpak, etc.
+// An entry is compressed when that makes it smaller. Archives are split at
+// kIdealArchiveSize, counted before compression. Files are named pak_01.wpak, pak_02.wpak, etc.
 // start_index controls the starting number (to allow appending to existing paks).
 // Returns the list of created file paths.
 std::expected<std::vector<std::filesystem::path>, Error> WriteArchive(
