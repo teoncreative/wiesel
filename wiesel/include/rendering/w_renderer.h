@@ -880,7 +880,6 @@ class Renderer {
   CameraUniformData camera_uniform_data_;
   ShadowMapMatricesUniformData shadow_camera_uniform_data_;
   SSAOKernelUniformData ssao_kernel_uniform_data_;
-  glm::mat4 prev_jittered_vp_{1.0f};
   uint32_t taa_frame_index_ = 0;
   RendererOptions options_;
   bool recreate_pipeline_;

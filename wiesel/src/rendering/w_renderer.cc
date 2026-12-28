@@ -4349,10 +4349,11 @@ void Renderer::SetCameraData(std::shared_ptr<CameraData> camera_data) {
   camera_uniform_data_.enable_ssao = options_.ssao_enabled;
   camera_uniform_data_.debug_cascades = options_.debug_cascades;
 
+  camera_uniform_data_.prev_view_projection =
+      camera_data->prev_view_projection;
+
   // TAA jitter
   if (options_.aa_mode == AntiAliasingMode::TAA) {
-    camera_uniform_data_.prev_view_projection = prev_jittered_vp_;
-
     int idx = static_cast<int>((taa_frame_index_ % 16) + 1);
     float jitter_x = Halton(idx, 2) - 0.5f;
     float jitter_y = Halton(idx, 3) - 0.5f;
@@ -4361,12 +4362,8 @@ void Renderer::SetCameraData(std::shared_ptr<CameraData> camera_data) {
     camera_uniform_data_.taa_jitter_offset =
         glm::vec2(jitter_x / viewport_size_.x, jitter_y / viewport_size_.y);
 
-    prev_jittered_vp_ =
-        camera_uniform_data_.projection * camera_uniform_data_.view_matrix;
     taa_frame_index_++;
   } else {
-    camera_uniform_data_.prev_view_projection =
-        camera_data->prev_view_projection;
     camera_uniform_data_.taa_jitter_offset = glm::vec2(0.0f);
   }
 
