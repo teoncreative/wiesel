@@ -305,7 +305,16 @@ void GameLoader::ApplyRenderOptions(const GameInfo& info) {
   settings.shadows_enabled = opts.shadows_enabled;
   settings.vsync = opts.vsync;
   settings.aa_mode = static_cast<AntiAliasingMode>(opts.aa_mode);
-  settings.msaa_mode = static_cast<SamplingMode>(opts.msaa_mode);
+  // Nothing is drawn with more samples than the device has.
+  const std::vector<SamplingMode>& modes =
+      Engine::renderer()->GetSupportedSamplingModes();
+  int msaa_mode = opts.msaa_mode;
+  while (msaa_mode > 0 &&
+         std::find(modes.begin(), modes.end(),
+                   static_cast<SamplingMode>(msaa_mode)) == modes.end()) {
+    msaa_mode--;
+  }
+  settings.msaa_mode = static_cast<SamplingMode>(msaa_mode);
   settings.shadow_map_resolution = opts.shadow_resolution;
   settings.anisotropic_filtering = opts.anisotropic_filtering;
   settings.texture_quality = opts.texture_quality;
