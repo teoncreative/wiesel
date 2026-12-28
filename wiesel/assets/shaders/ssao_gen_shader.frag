@@ -1,7 +1,12 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "pixel_size.glsl"
 
 // The kernel buffer the renderer fills holds this many samples.
 const int SSAO_KERNEL_SIZE = 32;
+// In meters.
+const float DETAIL_RADIUS = 0.2;
 
 layout(set = 0, binding = 0) uniform sampler2D samplerViewPos;
 layout(set = 0, binding = 1) uniform sampler2D samplerNormal;
@@ -72,14 +77,21 @@ void main() {
     vec3 bitangent = cross(tangent, normal);
     mat3 TBN = mat3(tangent, bitangent, normal);
 
-    // Calculate occlusion
-    float occlusion = 0.0;
-    int validSamples = 0;
-    // A pixel covers more of a surface the further away it is, so the
-    // tolerance grows with the distance.
-    float bias = ssaoKernel.params.y * (1.0 + 0.5 * linearDepth);
-    for(int i = 0; i < SSAO_KERNEL_SIZE; i++) {
-        vec3 samplePos = viewPos + TBN * ssaoKernel.samples[i].xyz * radius;
+    // Half of the samples stay close by, for a hand on a hip or a boot on the
+    // ground. The others look for walls and overhangs.
+    float height = float(textureSize(samplerViewPos, 0).y);
+    float pixel = pixelSize(cam.projection, linearDepth, height);
+    vec3 origin = viewPos + normal * pixel;
+    float detail = min(radius, DETAIL_RADIUS);
+    vec2 occlusion = vec2(0.0);
+    vec2 validSamples = vec2(0.0);
+    for (int i = 0; i < SSAO_KERNEL_SIZE; i++) {
+        int scale = i & 1;
+        float reach = scale == 0 ? detail : radius;
+        // Spread evenly over the way, the kernel itself crowds at the start.
+        float far = (float(i / 2) + 0.5) / float(SSAO_KERNEL_SIZE / 2);
+        vec3 way = TBN * normalize(ssaoKernel.samples[i].xyz) * reach * far;
+        vec3 samplePos = origin + way;
 
         // Project sample to screen UV
         vec4 offset = cam.projection * vec4(samplePos, 1.0);
@@ -90,18 +102,19 @@ void main() {
         if (offset.x < 0.0 || offset.x > 1.0 || offset.y < 0.0 || offset.y > 1.0) {
             continue;
         }
-        validSamples++;
+        validSamples[scale] += 1.0;
 
         // The sample is hidden when what was drawn at its pixel is in front
-        // of it. Both depths are positive.
+        // of it. Both depths are positive. The tolerance grows with the way
+        // to the sample, since bumped normals tilt the hemisphere into the
+        // surface.
         float actualDepth = texture(samplerDepth, offset.xy).r;
-
-        float rangeCheck = 1.0 - smoothstep(0.0, radius,
-                                           abs(linearDepth - actualDepth));
-        if (actualDepth + bias < samplePos.z) {
-            occlusion += rangeCheck;
+        float tolerance = ssaoKernel.params.y + pixel + 0.1 * length(way);
+        if (actualDepth + tolerance < samplePos.z) {
+            occlusion[scale] += 1.0 - smoothstep(0.0, reach,
+                                                 abs(linearDepth - actualDepth));
         }
     }
-    occlusion = 1.0 - (occlusion / max(float(validSamples), 1.0));
-    outFragColor = pow(occlusion, ssaoKernel.params.z);
+    vec2 open = 1.0 - occlusion / max(validSamples, vec2(1.0));
+    outFragColor = pow(open.x * open.x * open.y, ssaoKernel.params.z);
 }

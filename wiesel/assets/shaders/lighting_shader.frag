@@ -175,6 +175,8 @@ void main() {
     } else {
         ambientOcclusion = 1.0f;
     }
+    // Some of it dims direct light too, or a strong lamp would wash it out.
+    float directOcclusion = mix(1.0, ambientOcclusion, 0.5);
     vec3 viewDir = viewDirection(cam.viewMatrix, cam.projection, cam.position, worldPos);
     LitSurface target = litSurface(normal, viewDir, albedo.rgb, matSpecular, matRoughness, matMetallic);
     vec3 diffuseColor = target.diffuse;
@@ -291,6 +293,7 @@ void main() {
         float pAmbient = light.base.ambient * atten;
         vec3 ambient = pAmbient * diffuseColor * ambientOcclusion;
         vec3 lit = reflectLight(target, light.base, toLight) * atten;
+        lit *= directOcclusion;
         pointResult += (ambient + lit) * light.base.color * light.base.density;
     }
 
@@ -329,6 +332,8 @@ void main() {
             }
         }
     }
+
+    shadow *= directOcclusion;
 
     vec3 sceneAmbient = ambientLight(normal, viewDir, diffuseColor, target.mirrored, matRoughness, matMetallic) * ambientOcclusion;
 

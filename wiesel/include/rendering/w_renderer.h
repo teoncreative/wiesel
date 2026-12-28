@@ -127,7 +127,7 @@ struct RendererOptions {
   // world units, the depth tolerance that keeps a surface from shading
   // itself, and the contrast of the result.
   Setting<float> ssao_radius = 1.5f;
-  Setting<float> ssao_bias = 0.01f;
+  Setting<float> ssao_bias = 0.002f;
   Setting<float> ssao_strength = 1.5f;
 
   // Effect parameters - push constants, updated every frame
@@ -300,7 +300,7 @@ class Renderer {
       const AttachmentTextureProps& props);
 
   void SetAttachmentTextureBuffer(std::shared_ptr<AttachmentTexture> texture,
-                                  void* buffer, size_t size_per_pixel);
+                                  const void* buffer, size_t size_per_pixel);
 
   std::shared_ptr<DescriptorSet> CreateMeshDescriptors(
       std::shared_ptr<Material> material);

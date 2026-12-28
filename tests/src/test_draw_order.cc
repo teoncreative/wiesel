@@ -10,6 +10,7 @@
 //
 
 #include "rendering/w_draw_order.h"
+#include "rendering/w_ssao_kernel.h"
 #include "w_test.h"
 
 using namespace wiesel;
@@ -45,4 +46,23 @@ WIESEL_TEST(EquallyFarMeshesKeepTheirOrder) {
   EXPECT_TRUE(order.draws == (std::vector<uint32_t>{0, 1, 2}));
   EXPECT_TRUE(order.runs.size() == 3);
   EXPECT_TRUE(OrderBackToFront({}).runs.empty());
+}
+
+WIESEL_TEST(SsaoLooksEvenlyInAllDirections) {
+  const auto directions = SsaoDirections();
+  for (size_t half : {0, 1}) {
+    glm::vec3 middle(0.0f);
+    for (size_t i = half; i < directions.size(); i += 2) {
+      const glm::vec3 way(directions[i]);
+      EXPECT_NEAR(glm::length(way), 1.0f, 1e-5f);
+      EXPECT_TRUE(way.z > 0.0f);
+      middle += way / static_cast<float>(directions.size() / 2);
+    }
+    // The middle of a half sphere is halfway up.
+    EXPECT_NEAR(middle.x, 0.0f, 0.06f);
+    EXPECT_NEAR(middle.y, 0.0f, 0.06f);
+    EXPECT_NEAR(middle.z, 0.5f, 0.01f);
+  }
+  EXPECT_TRUE(SsaoDirections() == directions);
+  EXPECT_TRUE(SsaoTurns() == SsaoTurns());
 }

@@ -26,7 +26,8 @@ void main() {
     float centerDepth = texture(samplerDepth, inUV).r;
     float sum = 0, wsum = 0;
     const float spatialSigma = 4.0;
-    float rangeSigma = max(0.05, 0.01 * centerDepth);
+    // Small enough to keep the shade of a hand on a hip off the hand.
+    float rangeSigma = max(0.01, 0.003 * centerDepth);
     for (int i = -6; i <= 6; i++) {
         #ifdef BLUR_VERTICAL
         vec2 off = vec2(0, texelSize.y * float(i));

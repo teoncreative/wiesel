@@ -197,7 +197,7 @@ static void DeserializeRenderOptions(const nlohmann::json& j,
   opts.ambient_intensity = ro.value("ambient_intensity", 0.3f);
   opts.ssao_enabled = ro.value("ssao_enabled", true);
   opts.ssao_radius = ro.value("ssao_radius", 1.5f);
-  opts.ssao_bias = ro.value("ssao_bias", 0.01f);
+  opts.ssao_bias = ro.value("ssao_bias", 0.002f);
   opts.ssao_strength = ro.value("ssao_strength", 1.5f);
   opts.ibl_enabled = ro.value("ibl_enabled", true);
   opts.exposure = ro.value("exposure", 1.0f);

@@ -16,6 +16,7 @@
 #include "rendering/features/w_debug_collider_feature.h"
 #include "rendering/w_acceleration_structure.h"
 #include "rendering/w_mesh_instance_batcher.h"
+#include "rendering/w_ssao_kernel.h"
 #include "rendering/w_mesh_render_utils.h"
 #include "rendering/w_perf_marker.h"
 #include "rendering/w_sampler.h"
@@ -25,7 +26,6 @@
 
 // clang-format off
 // Implementation macros must precede their includes
-#include <random>
 
 #define VMA_IMPLEMENTATION
 #include <vk_mem_alloc.h>
@@ -1155,7 +1155,7 @@ std::shared_ptr<AttachmentTexture> Renderer::CreateAttachmentTexture(
 }
 
 void Renderer::SetAttachmentTextureBuffer(
-    std::shared_ptr<AttachmentTexture> texture, void* buffer,
+    std::shared_ptr<AttachmentTexture> texture, const void* buffer,
     size_t sizePerPixel) {
   VkBuffer staging_buffer;
   VmaAllocation staging_alloc;
@@ -2624,30 +2624,11 @@ void Renderer::CreatePermanentResources() {
   // SSAO
   ssao_kernel_uniform_buffer_ = CreateUniformBuffer(
       "Renderer::ssao_kernel_uniform_buffer_", sizeof(SSAOKernelUniformData));
-  std::default_random_engine rnd_engine((unsigned)time(nullptr));
-  std::uniform_real_distribution<float> rnd_dist(0.0f, 1.0f);
-
-  // Sample kernel
-  for (uint32_t i = 0; i < WIESEL_SSAO_KERNEL_SIZE; ++i) {
-    glm::vec3 sample(rnd_dist(rnd_engine) * 2.0 - 1.0,
-                     rnd_dist(rnd_engine) * 2.0 - 1.0, rnd_dist(rnd_engine));
-    sample = glm::normalize(sample);
-    sample *= rnd_dist(rnd_engine);
-    float scale = float(i) / float(WIESEL_SSAO_KERNEL_SIZE);
-    scale = std::lerp(0.1f, 1.0f, scale * scale);
-    ssao_kernel_uniform_data_.samples[i] = glm::vec4(sample * scale, 0.0f);
-  }
+  std::ranges::copy(SsaoDirections(), ssao_kernel_uniform_data_.samples);
   memcpy(ssao_kernel_uniform_buffer_->data_, &ssao_kernel_uniform_data_,
          sizeof(ssao_kernel_uniform_data_));
 
-  // Random noise
-  std::vector<glm::vec4> noiseValues(WIESEL_SSAO_NOISE_DIM *
-                                     WIESEL_SSAO_NOISE_DIM);
-  for (uint32_t i = 0; i < static_cast<uint32_t>(noiseValues.size()); i++) {
-    noiseValues[i] = glm::vec4(rnd_dist(rnd_engine) * 2.0f - 1.0f,
-                               rnd_dist(rnd_engine) * 2.0f - 1.0f, 0.0f, 0.0f);
-  }
-  // Upload as texture
+  const auto turns = SsaoTurns();
   ssao_noise_ = CreateAttachmentTexture(
       AttachmentTextureProps{.width = WIESEL_SSAO_NOISE_DIM,
                              .height = WIESEL_SSAO_NOISE_DIM,
@@ -2655,7 +2636,7 @@ void Renderer::CreatePermanentResources() {
                              .image_format = VK_FORMAT_R32G32B32A32_SFLOAT,
                              .sampled = true,
                              .transfer_dest = true});
-  SetAttachmentTextureBuffer(ssao_noise_, noiseValues.data(),
+  SetAttachmentTextureBuffer(ssao_noise_, turns.data(),
                              sizeof(glm::vec4));
 
   // Entity pick staging buffer (4 bytes for one float)
