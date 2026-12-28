@@ -116,6 +116,8 @@ struct RendererOptions {
   Setting<bool> rt_shadows_enabled = true;
   // Effects with a lights module light up what is around them.
   Setting<bool> particle_lights_enabled = true;
+  // Fog in the air, for scenes that have any: 0 is off, 1 low, 2 high.
+  Setting<int> fog_quality = 2;
 
   // Requires pipeline recreation
   Setting<bool> wireframe_enabled = false;

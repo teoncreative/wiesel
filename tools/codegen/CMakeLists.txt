@@ -16,6 +16,7 @@ set(WIESEL_REFLECT_HEADERS
         ${PARENT_DIR}/wiesel/include/rendering/w_sprite.h
         ${PARENT_DIR}/wiesel/include/rendering/w_camera.h
         ${PARENT_DIR}/wiesel/include/scene/w_lights.h
+        ${PARENT_DIR}/wiesel/include/scene/w_fog.h
         ${PARENT_DIR}/wiesel/include/particles/w_particle_component.h
         ${PARENT_DIR}/wiesel/include/particles/w_line_renderer.h
 )

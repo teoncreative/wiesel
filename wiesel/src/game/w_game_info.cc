@@ -188,6 +188,7 @@ static void SerializeRenderOptions(nlohmann::json& j,
       {"texture_quality", opts.texture_quality},
       {"render_scale", opts.render_scale},
       {"lod_pixel_error", opts.lod_pixel_error},
+      {"fog_quality", opts.fog_quality},
   };
 }
 
@@ -240,6 +241,7 @@ static void DeserializeRenderOptions(const nlohmann::json& j,
   opts.texture_quality = ro.value("texture_quality", 0);
   opts.render_scale = ro.value("render_scale", 1.0f);
   opts.lod_pixel_error = ro.value("lod_pixel_error", 1.0f);
+  opts.fog_quality = ro.value("fog_quality", 2);
 }
 
 // --- Input settings serialization ---

@@ -33,6 +33,15 @@ namespace WieselEngine
             }
         }
 
+        /// <summary>
+        /// The fog in its air. Without a density there is none. For fog in one
+        /// place see <see cref="FogVolumeComponent"/>.
+        /// </summary>
+        public SceneFog Fog
+        {
+            get { return new SceneFog(scenePtr); }
+        }
+
         public Entity CreateEntity(string name)
         {
             return Internals.Scene_CreateEntity(scenePtr, name);

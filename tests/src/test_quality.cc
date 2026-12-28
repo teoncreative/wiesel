@@ -25,6 +25,7 @@ WIESEL_TEST(PresetsGetMoreExpensive) {
     EXPECT_TRUE(options.render_scale >= previous.render_scale);
     EXPECT_TRUE(options.lod_pixel_error < previous.lod_pixel_error);
     EXPECT_TRUE(options.texture_quality <= previous.texture_quality);
+    EXPECT_TRUE(options.fog_quality >= previous.fog_quality);
     EXPECT_TRUE(options.shadow_map_resolution >=
                 previous.shadow_map_resolution);
     previous = options;

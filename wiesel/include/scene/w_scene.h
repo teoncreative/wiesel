@@ -22,6 +22,7 @@
 #include "physics/w_physics_world.h"
 #include "rendering/w_camera.h"
 #include "rendering/w_skybox.h"
+#include "scene/w_fog.h"
 #include "systems/w_system.h"
 #include "ui/w_ui_event_system.h"
 #include "w_pch.h"
@@ -117,6 +118,11 @@ class Scene {
 
   std::shared_ptr<Skybox> GetSkybox();
   void EnsureDefaultSkybox();
+
+  // The fog in its air. Volumes of it are components.
+  SceneFog& GetFog() { return fog_; }
+
+  const SceneFog& GetFog() const { return fog_; }
 
   bool HasCustomSkybox() const { return skybox_ != nullptr; }
 
@@ -288,6 +294,7 @@ class Scene {
   std::shared_ptr<Skybox> skybox_;
   std::shared_ptr<Skybox> default_skybox_;
   AssetHandle skybox_asset_;
+  SceneFog fog_;
   AssetHandle cursor_set_asset_;
   bool keep_assets_loaded_ =
       false;  // If true, assets are never unloaded on scene switch

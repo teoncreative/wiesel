@@ -23,6 +23,7 @@
 #include "rendering/features/w_canvas_feature.h"
 #include "rendering/features/w_composite_feature.h"
 #include "rendering/features/w_debug_collider_feature.h"
+#include "rendering/features/w_fog_feature.h"
 #include "rendering/features/w_fxaa_feature.h"
 #include "rendering/features/w_geometry_feature.h"
 #include "rendering/features/w_grid_feature.h"
@@ -414,6 +415,7 @@ void SceneManager::CreateDefaultPipeline() {
   default_pipeline_->AddFeature<IBLFeature>(renderer);
   default_pipeline_->AddFeature<LightingFeature>(renderer);
   default_pipeline_->AddFeature<ReflectionFeature>(renderer);
+  default_pipeline_->AddFeature<FogFeature>(renderer);
   default_pipeline_->AddFeature<TransparencyFeature>(renderer);
   default_pipeline_->AddFeature<ParticleFeature>(renderer);
   default_pipeline_->AddFeature<GridFeature>(renderer);

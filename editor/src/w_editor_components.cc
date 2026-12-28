@@ -31,6 +31,7 @@
 #include "mono_wrappers.h"
 #include "networking/w_replication_types.h"
 #include "particles/w_line_renderer.h"
+#include "scene/w_fog.h"
 #include "particles/w_particle_component.h"
 #include "physics/w_character_controller.h"
 #include "physics/w_collider.h"
@@ -1755,6 +1756,35 @@ void RenderAddComponentImGui_LineRendererComponent(Entity entity) {
   }
 }
 
+void RenderComponentImGui(FogVolumeComponent& component, Entity entity) {
+  bool visible = true;
+  if (!editor::ui::section::ClosableTreeNode("Fog Volume", &visible)) {
+    if (!visible) {
+      entity.RemoveComponent<FogVolumeComponent>();
+      visible = true;
+    }
+    return;
+  }
+
+  ImGui::Checkbox(PrefixLabel("Enabled").c_str(), &component.enabled);
+  ImGui::DragFloat3(PrefixLabel("Size").c_str(), &component.size.x, 0.05f, 0.0f,
+                    10000.0f);
+  ImGui::ColorEdit3(PrefixLabel("Color").c_str(), &component.color.x);
+  ImGui::DragFloat(PrefixLabel("Density").c_str(), &component.density, 0.005f,
+                   0.0f, 10.0f);
+  ImGui::DragFloat(PrefixLabel("Edge Softness").c_str(),
+                   &component.edge_softness, 0.05f, 0.0f, 1000.0f);
+  ImGui::SetItemTooltip("Meters from the sides inwards to its full density.");
+  ImGui::TreePop();
+}
+
+void RenderAddComponentImGui_FogVolumeComponent(Entity entity) {
+  if (ImGui::MenuItem("Fog Volume") &&
+      !entity.HasComponent<FogVolumeComponent>()) {
+    entity.AddComponent<FogVolumeComponent>();
+  }
+}
+
 void RenderComponentImGui(BillboardTextComponent& component, Entity entity) {
   bool visible = true;
   if (!editor::ui::section::ClosableTreeNode("Billboard Text", &visible)) {
@@ -2071,6 +2101,10 @@ void InitializeEditorComponents() {
   ComponentUiRegistry::Register<LineRendererComponent>(
       "Line Renderer", "Rendering", RenderComponentImGui,
       RenderAddComponentImGui_LineRendererComponent, nullptr, ICON_LC_SPLINE,
+      35);
+  ComponentUiRegistry::Register<FogVolumeComponent>(
+      "Fog Volume", "Rendering", RenderComponentImGui,
+      RenderAddComponentImGui_FogVolumeComponent, nullptr, ICON_LC_CLOUD_FOG,
       35);
   ComponentUiRegistry::Register<ReverbZoneComponent>(
       "Reverb Zone", "Audio", RenderComponentImGui,

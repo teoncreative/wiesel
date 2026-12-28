@@ -21,6 +21,7 @@
 #include "mono_wrappers.h"
 #include "networking/w_replication_types.h"
 #include "particles/w_line_renderer.h"
+#include "scene/w_fog.h"
 #include "particles/w_particle_component.h"
 #include "physics/w_character_controller.h"
 #include "physics/w_collider.h"
@@ -1132,6 +1133,7 @@ void ScriptManager::LoadCoreDll() {
   particle_emitter_class_ = mono_class_from_name(
       core_assembly_image_, "WieselEngine", "ParticleEmitterComponent");
   line_renderer_class_ = GetCoreClass("LineRendererComponent");
+  fog_volume_class_ = GetCoreClass("FogVolumeComponent");
   bone_attachment_class_ = GetCoreClass("BoneAttachmentComponent");
   mesh_renderer_class_ = GetCoreClass("MeshRendererComponent");
   skinned_mesh_renderer_class_ = GetCoreClass("SkinnedMeshRendererComponent");
@@ -1466,6 +1468,11 @@ void ScriptManager::RegisterComponents() {
   if (line_renderer_class_) {
     RegisterComponent<LineRendererComponent>(
         "LineRendererComponent", &ScriptManager::line_renderer_class_);
+  }
+
+  if (fog_volume_class_) {
+    RegisterComponent<FogVolumeComponent>("FogVolumeComponent",
+                                          &ScriptManager::fog_volume_class_);
   }
 
   if (mesh_renderer_class_) {

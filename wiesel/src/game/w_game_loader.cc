@@ -287,6 +287,7 @@ void GameLoader::ApplyRenderOptions(const GameInfo& info) {
   settings.texture_quality = opts.texture_quality;
   settings.render_scale = opts.render_scale;
   settings.lod_pixel_error = opts.lod_pixel_error;
+  settings.fog_quality = opts.fog_quality;
 }
 
 void GameLoader::CaptureRenderOptions(RenderOptionsSerialized& out_opts) {
@@ -334,6 +335,7 @@ void GameLoader::CaptureRenderOptions(RenderOptionsSerialized& out_opts) {
   out_opts.texture_quality = settings.texture_quality;
   out_opts.render_scale = settings.render_scale;
   out_opts.lod_pixel_error = settings.lod_pixel_error;
+  out_opts.fog_quality = settings.fog_quality;
 }
 
 void GameLoader::ApplyInputSettings(const GameInfo& info) {

@@ -61,7 +61,7 @@ Wiesel is a C++ game engine with Vulkan rendering, Jolt Physics, and C# scriptin
 
 Deferred rendering with a render graph (`w_rendergraph.h`). Render features (`w_render_feature.h`) are pluggable components that register passes on the graph:
 
-Geometry -> SSAO -> Lighting -> IBL -> Reflections (optional) -> Transparency -> Particles -> Composite -> Toon (optional) -> TAA -> Bloom -> Motion Blur -> Tone Map -> FXAA -> Canvas/Sprites -> Debug
+Geometry -> SSAO -> Lighting -> IBL -> Reflections (optional) -> Fog (optional) -> Transparency -> Particles -> Composite -> Toon (optional) -> TAA -> Bloom -> Motion Blur -> Tone Map -> FXAA -> Canvas/Sprites -> Debug
 
 Each feature implements `SetupResources()` and `AddPasses()`. Features register outputs by well-known string names (e.g. "GBuffer", "Lighting", "PipelineOutput") that downstream features look up via `RenderResourceRegistry`.
 
@@ -154,6 +154,7 @@ Which server and which queues a game has is `GameInfo::matchmaking` (`networking
 - Normals are carried by `InstanceData.normalMatrix`, the inverse transpose of the model matrix (`math::NormalMatrix`), never by the model matrix itself
 - Transparent meshes are drawn from far to near (`BlendedMeshDraws`), opaque ones grouped by mesh and material in no particular order (`MeshInstanceBatcher`)
 - Screen space reflections (`ReflectionFeature`, `RendererOptions::reflections_enabled`, off by default) replace the sky a smooth surface mirrors where the mirrored ray hits something on the screen. `ambient.glsl` holds what lighting and reflections both know about the light around a surface
+- Fog in the air (`FogFeature`, `scene/w_fog.h`) is `SceneFog`, a layer below a height that is saved with the scene (`Scene.Fog` in scripts), plus boxes of it (`FogVolumeComponent`). `fog_march.frag` follows a ray per pixel through the fog alone, at the size and with the steps of `RendererOptions::fog_quality`, and ends at the surface, so nothing standing in it gets a line. It takes the sun with its cascades and the point lights of the cells it passes; ray traced shadows do not reach it. It lies over the lit scene and under transparent meshes, particles and sprites
 - Bloom picks pixels by brightness, or with `RendererOptions::bloom_selective` only what asks for it. A surface shader sets `Surface.glow`; particle effects (`ParticleRendererModule::glow`, also for their trails and script trails) and line renderers (`LineRendererComponent::glow`) ask by a setting. Opaque meshes keep their glow in the alpha of the normal buffer. The transparency and particle passes write a second target each ("TransparencyGlow", "ParticleGlow"), only while `RendererOptions::SelectiveBloom()` holds, through their fragment shaders compiled with `USE_GLOW_TARGET`
 - std140: never use `float arr[N]` (element stride rounds to vec4). `GLM_FORCE_DEFAULT_ALIGNED_GENTYPES` is enabled so `glm::mat3` = 48 bytes, matching std140 layout
 

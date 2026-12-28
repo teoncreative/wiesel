@@ -55,6 +55,8 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
   RGResource reflection_out = registry.Has("ReflectionOut")
                                   ? registry.Get("ReflectionOut")
                                   : RGResource{};
+  RGResource fog_out =
+      registry.Has("FogOut") ? registry.Get("FogOut") : RGResource{};
   RGResource transparency_out = registry.Has("TransparencyOut")
                                     ? registry.Get("TransparencyOut")
                                     : RGResource{};
@@ -66,12 +68,13 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
 
   auto pipeline = pipeline_;
   bool has_reflection = reflection_out.IsValid();
+  bool has_fog = fog_out.IsValid();
   bool has_transparency = transparency_out.IsValid();
   bool has_particles = particle_out.IsValid();
   bool has_grid = grid_out.IsValid();
   uint32_t composite =
       graph.AddPass("Composite", [pipeline, pool, renderer, has_reflection,
-                                  has_transparency, has_particles,
+                                  has_fog, has_transparency, has_particles,
                                   has_grid](VkCommandBuffer) {
         pipeline->Bind();
         if (renderer->options().only_ssao) {
@@ -83,6 +86,10 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
           if (has_reflection) {
             renderer->DrawFullscreen(
                 pipeline, {pool->GetDescriptor("reflection.output")});
+          }
+          if (has_fog) {
+            renderer->DrawFullscreen(pipeline,
+                                     {pool->GetDescriptor("fog.output")});
           }
           if (has_grid) {
             renderer->DrawFullscreen(pipeline,
@@ -103,6 +110,9 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
   graph.PassReadsTexture(composite, lighting_out);
   if (reflection_out.IsValid()) {
     graph.PassReadsTexture(composite, reflection_out);
+  }
+  if (fog_out.IsValid()) {
+    graph.PassReadsTexture(composite, fog_out);
   }
   if (grid_out.IsValid()) {
     graph.PassReadsTexture(composite, grid_out);

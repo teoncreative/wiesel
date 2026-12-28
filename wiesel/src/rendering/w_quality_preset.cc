@@ -22,6 +22,7 @@ struct PresetValues {
   int texture_quality;
   int shadow_map_resolution;
   int anisotropic_filtering;
+  int fog_quality;
   AntiAliasingMode aa_mode;
   bool ssao;
   bool reflections;
@@ -31,12 +32,12 @@ struct PresetValues {
 
 // From Low to Ultra.
 constexpr PresetValues kPresets[] = {
-    {0.7f, 4.0f, 2, 1024, 2, AntiAliasingMode::FXAA, false, false, false,
+    {0.7f, 4.0f, 2, 1024, 2, 0, AntiAliasingMode::FXAA, false, false, false,
      false},
-    {0.85f, 2.0f, 1, 2048, 4, AntiAliasingMode::FXAA, false, false, true,
+    {0.85f, 2.0f, 1, 2048, 4, 1, AntiAliasingMode::FXAA, false, false, true,
      false},
-    {1.0f, 1.0f, 0, 2048, 8, AntiAliasingMode::TAA, true, true, true, false},
-    {1.0f, 0.5f, 0, 4096, 16, AntiAliasingMode::TAA, true, true, true, true},
+    {1.0f, 1.0f, 0, 2048, 8, 2, AntiAliasingMode::TAA, true, true, true, false},
+    {1.0f, 0.5f, 0, 4096, 16, 2, AntiAliasingMode::TAA, true, true, true, true},
 };
 
 constexpr uint64_t kGigabyte = 1024ull * 1024 * 1024;
@@ -53,6 +54,7 @@ void ApplyQualityPreset(RendererOptions& options, QualityPreset preset) {
   options.shadows_enabled = true;
   options.shadow_map_resolution = values.shadow_map_resolution;
   options.anisotropic_filtering = values.anisotropic_filtering;
+  options.fog_quality = values.fog_quality;
   options.aa_mode = values.aa_mode;
   options.ssao_enabled = values.ssao;
   options.reflections_enabled = values.reflections;

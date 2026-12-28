@@ -25,6 +25,7 @@
 #include "networking/w_network_scene_manager.h"
 #include "networking/w_replication_types.h"
 #include "particles/w_line_renderer.h"
+#include "scene/w_fog.h"
 #include "particles/w_particle_component.h"
 #include "particles/w_particle_emitter.h"
 #include "physics/w_character_controller.h"
@@ -658,6 +659,58 @@ void Internals_Scene_SetSkybox(uint64_t scene_ptr, MonoString* v) {
   Scene* scene = reinterpret_cast<Scene*>(scene_ptr);
   if (scene->GetSkyboxAsset() != handle) {
     scene->SetSkyboxAsset(handle);
+  }
+}
+
+// The numbers of a scene's fog by the index SceneFog.cs passes.
+static float* SceneFogNumber(uint64_t scene_ptr, int index) {
+  if (scene_ptr == 0) {
+    return nullptr;
+  }
+  SceneFog& fog = reinterpret_cast<Scene*>(scene_ptr)->GetFog();
+  float* numbers[] = {&fog.density,    &fog.height,         &fog.softness,
+                      &fog.noise_size, &fog.noise_strength, &fog.max_opacity};
+  return index >= 0 && index < static_cast<int>(std::size(numbers))
+             ? numbers[index]
+             : nullptr;
+}
+
+// 0 is its color, 1 its drift.
+static glm::vec3* SceneFogVector(uint64_t scene_ptr, int index) {
+  if (scene_ptr == 0) {
+    return nullptr;
+  }
+  SceneFog& fog = reinterpret_cast<Scene*>(scene_ptr)->GetFog();
+  return index == 0 ? &fog.color : &fog.drift;
+}
+
+static void ReadVector(const glm::vec3* from, float* x, float* y, float* z) {
+  const glm::vec3 value = from ? *from : glm::vec3(0.0f);
+  *x = value.x;
+  *y = value.y;
+  *z = value.z;
+}
+
+float Internals_Scene_GetFogNumber(uint64_t scene_ptr, int index) {
+  const float* number = SceneFogNumber(scene_ptr, index);
+  return number ? *number : 0.0f;
+}
+
+void Internals_Scene_SetFogNumber(uint64_t scene_ptr, int index, float v) {
+  if (float* number = SceneFogNumber(scene_ptr, index)) {
+    *number = v;
+  }
+}
+
+void Internals_Scene_GetFogVector(uint64_t scene_ptr, int index, float* x,
+                                  float* y, float* z) {
+  ReadVector(SceneFogVector(scene_ptr, index), x, y, z);
+}
+
+void Internals_Scene_SetFogVector(uint64_t scene_ptr, int index, float x,
+                                  float y, float z) {
+  if (glm::vec3* vector = SceneFogVector(scene_ptr, index)) {
+    *vector = {x, y, z};
   }
 }
 
@@ -1401,6 +1454,48 @@ bool Internals_Entity_GetModelNodePose(uint64_t sp, uint64_t eid,
 }
 
 // --- Line renderer bindings ---
+
+#define GET_FOG_VOLUME_OR_RETURN(scene_ptr, entity_id, retval) \
+  VALIDATE_SCENE_OR_RETURN(scene_ptr, entity_id, retval);      \
+  if (!scene->HasComponent<FogVolumeComponent>(handle))        \
+    return retval;                                             \
+  auto& volume = scene->GetComponent<FogVolumeComponent>(handle)
+
+bool Internals_FogVolume_GetEnabled(uint64_t sp, uint64_t eid) {
+  GET_FOG_VOLUME_OR_RETURN(sp, eid, false);
+  return volume.enabled;
+}
+
+void Internals_FogVolume_SetEnabled(uint64_t sp, uint64_t eid, bool v) {
+  GET_FOG_VOLUME_OR_RETURN(sp, eid, );
+  volume.enabled = v;
+}
+
+// 0 is its density, 1 how soft its edges are.
+float Internals_FogVolume_GetNumber(uint64_t sp, uint64_t eid, int index) {
+  GET_FOG_VOLUME_OR_RETURN(sp, eid, 0.0f);
+  return index == 0 ? volume.density : volume.edge_softness;
+}
+
+void Internals_FogVolume_SetNumber(uint64_t sp, uint64_t eid, int index,
+                                   float v) {
+  GET_FOG_VOLUME_OR_RETURN(sp, eid, );
+  (index == 0 ? volume.density : volume.edge_softness) = v;
+}
+
+// 0 is its size, 1 its color.
+void Internals_FogVolume_GetVector(uint64_t sp, uint64_t eid, int index,
+                                   float* x, float* y, float* z) {
+  ReadVector(nullptr, x, y, z);
+  GET_FOG_VOLUME_OR_RETURN(sp, eid, );
+  ReadVector(index == 0 ? &volume.size : &volume.color, x, y, z);
+}
+
+void Internals_FogVolume_SetVector(uint64_t sp, uint64_t eid, int index,
+                                   float x, float y, float z) {
+  GET_FOG_VOLUME_OR_RETURN(sp, eid, );
+  (index == 0 ? volume.size : volume.color) = {x, y, z};
+}
 
 #define GET_LINE_OR_RETURN(sp, eid, retval)                \
   VALIDATE_SCENE_OR_RETURN(sp, eid, retval);               \
@@ -3995,6 +4090,14 @@ void Internals_Settings_SetLodPixelError(float value) {
   RenderOptions().lod_pixel_error = std::max(value, 0.0f);
 }
 
+int Internals_Settings_GetFog() {
+  return RenderOptions().fog_quality;
+}
+
+void Internals_Settings_SetFog(int value) {
+  RenderOptions().fog_quality = glm::clamp(value, 0, 2);
+}
+
 int Internals_Settings_GetFrameLimit() {
   return static_cast<int>(Engine::app().GetMaxFPS());
 }
@@ -4838,6 +4941,16 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(MeshRenderer_SetMesh);
   WIESEL_ADD_INTERNAL_CALL(LineRenderer_GetFlag);
   WIESEL_ADD_INTERNAL_CALL(LineRenderer_SetFlag);
+  WIESEL_ADD_INTERNAL_CALL(Scene_GetFogNumber);
+  WIESEL_ADD_INTERNAL_CALL(Scene_SetFogNumber);
+  WIESEL_ADD_INTERNAL_CALL(Scene_GetFogVector);
+  WIESEL_ADD_INTERNAL_CALL(Scene_SetFogVector);
+  WIESEL_ADD_INTERNAL_CALL(FogVolume_GetEnabled);
+  WIESEL_ADD_INTERNAL_CALL(FogVolume_SetEnabled);
+  WIESEL_ADD_INTERNAL_CALL(FogVolume_GetNumber);
+  WIESEL_ADD_INTERNAL_CALL(FogVolume_SetNumber);
+  WIESEL_ADD_INTERNAL_CALL(FogVolume_GetVector);
+  WIESEL_ADD_INTERNAL_CALL(FogVolume_SetVector);
   WIESEL_ADD_INTERNAL_CALL(LineRenderer_GetWidth);
   WIESEL_ADD_INTERNAL_CALL(LineRenderer_SetWidth);
   WIESEL_ADD_INTERNAL_CALL(LineRenderer_GetGlow);
@@ -5000,6 +5113,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Settings_SetRenderScale);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetLodPixelError);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetLodPixelError);
+  WIESEL_ADD_INTERNAL_CALL(Settings_GetFog);
+  WIESEL_ADD_INTERNAL_CALL(Settings_SetFog);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetFrameLimit);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetFrameLimit);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetWindowMode);

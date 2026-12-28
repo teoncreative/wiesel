@@ -58,6 +58,7 @@ struct RenderOptionsSerialized {
   int texture_quality = 0;  // mip bias: 0=Full, 1=Half, 2=Quarter, 3=Eighth
   float render_scale = 1.0f;
   float lod_pixel_error = 1.0f;
+  int fog_quality = 2;  // 0=Off, 1=Low, 2=High
 };
 
 // Input action: a named action mapped to keyboard keys and/or gamepad buttons

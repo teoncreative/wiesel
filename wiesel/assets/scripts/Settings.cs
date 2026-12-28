@@ -5,6 +5,8 @@ namespace WieselEngine
     /// <summary>Fullscreen covers the screen at its own resolution.</summary>
     public enum WindowMode { Windowed = 0, Fullscreen = 1 }
 
+    public enum FogQuality { Off = 0, Low = 1, High = 2 }
+
     public enum QualityPreset { Low = 0, Medium = 1, High = 2, Ultra = 3 }
 
     /// <summary>
@@ -17,7 +19,7 @@ namespace WieselEngine
         /// <summary>
         /// Sets every setting that trades looks for speed: RenderScale,
         /// LodPixelError, TextureQuality, Shadows, ShadowQuality, RTShadows,
-        /// AnisotropicFiltering, AAMode, SSAO, Reflections, ParticleLights.
+        /// AnisotropicFiltering, AAMode, SSAO, Reflections, ParticleLights, Fog.
         /// All of them can be changed afterwards.
         /// </summary>
         public static void ApplyPreset(QualityPreset preset)
@@ -83,6 +85,13 @@ namespace WieselEngine
         {
             get { return Internals.Settings_GetParticleLights(); }
             set { Internals.Settings_SetParticleLights(value); }
+        }
+
+        /// <summary>Fog in the air, for scenes that have any.</summary>
+        public static FogQuality Fog
+        {
+            get { return (FogQuality)Internals.Settings_GetFog(); }
+            set { Internals.Settings_SetFog((int)value); }
         }
 
         public static bool Bloom

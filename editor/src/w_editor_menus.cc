@@ -283,6 +283,32 @@ void EditorLayer::RenderProjectSettingsPopup() {
         }
       }
 
+      ImGui::SeparatorText("Fog");
+      {
+        SceneFog& fog = scene()->GetFog();
+        const SceneFog before = fog;
+        ImGui::DragFloat(PrefixLabel("Density").c_str(), &fog.density, 0.005f,
+                         0.0f, 10.0f);
+        ImGui::SetItemTooltip("Per meter. 0 is no fog.");
+        ImGui::ColorEdit3(PrefixLabel("Color").c_str(), &fog.color.x);
+        ImGui::DragFloat(PrefixLabel("Height").c_str(), &fog.height, 0.05f);
+        ImGui::SetItemTooltip(
+            "Where it ends at the top. It has no lower end, so it is thickest "
+            "where the ground is lowest.");
+        ImGui::DragFloat(PrefixLabel("Softness").c_str(), &fog.softness, 0.05f,
+                         0.0f, 1000.0f);
+        ImGui::DragFloat(PrefixLabel("Noise Size").c_str(), &fog.noise_size,
+                         0.05f, 0.1f, 1000.0f);
+        ImGui::SliderFloat(PrefixLabel("Noise Strength").c_str(),
+                           &fog.noise_strength, 0.0f, 1.0f);
+        ImGui::DragFloat3(PrefixLabel("Drift").c_str(), &fog.drift.x, 0.01f);
+        ImGui::SliderFloat(PrefixLabel("Max Opacity").c_str(), &fog.max_opacity,
+                           0.0f, 1.0f);
+        if (fog != before) {
+          scene_dirty_ = true;
+        }
+      }
+
       ImGui::SeparatorText("Cursor");
       {
         AssetHandle cursor_handle = scene()->GetCursorSetAsset();
@@ -449,6 +475,14 @@ void EditorLayer::RenderProjectSettingsPopup() {
       ImGui::SetItemTooltip(
           "Size of the scene in the game view relative to the screen. The UI "
           "keeps its size.");
+      {
+        const char* fog_labels[] = {"Off", "Low", "High"};
+        int fog_quality = settings.fog_quality;
+        if (ImGui::Combo(PrefixLabel("Fog").c_str(), &fog_quality, fog_labels,
+                         IM_ARRAYSIZE(fog_labels))) {
+          settings.fog_quality = fog_quality;
+        }
+      }
       ImGui::SliderFloat(PrefixLabel("LOD Pixel Error").c_str(),
                          &settings.lod_pixel_error, 0.0f, 8.0f, "%.1f");
       ImGui::SetItemTooltip(

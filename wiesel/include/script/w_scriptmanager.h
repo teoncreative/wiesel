@@ -458,6 +458,7 @@ class ScriptManager {
   MonoClass* billboard_text_class_ = nullptr;
   MonoClass* particle_emitter_class_ = nullptr;
   MonoClass* line_renderer_class_ = nullptr;
+  MonoClass* fog_volume_class_ = nullptr;
   MonoClass* bone_attachment_class_ = nullptr;
   MonoClass* mesh_renderer_class_ = nullptr;
   MonoClass* skinned_mesh_renderer_class_ = nullptr;

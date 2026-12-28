@@ -591,6 +591,30 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Scene_SetSkybox(ulong scenePtr, string handle);
 
+        // index: see SceneFog.cs and FogVolumeComponent.cs
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Scene_GetFogNumber(ulong scenePtr, int index);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Scene_SetFogNumber(ulong scenePtr, int index, float v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Scene_GetFogVector(ulong scenePtr, int index, out float x, out float y, out float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Scene_SetFogVector(ulong scenePtr, int index, float x, float y, float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool FogVolume_GetEnabled(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void FogVolume_SetEnabled(ulong scenePtr, ulong entityId, bool v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float FogVolume_GetNumber(ulong scenePtr, ulong entityId, int index);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void FogVolume_SetNumber(ulong scenePtr, ulong entityId, int index, float v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void FogVolume_GetVector(ulong scenePtr, ulong entityId, int index,
+            out float x, out float y, out float z);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void FogVolume_SetVector(ulong scenePtr, ulong entityId, int index,
+            float x, float y, float z);
+
         // CameraComponent
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern int Camera_GetProjectionMode(ulong scenePtr, ulong entityId);
@@ -1176,6 +1200,10 @@ namespace WieselEngine
         public static extern float Settings_GetLodPixelError();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetLodPixelError(float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Settings_GetFog();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Settings_SetFog(int value);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern int Settings_GetFrameLimit();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

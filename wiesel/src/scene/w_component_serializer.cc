@@ -20,7 +20,7 @@
 //   RectangleTransform, Canvas, CanvasScaler,
 //   AudioSource, ReverbZone, Interactable,
 //   Navigable, SpriteRenderer, MeshRenderer, SkinnedMeshRenderer, Animator,
-//   ParticleEmitter, LineRenderer
+//   ParticleEmitter, LineRenderer, FogVolume
 //
 
 #include "scene/w_component_serializer.h"
@@ -34,6 +34,7 @@
 #include "mono_wrappers.h"
 #include "networking/w_replication_types.h"
 #include "particles/w_line_renderer.h"
+#include "scene/w_fog.h"
 #include "particles/w_particle_component.h"
 #include "particles/w_particle_serializer.h"
 #include "physics/w_character_controller.h"
@@ -927,6 +928,24 @@ void InitializeComponentSerializers() {
             }
           }
         }
+      });
+
+  ComponentRegistry::Register<FogVolumeComponent>(
+      "FogVolume",
+      [](FogVolumeComponent& fog, Entity& /*entity*/) -> json {
+        return {{"enabled", fog.enabled},
+                {"size", SerializeUtil::Vec3(fog.size)},
+                {"color", SerializeUtil::Vec3(fog.color)},
+                {"density", fog.density},
+                {"edge_softness", fog.edge_softness}};
+      },
+      [](FogVolumeComponent& fog, const json& fj, Entity& /*entity*/,
+         Scene* /*scene*/) {
+        fog.enabled = fj.value("enabled", true);
+        fog.size = SerializeUtil::Vec3(fj.value("size", json()), fog.size);
+        fog.color = SerializeUtil::Vec3(fj.value("color", json()), fog.color);
+        fog.density = fj.value("density", fog.density);
+        fog.edge_softness = fj.value("edge_softness", fog.edge_softness);
       });
 
   ComponentRegistry::Register<BillboardTextComponent>(

@@ -11,6 +11,7 @@
 #include "scene/w_scene_serializer.h"
 
 #include "scene/w_component_registry.h"
+#include "scene/w_component_serializer.h"
 #include "scene/w_entity.h"
 #include "scene/w_entity_serializer.h"
 #include "util/w_json_cache.h"
@@ -42,6 +43,16 @@ std::string SerializeToString(Scene& scene) {
   // Scene-level properties
   if (scene.GetSkyboxAsset().IsValid()) {
     root["skybox"] = scene.GetSkyboxAsset().ToString();
+  }
+  if (const SceneFog& fog = scene.GetFog(); fog != SceneFog{}) {
+    root["fog"] = {{"color", SerializeUtil::Vec3(fog.color)},
+                   {"density", fog.density},
+                   {"height", fog.height},
+                   {"softness", fog.softness},
+                   {"noise_size", fog.noise_size},
+                   {"noise_strength", fog.noise_strength},
+                   {"drift", SerializeUtil::Vec3(fog.drift)},
+                   {"max_opacity", fog.max_opacity}};
   }
   if (scene.GetCursorSetAsset().IsValid()) {
     root["cursor_set"] = scene.GetCursorSetAsset().ToString();
@@ -145,6 +156,21 @@ bool Deserialize(Scene& scene, const nlohmann::json& root) {
       scene.RequestAsset(h);
       scene.SetSkyboxAsset(h);
     }
+  }
+  scene.GetFog() = {};
+  if (root.contains("fog") && root["fog"].is_object()) {
+    const nlohmann::json& saved = root["fog"];
+    SceneFog& fog = scene.GetFog();
+    fog.color = SerializeUtil::Vec3(saved.value("color", nlohmann::json()),
+                                    fog.color);
+    fog.density = saved.value("density", fog.density);
+    fog.height = saved.value("height", fog.height);
+    fog.softness = saved.value("softness", fog.softness);
+    fog.noise_size = saved.value("noise_size", fog.noise_size);
+    fog.noise_strength = saved.value("noise_strength", fog.noise_strength);
+    fog.drift = SerializeUtil::Vec3(saved.value("drift", nlohmann::json()),
+                                    fog.drift);
+    fog.max_opacity = saved.value("max_opacity", fog.max_opacity);
   }
   if (root.contains("cursor_set") && root["cursor_set"].is_string()) {
     std::string s = root["cursor_set"].get<std::string>();

@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "particles/w_line_renderer.h"
+#include "scene/w_fog.h"
 #include "particles/w_particle_component.h"
 #include "scene/w_components.h"
 #include "scene/w_lights.h"
@@ -119,6 +120,18 @@ void InstallBuiltinEntityFactories() {
           [](Scene& s) {
             Entity e = s.CreateEntity("Line");
             e.AddComponent<LineRendererComponent>();
+            return e;
+          },
+  });
+
+  EntityFactoryRegistry::Register({
+      .label = "Fog Volume",
+      .group = "",
+      .icon = ICON_LC_CLOUD_FOG,
+      .create =
+          [](Scene& s) {
+            Entity e = s.CreateEntity("Fog");
+            e.AddComponent<FogVolumeComponent>();
             return e;
           },
   });
