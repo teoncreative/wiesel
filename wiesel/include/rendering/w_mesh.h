@@ -23,6 +23,7 @@
 #include "rendering/w_buffer.h"
 #include "rendering/w_descriptor.h"
 #include "rendering/w_material.h"
+#include "rendering/w_mesh_lod.h"
 #include "rendering/w_texture.h"
 #include "util/w_logger.h"
 #include "w_pch.h"
@@ -39,8 +40,20 @@ struct Mesh {
   void Deallocate();
   void ComputeBounds();
 
+  // The triangles to draw for a level, see SelectLod.
+  MeshLod GetLod(uint32_t level) const {
+    return level == 0
+               ? MeshLod{0, static_cast<uint32_t>(indices.size()), 0.0f}
+               : lods[level - 1];
+  }
+
   std::vector<Vertex3D> vertices;
   std::vector<Index> indices;
+  // The simplified versions, from fine to coarse, and their indices, which
+  // follow `indices` in the index buffer. Everything but drawing uses the
+  // full mesh.
+  std::vector<MeshLod> lods;
+  std::vector<Index> lod_indices;
   AABB bounds;
   std::string model_path;
   std::shared_ptr<Material> mat;  // cached material pointer (set during import)

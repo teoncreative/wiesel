@@ -1171,6 +1171,10 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetRenderScale(float value);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Settings_GetLodPixelError();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Settings_SetLodPixelError(float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern int Settings_GetFrameLimit();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetFrameLimit(int value);

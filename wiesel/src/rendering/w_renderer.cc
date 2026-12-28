@@ -3667,7 +3667,8 @@ void Renderer::DrawMeshRenderer(MeshRendererComponent& mr,
       shadow_pass ? mr.shadow_descriptor : mr.geometry_descriptor;
 
   DrawMeshCmd(cmd, mesh, descriptors, identity_bone_descriptor_, global_desc,
-              ibl_descriptor, first_instance);
+              ibl_descriptor, first_instance,
+              SelectLod(*mesh, mesh->bounds, transform.GetTransformMatrix()));
   stats_.models++;
 }
 
@@ -3712,8 +3713,11 @@ void Renderer::DrawSkinnedMeshRenderer(
   auto descriptors =
       shadow_pass ? mr.shadow_descriptor : mr.geometry_descriptor;
 
+  const AABB* pose_bounds = PoseBounds(skel, mr.model_handle);
   DrawMeshCmd(cmd, mesh, descriptors, bone_desc, global_desc, ibl_descriptor,
-              first_instance);
+              first_instance,
+              SelectLod(*mesh, pose_bounds ? *pose_bounds : mesh->bounds,
+                        transform.GetTransformMatrix()));
   stats_.models++;
 }
 
@@ -3752,8 +3756,13 @@ bool Renderer::PrepareMesh(SkinnedMeshRendererComponent& mr,
   return true;
 }
 
-void Renderer::UpdateDrawStats(const std::shared_ptr<Mesh>& mesh,
-                               uint32_t instance_count) {
+uint32_t Renderer::SelectLod(const Mesh& mesh, const AABB& bounds,
+                             const glm::mat4& model) const {
+  return wiesel::SelectLod(mesh, bounds, model, lod_view_);
+}
+
+void Renderer::UpdateDrawStats(const Mesh& mesh, uint32_t instance_count,
+                               uint32_t lod) {
   PROFILE_ZONE_SCOPED();
   stats_.draw_calls++;
   if (instance_count > 1) {
@@ -3767,9 +3776,8 @@ void Renderer::UpdateDrawStats(const std::shared_ptr<Mesh>& mesh,
   stats_.total_instances += instance_count;
   stats_.meshes += instance_count;
   stats_.vertices +=
-      static_cast<uint32_t>(mesh->vertices.size()) * instance_count;
-  stats_.triangles +=
-      (static_cast<uint32_t>(mesh->indices.size()) / 3) * instance_count;
+      static_cast<uint32_t>(mesh.vertices.size()) * instance_count;
+  stats_.triangles += mesh.GetLod(lod).index_count / 3 * instance_count;
 }
 
 void Renderer::DrawMeshSimple(VkCommandBuffer cmd, std::shared_ptr<Mesh> mesh,
@@ -3798,7 +3806,7 @@ void Renderer::DrawMeshCmd(VkCommandBuffer cmd, std::shared_ptr<Mesh> mesh,
                            std::shared_ptr<DescriptorSet> bone_descriptors,
                            std::shared_ptr<DescriptorSet> global_descriptors,
                            std::shared_ptr<DescriptorSet> ibl_descriptors,
-                           uint32_t first_instance) {
+                           uint32_t first_instance, uint32_t lod) {
   PROFILE_ZONE_SCOPED();
   if (!mesh->allocated_) {
     return;
@@ -3824,9 +3832,10 @@ void Renderer::DrawMeshCmd(VkCommandBuffer cmd, std::shared_ptr<Mesh> mesh,
                             bound_pipeline_->layout_, 0, 3, sets, 0, nullptr);
   }
 
-  uint32_t index_count = static_cast<uint32_t>(mesh->indices.size());
-  vkCmdDrawIndexed(cmd, index_count, 1, 0, 0, first_instance);
-  UpdateDrawStats(mesh, 1);
+  const MeshLod range = mesh->GetLod(lod);
+  vkCmdDrawIndexed(cmd, range.index_count, 1, range.first_index, 0,
+                   first_instance);
+  UpdateDrawStats(*mesh, 1, lod);
 }
 
 void Renderer::RequestEntityPick(
@@ -4221,6 +4230,7 @@ static float Halton(int index, int base) {
 void Renderer::SetCameraData(std::shared_ptr<CameraData> camera_data) {
   camera_ = camera_data;
   viewport_size_ = camera_data->viewport_size;
+  lod_view_ = MakeLodView(*camera_data, options_.lod_pixel_error);
   camera_uniform_data_.position = camera_data->position;
   camera_uniform_data_.view_matrix = camera_data->view_matrix;
   camera_uniform_data_.projection = camera_data->projection;

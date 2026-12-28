@@ -621,7 +621,8 @@ std::optional<BakeKey> ModelBakeKey(const AssetMetadata& meta) {
   if (!properties.bake) {
     return std::nullopt;
   }
-  return BakeKey{kModelBakeVersion, 0};
+  return BakeKey{kModelBakeVersion,
+                 HashBytes(&properties.lods, sizeof(properties.lods))};
 }
 
 bool IsModelBaked(const AssetHandle& handle) {
@@ -666,6 +667,13 @@ bool LoadModelAsset(AssetHandle handle) {
       asset_manager.SetLoadState(handle, AssetLoadState::Loading,
                                  AssetLoadState::Failed);
       return false;
+    }
+    const auto* properties = meta->GetProperties<ModelAssetProperties>();
+    for (const std::shared_ptr<Mesh>& mesh : model->meshes) {
+      if (!properties || properties->lods) {
+        BuildLods(*mesh);
+      }
+      OptimizeMesh(*mesh);
     }
     if (key) {
       BakeCache::Store(handle, *key, files, SerializeModel(*model));

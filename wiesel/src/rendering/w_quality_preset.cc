@@ -18,6 +18,7 @@ namespace {
 
 struct PresetValues {
   float render_scale;
+  float lod_pixel_error;
   int texture_quality;
   int shadow_map_resolution;
   int anisotropic_filtering;
@@ -30,10 +31,12 @@ struct PresetValues {
 
 // From Low to Ultra.
 constexpr PresetValues kPresets[] = {
-    {0.7f, 2, 1024, 2, AntiAliasingMode::FXAA, false, false, false, false},
-    {0.85f, 1, 2048, 4, AntiAliasingMode::FXAA, false, false, true, false},
-    {1.0f, 0, 2048, 8, AntiAliasingMode::TAA, true, true, true, false},
-    {1.0f, 0, 4096, 16, AntiAliasingMode::TAA, true, true, true, true},
+    {0.7f, 4.0f, 2, 1024, 2, AntiAliasingMode::FXAA, false, false, false,
+     false},
+    {0.85f, 2.0f, 1, 2048, 4, AntiAliasingMode::FXAA, false, false, true,
+     false},
+    {1.0f, 1.0f, 0, 2048, 8, AntiAliasingMode::TAA, true, true, true, false},
+    {1.0f, 0.5f, 0, 4096, 16, AntiAliasingMode::TAA, true, true, true, true},
 };
 
 constexpr uint64_t kGigabyte = 1024ull * 1024 * 1024;
@@ -45,6 +48,7 @@ void ApplyQualityPreset(RendererOptions& options, QualityPreset preset) {
                                static_cast<int>(std::size(kPresets)) - 1);
   const PresetValues& values = kPresets[index];
   options.render_scale = values.render_scale;
+  options.lod_pixel_error = values.lod_pixel_error;
   options.texture_quality = values.texture_quality;
   options.shadows_enabled = true;
   options.shadow_map_resolution = values.shadow_map_resolution;

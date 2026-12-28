@@ -427,13 +427,14 @@ static std::shared_ptr<void> DeserializeTextureProperties(
 
 static nlohmann::json SerializeModelProperties(const void* p) {
   auto* props = static_cast<const ModelAssetProperties*>(p);
-  return {{"bake", props->bake}};
+  return {{"bake", props->bake}, {"lods", props->lods}};
 }
 
 static std::shared_ptr<void> DeserializeModelProperties(
     const nlohmann::json& j) {
   auto props = std::make_shared<ModelAssetProperties>();
   props->bake = j.value("bake", true);
+  props->lods = j.value("lods", true);
   return props;
 }
 

@@ -449,6 +449,11 @@ void EditorLayer::RenderProjectSettingsPopup() {
       ImGui::SetItemTooltip(
           "Size of the scene in the game view relative to the screen. The UI "
           "keeps its size.");
+      ImGui::SliderFloat(PrefixLabel("LOD Pixel Error").c_str(),
+                         &settings.lod_pixel_error, 0.0f, 8.0f, "%.1f");
+      ImGui::SetItemTooltip(
+          "How many pixels a simplified model may be off. 0 always draws the "
+          "full model.");
 
       ImGui::SeparatorText("Post Processing");
       ImGui::SliderFloat(PrefixLabel("Exposure").c_str(), &settings.exposure,

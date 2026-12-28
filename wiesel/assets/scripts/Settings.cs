@@ -16,7 +16,7 @@ namespace WieselEngine
 
         /// <summary>
         /// Sets every setting that trades looks for speed: RenderScale,
-        /// TextureQuality, Shadows, ShadowQuality, RTShadows,
+        /// LodPixelError, TextureQuality, Shadows, ShadowQuality, RTShadows,
         /// AnisotropicFiltering, AAMode, SSAO, Reflections, ParticleLights.
         /// All of them can be changed afterwards.
         /// </summary>
@@ -146,6 +146,16 @@ namespace WieselEngine
         {
             get { return Internals.Settings_GetAnisotropicFiltering(); }
             set { Internals.Settings_SetAnisotropicFiltering(value); }
+        }
+
+        /// <summary>
+        /// How many pixels a simplified model may be off. 0 always draws the
+        /// full model, 1 is hard to see, higher is faster.
+        /// </summary>
+        public static float LodPixelError
+        {
+            get { return Internals.Settings_GetLodPixelError(); }
+            set { Internals.Settings_SetLodPixelError(value); }
         }
 
         /// <summary>

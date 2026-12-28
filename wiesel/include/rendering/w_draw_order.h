@@ -23,10 +23,11 @@ struct DrawKey {
   const void* pipeline = nullptr;
   const void* mesh = nullptr;
   const void* material = nullptr;
+  uint32_t lod = 0;
 
   bool SharesStateWith(const DrawKey& other) const {
     return pipeline == other.pipeline && mesh == other.mesh &&
-           material == other.material;
+           material == other.material && lod == other.lod;
   }
 };
 

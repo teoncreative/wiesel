@@ -44,7 +44,10 @@ void Mesh::Allocate() {
   }
 
   vertex_buffer = renderer->CreateVertexBuffer("Mesh::vertex_buffer", vertices);
-  index_buffer = renderer->CreateIndexBuffer("Mesh::index_buffer", indices);
+  std::vector<Index> all_indices = indices;
+  all_indices.insert(all_indices.end(), lod_indices.begin(), lod_indices.end());
+  index_buffer = renderer->CreateIndexBuffer("Mesh::index_buffer",
+                                             std::move(all_indices));
   allocated_ = true;
 }
 

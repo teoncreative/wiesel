@@ -32,14 +32,14 @@ struct MeshPassDescriptors {
   std::shared_ptr<DescriptorSet> ibl;
 };
 
-// Draws `count` copies of a mesh with their data from `first` on in the
-// renderer's instance buffer. The pipeline is bound already.
+// Draws `count` copies of a level of a mesh with their data from `first` on in
+// the renderer's instance buffer. The pipeline is bound already.
 inline void DrawMeshInstances(VkCommandBuffer cmd, Renderer& renderer,
                               const Pipeline& pipeline,
                               const std::shared_ptr<Mesh>& mesh,
                               const DescriptorSet& mesh_descriptor,
                               const MeshPassDescriptors& sets, uint32_t first,
-                              uint32_t count) {
+                              uint32_t count, uint32_t lod) {
   VkBuffer vb[] = {mesh->vertex_buffer->buffer_handle_};
   VkDeviceSize offsets[] = {0};
   vkCmdBindVertexBuffers(cmd, 0, 1, vb, offsets);
@@ -52,12 +52,12 @@ inline void DrawMeshInstances(VkCommandBuffer cmd, Renderer& renderer,
   vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                           pipeline.layout_, 0, sets.ibl ? 4 : 3, handles, 0,
                           nullptr);
-  vkCmdDrawIndexed(cmd, static_cast<uint32_t>(mesh->indices.size()), count, 0,
-                   0, first);
-  renderer.UpdateDrawStats(mesh, count);
+  const MeshLod range = mesh->GetLod(lod);
+  vkCmdDrawIndexed(cmd, range.index_count, count, range.first_index, 0, first);
+  renderer.UpdateDrawStats(*mesh, count, lod);
 }
 
-// Accumulates visible mesh instances grouped by (mesh, material) and, on
+// Accumulates visible mesh instances grouped by (mesh, material, level) and, on
 // Flush, writes the transforms into the renderer's instance SSBO and issues
 // one vkCmdDrawIndexed per group with instanceCount = group size. A single
 // instance of this class should cover exactly one pipeline scope inside a
@@ -72,7 +72,9 @@ class MeshInstanceBatcher {
            const std::shared_ptr<DescriptorSet>& mesh_descriptor,
            const MatricesUniformData& data) {
     PROFILE_ZONE_SCOPED();
-    Batch& batch = batches_[{mesh.get(), material.get()}];
+    const uint32_t lod =
+        renderer_->SelectLod(*mesh, mesh->bounds, data.model_matrix);
+    Batch& batch = batches_[{mesh.get(), material.get(), lod}];
     if (batch.instances.empty()) {
       batch.mesh = mesh;
       batch.descriptor = mesh_descriptor;
@@ -111,7 +113,8 @@ class MeshInstanceBatcher {
 
       const auto count = static_cast<uint32_t>(batch.instances.size());
       DrawMeshInstances(cmd, *renderer_, *pipeline, batch.mesh,
-                        *batch.descriptor, sets, base_instance + offset, count);
+                        *batch.descriptor, sets, base_instance + offset, count,
+                        std::get<uint32_t>(kv.first));
       offset += count;
     }
 
@@ -125,7 +128,7 @@ class MeshInstanceBatcher {
     std::vector<MatricesUniformData> instances;
   };
   Renderer* renderer_;
-  std::map<std::pair<const Mesh*, const Material*>, Batch> batches_;
+  std::map<std::tuple<const Mesh*, const Material*, uint32_t>, Batch> batches_;
 };
 
 // One skinned mesh waiting for its pipeline to be bound.
@@ -158,7 +161,9 @@ class BlendedMeshDraws {
   void Add(Pipeline* pipeline, const Renderer::MeshDrawPrep& prep,
            const MatricesUniformData& data) {
     keys_.push_back({Depth(*prep.mesh, data.model_matrix), pipeline,
-                     prep.mesh.get(), prep.material.get()});
+                     prep.mesh.get(), prep.material.get(),
+                     renderer_.SelectLod(*prep.mesh, prep.mesh->bounds,
+                                         data.model_matrix)});
     draws_.push_back({pipeline, prep, data, std::nullopt});
   }
 
@@ -202,7 +207,8 @@ class BlendedMeshDraws {
       } else {
         DrawMeshInstances(cmd, renderer_, *draw.pipeline, draw.prep.mesh,
                           *draw.prep.geometry_descriptor, sets,
-                          base + run.first, run.count);
+                          base + run.first, run.count,
+                          keys_[order.draws[run.first]].lod);
       }
     }
   }

@@ -74,6 +74,8 @@ bool ReadIndices(BakeReader& reader, std::vector<Index>& indices,
 void WriteMesh(BakeWriter& writer, const Mesh& mesh) {
   WriteVertices(writer, mesh.vertices);
   WriteIndices(writer, mesh.indices, mesh.vertices.size());
+  WriteIndices(writer, mesh.lod_indices, mesh.vertices.size());
+  writer.Write(mesh.lods);
   writer.Write(mesh.bounds.min);
   writer.Write(mesh.bounds.max);
   writer.Write(mesh.node_index);
@@ -82,14 +84,21 @@ void WriteMesh(BakeWriter& writer, const Mesh& mesh) {
 
 bool ReadMesh(BakeReader& reader, Mesh& mesh) {
   if (!ReadVertices(reader, mesh.vertices) ||
-      !ReadIndices(reader, mesh.indices, mesh.vertices.size())) {
+      !ReadIndices(reader, mesh.indices, mesh.vertices.size()) ||
+      !ReadIndices(reader, mesh.lod_indices, mesh.vertices.size())) {
     return false;
   }
+  reader.Read(mesh.lods);
   reader.Read(mesh.bounds.min);
   reader.Read(mesh.bounds.max);
   reader.Read(mesh.node_index);
   reader.Read(mesh.mat->name);
-  return !reader.Failed();
+  const uint64_t index_count = mesh.indices.size() + mesh.lod_indices.size();
+  return !reader.Failed() &&
+         std::ranges::all_of(mesh.lods, [&](const MeshLod& lod) {
+           return static_cast<uint64_t>(lod.first_index) + lod.index_count <=
+                  index_count;
+         });
 }
 
 // --- Rig and motions ---

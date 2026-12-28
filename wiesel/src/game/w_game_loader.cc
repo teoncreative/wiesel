@@ -271,6 +271,7 @@ void GameLoader::ApplyRenderOptions(const GameInfo& info) {
   settings.anisotropic_filtering = opts.anisotropic_filtering;
   settings.texture_quality = opts.texture_quality;
   settings.render_scale = opts.render_scale;
+  settings.lod_pixel_error = opts.lod_pixel_error;
 }
 
 void GameLoader::CaptureRenderOptions(RenderOptionsSerialized& out_opts) {
@@ -317,6 +318,7 @@ void GameLoader::CaptureRenderOptions(RenderOptionsSerialized& out_opts) {
   out_opts.anisotropic_filtering = settings.anisotropic_filtering;
   out_opts.texture_quality = settings.texture_quality;
   out_opts.render_scale = settings.render_scale;
+  out_opts.lod_pixel_error = settings.lod_pixel_error;
 }
 
 void GameLoader::ApplyInputSettings(const GameInfo& info) {

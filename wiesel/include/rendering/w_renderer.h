@@ -29,6 +29,7 @@
 #include "scene/w_light_clusters.h"
 #include "scene/w_lights.h"
 #include "util/w_color.h"
+#include "rendering/w_mesh_lod.h"
 #include "util/w_utils.h"
 #include "w_pipeline.h"
 #include "w_sampler.h"
@@ -181,6 +182,9 @@ struct RendererOptions {
   // Size of the scene relative to the screen, per axis. The UI keeps the size
   // of the screen.
   Setting<float> render_scale = 1.0f;
+  // How many pixels the outline of a simplified mesh may be off. 0 always
+  // draws the full mesh.
+  Setting<float> lod_pixel_error = 1.0f;
 };
 
 struct TextureImage;
@@ -273,8 +277,12 @@ class Renderer {
   }
 
   // Called by instanced draw paths to account for a batched draw.
-  void UpdateDrawStats(const std::shared_ptr<class Mesh>& mesh,
-                       uint32_t instance_count);
+  void UpdateDrawStats(const struct Mesh& mesh, uint32_t instance_count,
+                       uint32_t lod);
+
+  // The level of a mesh the current camera needs, see wiesel::SelectLod.
+  uint32_t SelectLod(const struct Mesh& mesh, const AABB& bounds,
+                     const glm::mat4& model) const;
 
   // Outputs needed to route a mesh renderer through the batcher.
   struct MeshDrawPrep {
@@ -577,8 +585,8 @@ class Renderer {
                    std::shared_ptr<DescriptorSet> mesh_descriptors,
                    std::shared_ptr<DescriptorSet> bone_descriptors,
                    std::shared_ptr<DescriptorSet> global_descriptors,
-                   std::shared_ptr<DescriptorSet> ibl_descriptors = nullptr,
-                   uint32_t first_instance = 0);
+                   std::shared_ptr<DescriptorSet> ibl_descriptors,
+                   uint32_t first_instance, uint32_t lod);
 
   // Per-entity mesh renderer draw (static meshes)
   void DrawMeshRenderer(
@@ -924,6 +932,7 @@ class Renderer {
   uint32_t instance_buffer_generation_ = 0;
 
   std::shared_ptr<CameraData> camera_;
+  LodView lod_view_;
   glm::vec2 viewport_size_;
 
   std::unordered_map<std::string, std::shared_ptr<DescriptorSetLayout>>

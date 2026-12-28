@@ -15,6 +15,7 @@
 #include "asset/w_model_bake.h"
 #include "asset/w_texture_loader.h"
 #include "rendering/w_mesh.h"
+#include "rendering/w_mesh_lod.h"
 #include "rendering/w_texture_image.h"
 #include "w_import_folder.h"
 #include "w_test.h"
@@ -99,6 +100,14 @@ std::shared_ptr<Mesh> MakeBall(int rings, bool faceted,
   }
   mesh->ComputeBounds();
   return mesh;
+}
+
+LodView ViewFrom(float distance, float max_pixel_error) {
+  LodView view;
+  view.position = {0.0f, 0.0f, -distance};
+  view.pixels_per_unit = 1000.0f;
+  view.max_pixel_error = max_pixel_error;
+  return view;
 }
 
 }  // namespace
@@ -281,6 +290,118 @@ WIESEL_TEST(PackedVertexKeepsItsValues) {
   EXPECT_TRUE(vertex.tangent == glm::i16vec4(0));
 }
 
+// --- Levels of detail ---
+
+WIESEL_TEST(LodsGetCoarserAndSaySoHonestly) {
+  for (bool faceted : {false, true}) {
+    auto ball = MakeBall(40, faceted);
+    BuildLods(*ball);
+    EXPECT_TRUE(ball->lods.size() >= 3);
+    uint32_t previous = static_cast<uint32_t>(ball->indices.size());
+    float error = 0.0f;
+    for (const MeshLod& lod : ball->lods) {
+      EXPECT_TRUE(lod.index_count < previous);
+      EXPECT_TRUE(lod.index_count % 3 == 0);
+      EXPECT_TRUE(lod.error >= error);
+      previous = lod.index_count;
+      error = lod.error;
+      // No triangle cuts deeper into the ball than the level admits.
+      for (uint32_t i = 0; i < lod.index_count; i += 3) {
+        glm::vec3 middle(0.0f);
+        for (uint32_t corner = 0; corner < 3; corner++) {
+          const Index index =
+              ball->lod_indices[lod.first_index - ball->indices.size() + i +
+                                corner];
+          middle += glm::vec3(ball->vertices[index].ppos) / 3.0f;
+        }
+        EXPECT_TRUE(1.0f - glm::length(middle) < lod.error * 2.0f + 0.01f);
+      }
+    }
+  }
+}
+
+WIESEL_TEST(SmallMeshHasNoLods) {
+  auto ball = MakeBall(5, false);
+  BuildLods(*ball);
+  EXPECT_TRUE(ball->lods.empty());
+  EXPECT_TRUE(ball->GetLod(0).index_count == ball->indices.size());
+}
+
+WIESEL_TEST(LodKeepsTheLineBetweenTwoColors) {
+  const glm::vec3 red(1.0f, 0.0f, 0.0f);
+  const glm::vec3 blue(0.0f, 0.0f, 1.0f);
+  auto ball = MakeBall(40, true, [&](const glm::vec3& middle) {
+    return middle.y > 0.0f ? red : blue;
+  });
+  BuildLods(*ball);
+  EXPECT_TRUE(!ball->lods.empty());
+  for (const MeshLod& lod : ball->lods) {
+    for (uint32_t i = 0; i < lod.index_count; i += 3) {
+      const Index* corner = ball->lod_indices.data() + lod.first_index -
+                            ball->indices.size() + i;
+      const Vertex3D& a = ball->vertices[corner[0]];
+      const Vertex3D& b = ball->vertices[corner[1]];
+      const Vertex3D& c = ball->vertices[corner[2]];
+      EXPECT_TRUE(a.color == b.color && b.color == c.color);
+      const float y = (a.ppos.y + b.ppos.y + c.ppos.y) / 3.0f;
+      // A flat one on the line itself is on neither side.
+      if (std::abs(y) > 0.01f) {
+        EXPECT_TRUE(y > 0.0f ? a.Color().r > 0.9f : a.Color().b > 0.9f);
+      }
+    }
+  }
+}
+
+WIESEL_TEST(OptimizedMeshHasTheSameTriangles) {
+  auto ball = MakeBall(24, false);
+  auto sum_of = [](const Mesh& mesh, const Index* indices, size_t count) {
+    double area = 0.0;
+    for (size_t i = 0; i < count; i += 3) {
+      const glm::vec3 a = mesh.vertices[indices[i]].ppos;
+      const glm::vec3 b = mesh.vertices[indices[i + 1]].ppos;
+      const glm::vec3 c = mesh.vertices[indices[i + 2]].ppos;
+      area += glm::length(glm::cross(b - a, c - a)) * 0.5;
+    }
+    return area;
+  };
+  BuildLods(*ball);
+  const double full =
+      sum_of(*ball, ball->indices.data(), ball->indices.size());
+  const double lods =
+      sum_of(*ball, ball->lod_indices.data(), ball->lod_indices.size());
+  OptimizeMesh(*ball);
+  EXPECT_NEAR(sum_of(*ball, ball->indices.data(), ball->indices.size()), full,
+              1e-3);
+  EXPECT_NEAR(
+      sum_of(*ball, ball->lod_indices.data(), ball->lod_indices.size()), lods,
+      1e-3);
+}
+
+WIESEL_TEST(LodFollowsTheSizeOnTheScreen) {
+  auto ball = MakeBall(40, false);
+  BuildLods(*ball);
+  const auto coarsest = static_cast<uint32_t>(ball->lods.size());
+  const glm::mat4 here(1.0f);
+  auto level = [&](float distance, float pixels, const glm::mat4& model) {
+    return SelectLod(*ball, ball->bounds, model, ViewFrom(distance, pixels));
+  };
+  EXPECT_TRUE(level(1.5f, 1.0f, here) == 0);
+  EXPECT_TRUE(level(1e6f, 1.0f, here) == coarsest);
+  EXPECT_TRUE(level(1e6f, 0.0f, here) == 0);
+  uint32_t previous = 0;
+  for (float distance = 2.0f; distance < 2000.0f; distance *= 1.5f) {
+    const uint32_t now = level(distance, 1.0f, here);
+    EXPECT_TRUE(now >= previous);
+    // Accepting more never gives a finer one.
+    EXPECT_TRUE(level(distance, 4.0f, here) >= now);
+    // Something larger is seen better.
+    EXPECT_TRUE(level(distance, 1.0f,
+                      glm::scale(here, glm::vec3(1.0f, 3.0f, 1.0f))) <= now);
+    previous = now;
+  }
+  EXPECT_TRUE(previous == coarsest);
+}
+
 // --- Models ---
 
 WIESEL_TEST(BakedModelComesBackAsItWas) {
@@ -289,6 +410,8 @@ WIESEL_TEST(BakedModelComesBackAsItWas) {
   auto ball = MakeBall(24, false);
   ball->mat->name = "skin";
   ball->node_index = 1;
+  BuildLods(*ball);
+  OptimizeMesh(*ball);
   model.meshes.push_back(ball);
   model.mesh_node_transforms = {glm::translate(glm::mat4(1.0f), {1, 2, 3})};
   model.bounds = ball->bounds;
@@ -334,6 +457,8 @@ WIESEL_TEST(BakedModelComesBackAsItWas) {
   EXPECT_TRUE(std::memcmp(mesh.vertices.data(), ball->vertices.data(),
                           mesh.vertices.size() * sizeof(Vertex3D)) == 0);
   EXPECT_TRUE(mesh.indices.size() == ball->indices.size());
+  EXPECT_TRUE(mesh.lods.size() == ball->lods.size());
+  EXPECT_TRUE(mesh.lod_indices.size() == ball->lod_indices.size());
   EXPECT_TRUE(mesh.bounds.max == ball->bounds.max);
   EXPECT_TRUE(back->mesh_node_transforms == model.mesh_node_transforms);
   EXPECT_TRUE(back->has_skeleton && back->has_animations);

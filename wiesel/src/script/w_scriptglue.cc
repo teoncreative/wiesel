@@ -3983,6 +3983,14 @@ void Internals_Settings_SetRenderScale(float value) {
   RenderOptions().render_scale = value;
 }
 
+float Internals_Settings_GetLodPixelError() {
+  return RenderOptions().lod_pixel_error;
+}
+
+void Internals_Settings_SetLodPixelError(float value) {
+  RenderOptions().lod_pixel_error = std::max(value, 0.0f);
+}
+
 int Internals_Settings_GetFrameLimit() {
   return static_cast<int>(Engine::app().GetMaxFPS());
 }
@@ -4985,6 +4993,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Settings_SetTextureQuality);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetRenderScale);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetRenderScale);
+  WIESEL_ADD_INTERNAL_CALL(Settings_GetLodPixelError);
+  WIESEL_ADD_INTERNAL_CALL(Settings_SetLodPixelError);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetFrameLimit);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetFrameLimit);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetWindowMode);

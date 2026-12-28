@@ -187,6 +187,7 @@ static void SerializeRenderOptions(nlohmann::json& j,
       {"anisotropic_filtering", opts.anisotropic_filtering},
       {"texture_quality", opts.texture_quality},
       {"render_scale", opts.render_scale},
+      {"lod_pixel_error", opts.lod_pixel_error},
   };
 }
 
@@ -238,6 +239,7 @@ static void DeserializeRenderOptions(const nlohmann::json& j,
   opts.anisotropic_filtering = ro.value("anisotropic_filtering", 16);
   opts.texture_quality = ro.value("texture_quality", 0);
   opts.render_scale = ro.value("render_scale", 1.0f);
+  opts.lod_pixel_error = ro.value("lod_pixel_error", 1.0f);
 }
 
 // --- Input settings serialization ---

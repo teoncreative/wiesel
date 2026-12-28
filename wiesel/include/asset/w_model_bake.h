@@ -21,9 +21,9 @@ namespace wiesel {
 // Raise it when importing the same file gives another model.
 inline constexpr uint32_t kModelBakeVersion = 1;
 
-// Everything importing a model file makes, down to its vertices.
-// Materials and textures are only named, their handles are in the .meta
-// (AssetLinks).
+// Everything importing a model file makes, down to vertices and levels of
+// detail. Materials and textures are only named, their handles are in the
+// .meta (AssetLinks).
 std::vector<uint8_t> SerializeModel(const Model& model);
 
 // Null when the data is broken.

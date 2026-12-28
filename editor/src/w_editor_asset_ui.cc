@@ -284,6 +284,10 @@ static bool RenderModelProperties(void* p) {
   ImGui::SetItemTooltip(
       "Keep the imported model in the cache and in an exported game, instead "
       "of importing the file on every launch.");
+  changed |= ImGui::Checkbox("Levels of Detail", &props->lods);
+  ImGui::SetItemTooltip(
+      "Make simplified versions to draw from afar. Turn it off for a model "
+      "whose shader reads numbers out of its vertices.");
   return changed;
 }
 

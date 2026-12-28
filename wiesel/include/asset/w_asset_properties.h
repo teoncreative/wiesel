@@ -73,6 +73,9 @@ struct ModelAssetProperties {
   // Keep the imported model in the bake cache and in an exported game, instead
   // of importing the file on every launch.
   bool bake = true;
+  // Make simplified versions to draw from afar. Off for a model whose shader
+  // reads numbers out of its vertices.
+  bool lods = true;
 };
 
 // --- Font asset properties ---
