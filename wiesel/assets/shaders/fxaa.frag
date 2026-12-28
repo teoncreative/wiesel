@@ -70,12 +70,13 @@ void main() {
     float subpixFinal = subpixD * subpixD * FXAA_SUBPIX_QUALITY;
 
     // Edge detection - horizontal vs vertical
-    float edgeH = abs(-2.0 * lumN + lumNW + lumNE) +
-                  abs(-2.0 * lumM + lumW  + lumE ) * 2.0 +
-                  abs(-2.0 * lumS + lumSW + lumSE);
-    float edgeV = abs(-2.0 * lumW + lumNW + lumSW) +
+    // Across a horizontal edge the brightness changes from top to bottom.
+    float edgeH = abs(-2.0 * lumW + lumNW + lumSW) +
                   abs(-2.0 * lumM + lumN  + lumS ) * 2.0 +
                   abs(-2.0 * lumE + lumNE + lumSE);
+    float edgeV = abs(-2.0 * lumN + lumNW + lumNE) +
+                  abs(-2.0 * lumM + lumW  + lumE ) * 2.0 +
+                  abs(-2.0 * lumS + lumSW + lumSE);
     bool isHorizontal = edgeH >= edgeV;
 
     // Select edge endpoints
