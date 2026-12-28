@@ -15,11 +15,6 @@
 
 namespace wiesel {
 
-class AttachmentTexture;
-class DescriptorSet;
-class DescriptorSetLayout;
-class Sampler;
-
 // Matches reflection_params.glsl.
 struct ReflectionPushConstants {
   float reach;
@@ -44,25 +39,6 @@ class ReflectionFeature : public RenderFeature {
   bool IsEnabled(const RenderContext& ctx) const override;
 
  private:
-  // A set that reads textures of the graph, made again when it hands out
-  // others.
-  class Inputs {
-   public:
-    void Update(const std::shared_ptr<DescriptorSetLayout>& layout,
-                const std::shared_ptr<Sampler>& sampler,
-                std::vector<std::shared_ptr<AttachmentTexture>> textures);
-    const std::shared_ptr<DescriptorSet>& set() const { return set_; }
-
-   private:
-    std::shared_ptr<DescriptorSet> set_;
-    std::vector<std::shared_ptr<AttachmentTexture>> textures_;
-  };
-
-  std::shared_ptr<Pipeline> MakePipeline(
-      const std::string& shader, const std::vector<std::string>& defines,
-      const std::vector<std::string>& layouts,
-      const std::vector<VkFormat>& targets);
-
   static inline std::string name_ = "Reflection";
   std::shared_ptr<Renderer> renderer_;
   std::shared_ptr<ReflectionPushConstants> push_constants_;
@@ -70,9 +46,9 @@ class ReflectionFeature : public RenderFeature {
   std::shared_ptr<Pipeline> blur_pipelines_[2];
   // Without and with image based lighting.
   std::shared_ptr<Pipeline> apply_pipelines_[2];
-  Inputs blur_inputs_[2];
-  Inputs apply_input_;
-  Inputs output_;
+  GraphInputs blur_inputs_[2];
+  GraphInputs apply_input_;
+  GraphInputs output_;
 };
 
 }  // namespace wiesel

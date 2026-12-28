@@ -16,65 +16,40 @@
 
 namespace wiesel {
 
-void ReflectionFeature::Inputs::Update(
-    const std::shared_ptr<DescriptorSetLayout>& layout,
-    const std::shared_ptr<Sampler>& sampler,
-    std::vector<std::shared_ptr<AttachmentTexture>> textures) {
-  if (set_ && textures == textures_) {
-    return;
-  }
-  textures_ = std::move(textures);
-  set_ = std::make_shared<DescriptorSet>();
-  set_->SetLayout(layout);
-  for (uint32_t i = 0; i < textures_.size(); i++) {
-    set_->AddCombinedImageSampler(i, textures_[i]->image_views_[0], sampler);
-  }
-  set_->Bake();
-}
-
 ReflectionFeature::ReflectionFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)),
       push_constants_(std::make_shared<ReflectionPushConstants>()) {
-  trace_pipeline_ = MakePipeline(
-      "reflection_trace.frag", {}, {"GeometryOutput", "Present", "Global"},
-      {kSceneColorFormat, VK_FORMAT_R16_SFLOAT});
-  blur_pipelines_[0] = MakePipeline("reflection_blur.frag", {},
-                                    {"GeometryOutput", "SSAOBlur", "Global"},
-                                    {kSceneColorFormat});
-  blur_pipelines_[1] = MakePipeline("reflection_blur.frag", {"BLUR_VERTICAL"},
-                                    {"GeometryOutput", "SSAOBlur", "Global"},
-                                    {kSceneColorFormat});
-  apply_pipelines_[0] = MakePipeline(
-      "reflection_apply.frag", {},
-      {"GeometryOutput", "SSAOOutput", "Present", "Global"},
-      {kSceneColorFormat});
-  apply_pipelines_[1] = MakePipeline(
-      "reflection_apply.frag", {"USE_IBL"},
-      {"GeometryOutput", "SSAOOutput", "Present", "Global", "IBL"},
-      {kSceneColorFormat});
-}
-
-std::shared_ptr<Pipeline> ReflectionFeature::MakePipeline(
-    const std::string& shader, const std::vector<std::string>& defines,
-    const std::vector<std::string>& layouts,
-    const std::vector<VkFormat>& targets) {
-  auto pipeline = std::make_shared<Pipeline>(PipelineProperties{
-      SamplingMode::DISABLED, CullModeBack, false, false, false, false});
-  for (VkFormat format : targets) {
-    pipeline->AddColorAttachment(format);
-  }
-  for (const std::string& layout : layouts) {
-    pipeline->AddInputLayout(renderer_->GetDescriptorLayout(layout));
-  }
-  pipeline->AddPushConstant(push_constants_, VK_SHADER_STAGE_FRAGMENT_BIT);
-  pipeline->AddShader(renderer_->CreateShader(
-      {ShaderTypeVertex, ShaderLangGLSL, "main", ShaderSourceSource,
-       "engine://shaders/fullscreen_shader.vert"}));
-  pipeline->AddShader(renderer_->CreateShader(
-      {ShaderTypeFragment, ShaderLangGLSL, "main", ShaderSourceSource,
-       "engine://shaders/" + shader, defines}));
-  pipeline->Bake();
-  return pipeline;
+  auto make = [this](const std::string& shader,
+                     const std::vector<std::string>& defines,
+                     const std::vector<std::string>& layouts,
+                     const std::vector<VkFormat>& targets) {
+    std::vector<std::shared_ptr<DescriptorSetLayout>> sets;
+    for (const std::string& layout : layouts) {
+      sets.push_back(renderer_->GetDescriptorLayout(layout));
+    }
+    return MakeFullscreenPipeline(
+        *renderer_, shader, defines, sets, targets, [this](Pipeline& pipeline) {
+          pipeline.AddPushConstant(push_constants_,
+                                   VK_SHADER_STAGE_FRAGMENT_BIT);
+        });
+  };
+  trace_pipeline_ =
+      make("reflection_trace.frag", {}, {"GeometryOutput", "Present", "Global"},
+           {kSceneColorFormat, VK_FORMAT_R16_SFLOAT});
+  blur_pipelines_[0] =
+      make("reflection_blur.frag", {}, {"GeometryOutput", "SSAOBlur", "Global"},
+           {kSceneColorFormat});
+  blur_pipelines_[1] =
+      make("reflection_blur.frag", {"BLUR_VERTICAL"},
+           {"GeometryOutput", "SSAOBlur", "Global"}, {kSceneColorFormat});
+  apply_pipelines_[0] =
+      make("reflection_apply.frag", {},
+           {"GeometryOutput", "SSAOOutput", "Present", "Global"},
+           {kSceneColorFormat});
+  apply_pipelines_[1] =
+      make("reflection_apply.frag", {"USE_IBL"},
+           {"GeometryOutput", "SSAOOutput", "Present", "Global", "IBL"},
+           {kSceneColorFormat});
 }
 
 bool ReflectionFeature::IsEnabled(const RenderContext& ctx) const {

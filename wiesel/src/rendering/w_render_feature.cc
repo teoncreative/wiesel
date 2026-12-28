@@ -10,6 +10,7 @@
 //
 
 #include "rendering/w_render_feature.h"
+#include "rendering/w_pipeline.h"
 #include "rendering/w_renderer.h"
 #include "w_engine.h"
 
@@ -210,6 +211,49 @@ std::shared_ptr<DescriptorSet> RenderPipeline::GetFinalOutputDescriptor(
 std::shared_ptr<AttachmentTexture> RenderPipeline::GetFinalOutputImage(
     CameraResourcePool& pool) const {
   return pool.GetTexture("PipelineOutput");
+}
+
+void GraphInputs::Update(
+    const std::shared_ptr<DescriptorSetLayout>& layout,
+    const std::shared_ptr<Sampler>& sampler,
+    std::vector<std::shared_ptr<AttachmentTexture>> textures) {
+  if (set_ && textures == textures_) {
+    return;
+  }
+  textures_ = std::move(textures);
+  set_ = std::make_shared<DescriptorSet>();
+  set_->SetLayout(layout);
+  for (uint32_t i = 0; i < textures_.size(); i++) {
+    set_->AddCombinedImageSampler(i, textures_[i]->image_views_[0], sampler);
+  }
+  set_->Bake();
+}
+
+std::shared_ptr<Pipeline> MakeFullscreenPipeline(
+    Renderer& renderer, const std::string& shader,
+    const std::vector<std::string>& defines,
+    const std::vector<std::shared_ptr<DescriptorSetLayout>>& sets,
+    const std::vector<VkFormat>& targets,
+    const std::function<void(Pipeline&)>& setup) {
+  auto pipeline = std::make_shared<Pipeline>(PipelineProperties{
+      SamplingMode::DISABLED, CullModeBack, false, false, false, false});
+  for (VkFormat format : targets) {
+    pipeline->AddColorAttachment(format);
+  }
+  for (const std::shared_ptr<DescriptorSetLayout>& set : sets) {
+    pipeline->AddInputLayout(set);
+  }
+  if (setup) {
+    setup(*pipeline);
+  }
+  pipeline->AddShader(renderer.CreateShader(
+      {ShaderTypeVertex, ShaderLangGLSL, "main", ShaderSourceSource,
+       "engine://shaders/fullscreen_shader.vert"}));
+  pipeline->AddShader(renderer.CreateShader(
+      {ShaderTypeFragment, ShaderLangGLSL, "main", ShaderSourceSource,
+       "engine://shaders/" + shader, defines}));
+  pipeline->Bake();
+  return pipeline;
 }
 
 }  // namespace wiesel

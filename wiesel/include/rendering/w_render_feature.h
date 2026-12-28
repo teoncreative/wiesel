@@ -20,6 +20,7 @@
 
 namespace wiesel {
 
+class Pipeline;
 class Renderer;
 class Scene;
 class MultiScene;
@@ -70,6 +71,29 @@ void SetupColorTarget(CameraResourcePool& pool, Renderer& renderer,
 void SetupColorLayer(CameraResourcePool& pool, Renderer& renderer,
                      const std::string& name, glm::vec2 size,
                      SamplingMode samples);
+
+// A set that reads textures of the graph, made again when it hands out others.
+class GraphInputs {
+ public:
+  void Update(const std::shared_ptr<DescriptorSetLayout>& layout,
+              const std::shared_ptr<Sampler>& sampler,
+              std::vector<std::shared_ptr<AttachmentTexture>> textures);
+
+  const std::shared_ptr<DescriptorSet>& set() const { return set_; }
+
+ private:
+  std::shared_ptr<DescriptorSet> set_;
+  std::vector<std::shared_ptr<AttachmentTexture>> textures_;
+};
+
+// A pipeline that runs a fragment shader of the engine over the whole target.
+// `setup` adds what else it needs before it is baked.
+std::shared_ptr<Pipeline> MakeFullscreenPipeline(
+    Renderer& renderer, const std::string& shader,
+    const std::vector<std::string>& defines,
+    const std::vector<std::shared_ptr<DescriptorSetLayout>>& sets,
+    const std::vector<VkFormat>& targets,
+    const std::function<void(Pipeline&)>& setup = nullptr);
 
 // Context passed to features during resource setup and pass building.
 struct RenderContext {
