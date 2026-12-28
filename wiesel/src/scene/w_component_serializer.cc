@@ -450,7 +450,7 @@ void InitializeComponentSerializers() {
           script_json["name"] = name;
 
           // Serialize field values via the ScriptFieldTypeRegistry
-          auto* mono_behavior = dynamic_cast<MonoBehavior*>(behavior);
+          auto* mono_behavior = dynamic_cast<MonoBehavior*>(behavior.get());
           if (mono_behavior && mono_behavior->script_instance()) {
             ScriptInstance* instance = mono_behavior->script_instance();
             json fields_json;
@@ -503,7 +503,8 @@ void InitializeComponentSerializers() {
             NativeBehavior* native =
                 native_registry.Create(script_name, entity);
             if (native) {
-              bc.behaviors_.insert(std::pair(script_name, native));
+              bc.behaviors_.insert_or_assign(
+                  script_name, std::unique_ptr<IBehavior>(native));
             }
             continue;  // native behaviors don't have C# field serialization
           }
@@ -515,16 +516,12 @@ void InitializeComponentSerializers() {
           }
         }
       },
-      // The component holds its scripts by pointer and does not delete them.
       // TOCHECK: rebuilding this component from its saved form, which is how
       // undo restores scripts and their fields, has not run: it needs the
       // script engine, which the tests do not start.
       ComponentOptions<BehaviorsComponent>{
           .before_remove = [](BehaviorsComponent& behaviors) {
-            for (auto& [name, behavior] : behaviors.behaviors_) {
-              delete behavior;
-            }
-            behaviors.behaviors_.clear();
+            behaviors.End();
           }});
 
   ComponentRegistry::Register<RectangleTransformComponent>(

@@ -111,6 +111,8 @@ class SceneManager {
   // safe to call from scripts during update.
   void UnloadScene(Scene* scene);
   void UnloadScene(const std::string& name);
+  // At once, at the end of the program.
+  void UnloadAll();
 
   // Immediately unload all additively-loaded scenes (keeps only the active scene)
   void UnloadAllAdditiveScenes();

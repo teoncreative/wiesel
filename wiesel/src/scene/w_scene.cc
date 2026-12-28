@@ -82,6 +82,7 @@ Scene::Scene() {
 }
 
 Scene::~Scene() {
+  EndBehaviors();
   // Clear camera render graphs and resource pools.
   auto camera_view = registry_.view<CameraComponent>();
   for (entt::entity entity : camera_view) {
@@ -624,6 +625,18 @@ void Scene::ProcessDestroyQueue() {
     return;
   }
 
+  // Before anything is gone. What they destroy joins the queue and is told
+  // too.
+  for (size_t i = 0; i < destroy_queue_.size(); i++) {
+    entt::entity handle = destroy_queue_[i];
+    if (!registry_.valid(handle)) {
+      continue;
+    }
+    if (auto* behaviors = registry_.try_get<BehaviorsComponent>(handle)) {
+      behaviors->End();
+    }
+  }
+
   // Swap to local copy so new removals during cleanup don't corrupt iteration
   std::vector<entt::entity> queue;
   queue.swap(destroy_queue_);
@@ -680,6 +693,19 @@ void Scene::FitCameras(const glm::vec2& size) {
   }
 }
 
+void Scene::EndBehaviors() {
+  auto view = registry_.view<BehaviorsComponent>();
+  std::vector<entt::entity> entities(view.begin(), view.end());
+  for (entt::entity handle : entities) {
+    if (!registry_.valid(handle)) {
+      continue;
+    }
+    if (auto* behaviors = registry_.try_get<BehaviorsComponent>(handle)) {
+      behaviors->End();
+    }
+  }
+}
+
 void Scene::ResetPhysicsWorld() {
   glm::vec3 gravity = physics_world_->GetGravity();
   physics_world_.reset();
@@ -691,7 +717,7 @@ void Scene::ResetScriptStates() {
   for (const auto& entity : registry_.view<BehaviorsComponent>()) {
     auto& component = registry_.get<BehaviorsComponent>(entity);
     for (auto& [name, behavior] : component.behaviors_) {
-      if (auto* mono = dynamic_cast<MonoBehavior*>(behavior)) {
+      if (auto* mono = dynamic_cast<MonoBehavior*>(behavior.get())) {
         if (auto* instance = mono->script_instance()) {
           instance->ResetStartState();
         }

@@ -41,7 +41,7 @@ class NativeBehavior : public IBehavior {
 
   virtual void OnTick(float_t delta_time) {}
 
-  virtual void OnDestroy() {}
+  bool HasStarted() const override { return started_; }
 
  private:
   bool started_ = false;

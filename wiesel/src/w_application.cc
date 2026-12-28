@@ -22,6 +22,7 @@
 #include "networking/w_network.h"
 #include "networking/w_replication_manager.h"
 #include "input/w_input.h"
+#include "scene/w_scene_manager.h"
 #include "w_engine.h"
 
 namespace wiesel {
@@ -59,6 +60,11 @@ Application::~Application() {
     item->OnDetach();
   }
   layers_.clear();
+  // While scripts still have everything they may use when they end.
+  if (Engine::renderer()) {
+    Engine::renderer()->WaitDeviceIdle();
+  }
+  Engine::scene_manager().UnloadAll();
 }
 
 void Application::OnEvent(Event& event) {

@@ -409,8 +409,9 @@ bool RenderBehaviorComponentImGui(BehaviorsComponent& component,
     ImGui::TreePop();
   }
   if (!visible) {
-    component.behaviors_.erase(behavior.GetName());
-    delete &behavior;
+    behavior.End();
+    // A copy, since the name goes with the behavior.
+    component.behaviors_.erase(std::string(behavior.GetName()));
     visible = true;
     return true;
   }
@@ -1357,7 +1358,8 @@ void RenderModalComponentImGui_BehaviorsComponent(Entity entity) {
         NativeBehavior* native =
             Engine::behavior_registry().Create(name, entity);
         if (native) {
-          bc.behaviors_.insert(std::pair(name, native));
+          bc.behaviors_.insert_or_assign(name,
+                                         std::unique_ptr<IBehavior>(native));
         }
       } else {
         int cs_idx = currentScriptIndex - static_cast<int>(native_names.size());

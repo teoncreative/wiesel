@@ -8,8 +8,6 @@ namespace WieselEngine
     /// </summary>
     public class MonoBehavior
     {
-        private ulong behaviorPtr;
-
         /// <summary>The entity this script is attached to. Set by the engine.</summary>
         public Entity Entity;
 

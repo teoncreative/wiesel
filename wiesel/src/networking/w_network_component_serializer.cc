@@ -559,7 +559,7 @@ void InitializeNetworkComponentSerializers() {
               buf.WriteString(name);
 
               std::string fields_blob;
-              auto* mono_behavior = dynamic_cast<MonoBehavior*>(behavior);
+              auto* mono_behavior = dynamic_cast<MonoBehavior*>(behavior.get());
               if (mono_behavior && mono_behavior->script_instance()) {
                 ScriptInstance* instance = mono_behavior->script_instance();
                 nlohmann::json fields_json;
@@ -597,10 +597,9 @@ void InitializeNetworkComponentSerializers() {
               MonoBehavior* mono = nullptr;
               auto it = bc.behaviors_.find(name);
               if (it == bc.behaviors_.end()) {
-                mono = new MonoBehavior(e, name);
-                bc.behaviors_.insert(std::pair(name, mono));
+                mono = &bc.AddBehavior<MonoBehavior>(e, name);
               } else {
-                mono = dynamic_cast<MonoBehavior*>(it->second);
+                mono = dynamic_cast<MonoBehavior*>(it->second.get());
               }
 
               if (mono && !fields_blob.empty()) {

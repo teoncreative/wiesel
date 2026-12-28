@@ -282,6 +282,8 @@ class ScriptInstance {
   // whether the script has such a method and it ran.
   bool OnLateUpdate(float_t delta_time);
 
+  bool has_started() const { return has_started_; }
+
   void ResetStartState() {
     has_started_ = false;
     errored_ = false;

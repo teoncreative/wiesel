@@ -1386,7 +1386,7 @@ void PhysicsWorld::DetectContacts() {
       if (!behavior || !behavior->IsEnabled()) {
         continue;
       }
-      (behavior->*method)(other_entity);
+      (behavior.get()->*method)(other_entity);
     }
   };
 

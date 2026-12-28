@@ -274,7 +274,7 @@ entt::entity UIEventSystem::DispatchWithBubble(entt::registry& registry,
     if (registry.any_of<BehaviorsComponent>(walk)) {
       auto& bc = registry.get<BehaviorsComponent>(walk);
       for (auto& [name, behavior] : bc.behaviors_) {
-        if (fn(behavior)) {
+        if (fn(behavior.get())) {
           return walk;
         }
       }

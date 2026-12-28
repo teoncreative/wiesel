@@ -42,6 +42,23 @@ bool MonoBehavior::OnLateUpdate(float_t delta_time) {
   return script_instance_->OnLateUpdate(delta_time);
 }
 
+bool MonoBehavior::HasStarted() const {
+  return script_instance_ && script_instance_->has_started();
+}
+
+void MonoBehavior::OnDestroy() {
+  script_instance_->OnDestroy();
+  // Nothing calls it any more.
+  unset_ = true;
+}
+
+void MonoBehavior::SetEnabled(bool enabled) {
+  const bool was_enabled = std::exchange(enabled_, enabled);
+  if (was_enabled && !enabled && HasStarted()) {
+    script_instance_->OnDisable();
+  }
+}
+
 void MonoBehavior::OnEvent(Event& event) {
   EventDispatcher dispatcher{event};
 

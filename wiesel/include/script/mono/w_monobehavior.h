@@ -28,6 +28,9 @@ class MonoBehavior : public IBehavior {
   void OnUpdate(float_t delta_time) override;
   bool OnLateUpdate(float_t delta_time) override;
   void OnEvent(Event& event) override;
+  void OnDestroy() override;
+  bool HasStarted() const override;
+  void SetEnabled(bool enabled) override;
 
   template <class T>
   void AttachExternComponent(std::string variable, entt::entity entity) {

@@ -358,10 +358,16 @@ void SceneManager::EndFrame() {
   ProcessPendingUnloads();
 }
 
-SceneManager::~SceneManager() {
+void SceneManager::UnloadAll() {
+  WalkLoadedScenes([](Scene& scene) { scene.EndBehaviors(); });
   loaded_scenes_.clear();
   pending_unloads_.clear();
+  target_scene_ = nullptr;
   active_scene_ = nullptr;
+}
+
+SceneManager::~SceneManager() {
+  UnloadAll();
   default_pipeline_ = nullptr;
   external_render_graph_ = nullptr;
 }

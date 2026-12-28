@@ -24,7 +24,7 @@ void BehaviorSystem::Update(Scene& scene, float delta_time) {
   entt::registry& registry = scene.GetRegistry();
   for (const auto& entity : registry.view<BehaviorsComponent>()) {
     BehaviorsComponent& component = registry.get<BehaviorsComponent>(entity);
-    for (IBehavior*& value : component.behaviors_ | std::views::values) {
+    for (const auto& value : component.behaviors_ | std::views::values) {
       value->OnUpdate(delta_time);
     }
   }
@@ -39,7 +39,7 @@ void LateBehaviorSystem::Update(Scene& scene, float delta_time) {
   bool any_ran = false;
   for (const auto& entity : registry.view<BehaviorsComponent>()) {
     BehaviorsComponent& component = registry.get<BehaviorsComponent>(entity);
-    for (IBehavior*& value : component.behaviors_ | std::views::values) {
+    for (const auto& value : component.behaviors_ | std::views::values) {
       any_ran = value->OnLateUpdate(delta_time) || any_ran;
     }
   }

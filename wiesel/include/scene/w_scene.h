@@ -129,6 +129,10 @@ class Scene {
 
   glm::vec2 GetRenderResolution() const { return render_resolution_; }
 
+  // Tells every behavior that the scene is about to go. Scenes do it
+  // themselves when they are destroyed.
+  void EndBehaviors();
+
   // Gives every camera the size of what it is seen in, in pixels, unless the
   // scene has a resolution of its own.
   void FitCameras(const glm::vec2& size);

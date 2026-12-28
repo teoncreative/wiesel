@@ -71,8 +71,8 @@ RecordingBehavior* MakeFallingBoxWithBehavior(Scene& scene, Entity& out_box,
   rb.mass = mass;
 
   auto& behaviors = entity.AddComponent<BehaviorsComponent>();
-  auto* behavior = new RecordingBehavior("recorder", entity);
-  behaviors.behaviors_["recorder"] = behavior;
+  auto* behavior =
+      &behaviors.AddBehavior<RecordingBehavior>("recorder", entity);
 
   out_box = entity;
   return behavior;

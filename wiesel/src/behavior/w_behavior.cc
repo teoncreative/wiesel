@@ -28,4 +28,21 @@ void BehaviorsComponent::OnEvent(Event& event) {
   }
 }
 
+void IBehavior::End() {
+  if (HasStarted() && !std::exchange(ended_, true)) {
+    OnDestroy();
+  }
+}
+
+void BehaviorsComponent::End() {
+  // They may add others to their entity on the way.
+  std::vector<IBehavior*> behaviors;
+  for (const auto& [name, behavior] : behaviors_) {
+    behaviors.push_back(behavior.get());
+  }
+  for (IBehavior* behavior : behaviors) {
+    behavior->End();
+  }
+}
+
 }  // namespace wiesel

@@ -84,7 +84,7 @@ void UIDocumentSystem::Update(Scene& scene, float delta_time) {
                           registry.any_of<BehaviorsComponent>(entity)) {
                         auto& bc = registry.get<BehaviorsComponent>(entity);
                         for (auto& [bname, behavior] : bc.behaviors_) {
-                          auto* mb = dynamic_cast<MonoBehavior*>(behavior);
+                          auto* mb = dynamic_cast<MonoBehavior*>(behavior.get());
                           if (mb && mb->script_instance()) {
                             mb->script_instance()->OnUIDataChanged(name);
                           }
@@ -101,7 +101,7 @@ void UIDocumentSystem::Update(Scene& scene, float delta_time) {
                         registry.any_of<BehaviorsComponent>(entity)) {
                       auto& bc = registry.get<BehaviorsComponent>(entity);
                       for (auto& [bname, behavior] : bc.behaviors_) {
-                        auto* mb = dynamic_cast<MonoBehavior*>(behavior);
+                        auto* mb = dynamic_cast<MonoBehavior*>(behavior.get());
                         if (mb && mb->script_instance()) {
                           mb->script_instance()->OnUIEvent(name);
                         }

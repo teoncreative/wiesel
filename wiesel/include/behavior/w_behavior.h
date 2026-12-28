@@ -39,6 +39,13 @@ class IBehavior {
   // After animation and before rendering. Returns whether anything ran.
   virtual bool OnLateUpdate(float_t /*delta_time*/) { return false; }
   virtual void OnEvent(Event& event);
+  // The entity, its scene or this behavior is about to go. Everything is still
+  // in place. Not called for one that never started, such as any behavior of a
+  // scene that is only edited.
+  virtual void OnDestroy() {}
+  virtual bool HasStarted() const { return true; }
+  // Calls OnDestroy when it is due, and only once.
+  void End();
 
   template <typename T, typename... Args>
   T& AddComponent(Args&&... args) {
@@ -143,26 +150,36 @@ class IBehavior {
   bool internal_behavior_;
   bool enabled_;
   bool unset_;
+
+ private:
+  bool ended_ = false;
 };
 
 // todo maybe use custom entity component system with
 // support for having multiple instances of the same component type?
 class BehaviorsComponent : public IComponent {
  public:
-  BehaviorsComponent() {}
-
-  virtual ~BehaviorsComponent() {}
+  BehaviorsComponent() = default;
+  // Owns its behaviors.
+  BehaviorsComponent(const BehaviorsComponent&) = delete;
+  BehaviorsComponent& operator=(const BehaviorsComponent&) = delete;
+  BehaviorsComponent(BehaviorsComponent&&) = default;
+  BehaviorsComponent& operator=(BehaviorsComponent&&) = default;
 
   void OnEvent(Event&);
 
+  // Ends the behaviors. Call it before removing the component or its entity.
+  void End();
+
   template <typename T, typename... Args>
   T& AddBehavior(Args&&... args) {
-    T* behavior = new T(std::forward<Args>(args)...);
-    behaviors_.insert(std::pair(behavior->GetName(), behavior));
-    return *behavior;
+    auto behavior = std::make_unique<T>(std::forward<Args>(args)...);
+    T& added = *behavior;
+    behaviors_.insert_or_assign(added.GetName(), std::move(behavior));
+    return added;
   }
 
-  std::unordered_map<std::string, IBehavior*> behaviors_;
+  std::unordered_map<std::string, std::unique_ptr<IBehavior>> behaviors_;
 };
 
 }  // namespace wiesel

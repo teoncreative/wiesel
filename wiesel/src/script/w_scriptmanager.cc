@@ -206,17 +206,11 @@ ScriptInstance::ScriptInstance(std::shared_ptr<ScriptData> data,
   handle_ = mono_object_new(Engine::script_manager().app_domain(),
                             data->mono_class());
 
-  // Set entity/behavior fields BEFORE calling the constructor, so that
-  // GetComponent etc. work if called from the C# constructor.
-  uint64_t behaviorPtr = reinterpret_cast<uint64_t>(behavior);
-  MonoClass* baseClass = Engine::script_manager().behavior_class();
-  MonoClassField* field =
-      mono_class_get_field_from_name(baseClass, "behaviorPtr");
-  mono_field_set_value(handle_, field, &behaviorPtr);
-
+  // Before the constructor, so that GetComponent and the like work in there.
   MonoObject* entity_obj = Engine::script_manager().CreateCSharpEntity(
       behavior->scene(), behavior->handle());
-  field = mono_class_get_field_from_name(baseClass, "Entity");
+  MonoClassField* field = mono_class_get_field_from_name(
+      Engine::script_manager().behavior_class(), "Entity");
   mono_field_set_value(handle_, field, entity_obj);
 
   mono_runtime_object_init(handle_);
@@ -226,9 +220,6 @@ ScriptInstance::ScriptInstance(std::shared_ptr<ScriptData> data,
 ScriptInstance::~ScriptInstance() {
   if (detached_) {
     return;  // Domain was unloaded, nothing to clean up
-  }
-  if (!errored_) {
-    OnDestroy();
   }
   mono_gchandle_free(gc_handle_);
 }
@@ -484,10 +475,15 @@ void ScriptInstance::OnDisable() {
 }
 
 void ScriptInstance::OnDestroy() {
-  if (!script_data_->on_destroy_method()) {
+  if (errored_) {
     return;
   }
-  InvokeSafe(script_data_->on_destroy_method(), handle_, nullptr);
+  if (behavior_->IsEnabled()) {
+    OnDisable();
+  }
+  if (script_data_->on_destroy_method()) {
+    InvokeSafe(script_data_->on_destroy_method(), handle_, nullptr);
+  }
 }
 
 bool ScriptInstance::OnPointerClick(float x, float y) {
@@ -755,7 +751,7 @@ MonoObject* ScriptManager::GetComponentByName(Scene* scene, entt::entity entity,
     auto& bc = scene->GetComponent<BehaviorsComponent>(entity);
     auto it = bc.behaviors_.find(name);
     if (it != bc.behaviors_.end()) {
-      auto* mb = dynamic_cast<MonoBehavior*>(it->second);
+      auto* mb = dynamic_cast<MonoBehavior*>(it->second.get());
       if (mb && mb->script_instance()) {
         return mb->script_instance()->handle();
       }
