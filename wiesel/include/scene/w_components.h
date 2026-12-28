@@ -15,6 +15,7 @@
 #include <entt/entt.hpp>
 #include "animation/w_animation_clip_asset.h"
 #include "animation/w_animation_player.h"
+#include "animation/w_cloth.h"
 #include "core/w_reflect.h"
 #include "events/w_events.h"
 #include "math/w_aabb.h"
@@ -335,12 +336,16 @@ struct SkeletalAnimRuntime {
   LocalPose animated;
   // The neutral stance of the model, which constraints measure from.
   LocalPose reference;
+  // The stance the mesh was made in, which is how cloth lies on the body.
+  LocalPose bound;
 
   // Rotations scripts lay over bones, applied after the animation and
   // before the constraints. One per bone.
   std::vector<BonePoseOverride> bone_overrides;
   // Where scripts want bones to be, in world space. One per constraint.
   std::vector<ReachTarget> reach_targets;
+  // The skirts, capes and hair of the rig.
+  ClothSimulation cloth;
   // Set when the rig has to be posed again.
   bool pose_dirty = false;
 
@@ -388,8 +393,9 @@ struct SkeletalAnimRuntime {
 
   // Makes the final pose out of the animated one: the rotations of scripts,
   // then the constraints of `player`, null for none. `world` places the rig.
+  // Cloth moves on by `delta_time`.
   void FinishPose(const Model& model, const AnimationPlayer* player,
-                  const glm::mat4& world);
+                  const glm::mat4& world, float delta_time = 0.0f);
 
   // Copies the bone matrices into the buffer the skinned meshes draw with.
   void UploadBones();

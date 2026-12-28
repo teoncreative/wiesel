@@ -267,8 +267,9 @@ LocalPose ReferencePose(const NodeHierarchy& hierarchy) {
   return pose;
 }
 
-void UseBindPoseAsReference(Model& model) {
-  NodeHierarchy& hierarchy = model.node_hierarchy;
+LocalPose BindPose(const Model& model) {
+  const NodeHierarchy& hierarchy = model.node_hierarchy;
+  LocalPose pose = RestPose(hierarchy);
   // Where the mesh was when it was bound.
   glm::mat4 mesh(1.0f);
   for (const std::shared_ptr<Mesh>& item : model.meshes) {
@@ -279,7 +280,7 @@ void UseBindPoseAsReference(Model& model) {
   }
   std::vector<glm::mat4> nodes(hierarchy.nodes.size());
   for (size_t i = 0; i < nodes.size(); i++) {
-    NodeInfo& node = hierarchy.nodes[i];
+    const NodeInfo& node = hierarchy.nodes[i];
     glm::mat4 parent =
         HasParent(hierarchy, i) ? nodes[node.parent_index] : glm::mat4(1.0f);
     int32_t bone = node.bone_index;
@@ -289,7 +290,20 @@ void UseBindPoseAsReference(Model& model) {
     }
     nodes[i] =
         mesh * glm::inverse(model.skeleton.bones[bone].inverse_bind_matrix);
-    node.reference = NodeTransform::FromMatrix(glm::inverse(parent) * nodes[i]);
+    pose[i] = NodeTransform::FromMatrix(glm::inverse(parent) * nodes[i]);
+  }
+  return pose;
+}
+
+void UseBindPoseAsReference(Model& model) {
+  LocalPose pose = BindPose(model);
+  std::vector<NodeInfo>& nodes = model.node_hierarchy.nodes;
+  for (size_t i = 0; i < nodes.size(); i++) {
+    int32_t bone = nodes[i].bone_index;
+    if (bone >= 0 &&
+        static_cast<size_t>(bone) < model.skeleton.bones.size()) {
+      nodes[i].reference = pose[i];
+    }
   }
 }
 

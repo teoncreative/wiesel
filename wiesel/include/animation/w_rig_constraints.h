@@ -38,7 +38,8 @@ struct ReachTarget {
 void SolveLimb(ModelPose& pose, int32_t end, glm::vec3 target, glm::vec3 pole);
 
 // Applies the constraints of a controller, null for none, and then the
-// targets that belong to none of them. `rest` is the neutral stance.
+// targets that belong to none of them. `rest` is the neutral stance. Cloth
+// needs time and is left to ClothSimulation.
 void ApplyConstraints(const NodeHierarchy& hierarchy, const LocalPose& rest,
                       const AnimationController* controller,
                       const NumberSource& number,

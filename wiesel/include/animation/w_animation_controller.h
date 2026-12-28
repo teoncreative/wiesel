@@ -242,11 +242,46 @@ struct FeetConstraint {
   std::string heading_parameter;
 };
 
+// Strands of bones that hang from the body and swing by themselves, as in a
+// skirt, a cape or hair. They come to rest the way they were made.
+struct ClothConstraint {
+  // A round part of the body from one bone to another that pushes the cloth
+  // away. Where the cloth lies closer than that at rest, it may stay so.
+  struct Body {
+    std::string from;
+    std::string to;
+    float radius = 0.1f;
+    float end_radius = 0.1f;
+
+    bool operator==(const Body&) const = default;
+  };
+
+  // The first bone of every strand. The last bone of a strand is only its
+  // end. Neighbors in the list hold together.
+  std::vector<std::string> strands;
+  bool closed = false;  // the last strand is a neighbor of the first
+  // How strongly it goes back to its shape, in 1/s^2: it swings
+  // sqrt(stiffness) / 6.28 times a second.
+  float stiffness = 60.0f;
+  float damping = 4.0f;  // how fast swinging calms down, in 1/s
+  float air = 1.0f;      // how much it stays behind a body that moves, in 1/s
+  // How much it feels of the way the whole rig goes and turns, from 0 to 1.
+  // Characters of a game start, stop and turn faster than cloth could follow.
+  float inertia = 0.25f;
+  // How far a piece of a strand may turn away from where the animation has it,
+  // in degrees. Only the body pushes it further. 180 = as far as it likes.
+  float swing = 180.0f;
+  std::vector<Body> bodies;
+
+  bool operator==(const ClothConstraint&) const = default;
+};
+
 struct RigConstraint {
   std::string name;
   float weight = 1.0f;
   std::string weight_parameter;  // multiplies the weight, empty = none
-  std::variant<TurnConstraint, ReachConstraint, FeetConstraint> settings;
+  std::variant<TurnConstraint, ReachConstraint, FeetConstraint, ClothConstraint>
+      settings;
 };
 
 // A .wanimcontroller asset. Knows nothing about the model that plays it or

@@ -18,16 +18,6 @@ namespace {
 
 const glm::vec3 kUp = glm::vec3(0.0f, 1.0f, 0.0f);
 
-glm::vec3 Direction(const glm::vec3& v, const glm::vec3& fallback) {
-  float length = glm::length(v);
-  return length > 1e-6f ? v / length : fallback;
-}
-
-// The shortest turn from one direction to another.
-glm::quat Swing(const glm::vec3& from, const glm::vec3& to) {
-  return glm::normalize(glm::rotation(from, to));
-}
-
 struct Solver {
   const NodeHierarchy& hierarchy;
   const LocalPose& rest;
@@ -37,7 +27,7 @@ struct Solver {
 
   void Apply(const TurnConstraint& turn, float weight) {
     float angle = glm::radians(number(turn.parameter, 0.0f)) * turn.scale;
-    glm::vec3 axis = Direction(turn.axis, kUp);
+    glm::vec3 axis = math::Direction(turn.axis, kUp);
     for (const BoneWeight& bone : turn.bones) {
       int32_t node = hierarchy.FindNode(bone.bone);
       if (node >= 0) {
@@ -71,9 +61,9 @@ struct Solver {
       glm::quat straight =
           glm::normalize(turned * glm::conjugate(rest[end].rotation));
       glm::vec3 along =
-          Direction(pose.At(end).position - pose.At(lower).position, kUp);
-      glm::vec3 bone = Direction(pose.Local(end).position, kUp);
-      glm::quat untwisted = Swing(straight * bone, along) * straight;
+          math::Direction(pose.At(end).position - pose.At(lower).position, kUp);
+      glm::vec3 bone = math::Direction(pose.Local(end).position, kUp);
+      glm::quat untwisted = math::Swing(straight * bone, along) * straight;
       pose.SetRotation(
           lower, glm::slerp(pose.At(lower).rotation, untwisted, reach.twist));
     }
@@ -170,7 +160,7 @@ void SolveLimb(ModelPose& pose, int32_t end, glm::vec3 target, glm::vec3 pole) {
       return;
     }
   }
-  glm::vec3 way = Direction(target - a, Direction(c - a, -kUp));
+  glm::vec3 way = math::Direction(target - a, math::Direction(c - a, -kUp));
   // Never quite straight, which would leave the joint without a side.
   float far = glm::clamp(glm::distance(target, a),
                          1.002f * std::abs(first - second) + 1e-5f,
@@ -178,7 +168,7 @@ void SolveLimb(ModelPose& pose, int32_t end, glm::vec3 target, glm::vec3 pole) {
 
   glm::vec3 side = pole;
   if (side == glm::vec3(0.0f)) {
-    side = Swing(Direction(c - a, way), way) * (b - a);
+    side = math::Swing(math::Direction(c - a, way), way) * (b - a);
   }
   side -= way * glm::dot(side, way);
   if (glm::length(side) < 1e-5f) {
@@ -190,10 +180,10 @@ void SolveLimb(ModelPose& pose, int32_t end, glm::vec3 target, glm::vec3 pole) {
   float along = (first * first - second * second + far * far) / (2.0f * far);
   float out = std::sqrt(std::max(0.0f, first * first - along * along));
   glm::vec3 joint = a + way * along + side * out;
-  pose.Turn(upper, Swing((b - a) / first, Direction(joint - a, way)));
+  pose.Turn(upper, math::Swing((b - a) / first, math::Direction(joint - a, way)));
   glm::vec3 from = pose.At(end).position - pose.At(lower).position;
   pose.Turn(lower,
-            Swing(Direction(from, way), Direction(a + way * far - joint, way)));
+            math::Swing(math::Direction(from, way), math::Direction(a + way * far - joint, way)));
 }
 
 void ApplyConstraints(const NodeHierarchy& hierarchy, const LocalPose& rest,
@@ -217,8 +207,9 @@ void ApplyConstraints(const NodeHierarchy& hierarchy, const LocalPose& rest,
       } else if (const auto* turn =
                      std::get_if<TurnConstraint>(&constraint.settings)) {
         solver.Apply(*turn, weight);
-      } else {
-        solver.Apply(std::get<FeetConstraint>(constraint.settings), weight);
+      } else if (const auto* feet =
+                     std::get_if<FeetConstraint>(&constraint.settings)) {
+        solver.Apply(*feet, weight);
       }
     }
   }

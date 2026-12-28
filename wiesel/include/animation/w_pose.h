@@ -33,6 +33,8 @@ LocalPose RestPose(const NodeHierarchy& hierarchy);
 // The neutral stance of a model, usually with the arms held out. Motions are
 // carried from model to model by how far they turn bones from it.
 LocalPose ReferencePose(const NodeHierarchy& hierarchy);
+// The stance the mesh was bound in.
+LocalPose BindPose(const Model& model);
 // Takes the stance the mesh was bound in as the neutral one. For files with
 // motions, whose nodes are left in some frame of one of them.
 void UseBindPoseAsReference(Model& model);

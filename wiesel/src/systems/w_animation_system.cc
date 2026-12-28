@@ -172,15 +172,16 @@ void AnimationSystem::Update(Scene& scene, float delta_time) {
   }
 
   // Also the rigs that no clip moves, when a script did. A target in the
-  // world moves against its rig all the time.
+  // world moves against its rig all the time, and cloth by itself.
   for (auto [entity, skel] : registry.view<SkeletalAnimRuntime>().each()) {
-    if (!skel.initialized || (!skel.pose_dirty && skel.reach_targets.empty())) {
+    if (!skel.initialized || (!skel.pose_dirty && skel.reach_targets.empty() &&
+                              !skel.cloth.IsActive())) {
       continue;
     }
     if (auto model = assets.Get<Model>(skel.model_handle)) {
       auto* animator = registry.try_get<AnimatorComponent>(entity);
       skel.FinishPose(*model, animator ? &animator->player : nullptr,
-                      scene.GetWorldMatrix(entity));
+                      scene.GetWorldMatrix(entity), delta_time);
     }
   }
 

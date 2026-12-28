@@ -88,6 +88,15 @@ glm::mat3 NormalMatrix(const glm::mat4& transform) {
   return glm::transpose(glm::inverse(linear));
 }
 
+glm::vec3 Direction(const glm::vec3& v, const glm::vec3& fallback) {
+  float length = glm::length(v);
+  return length > 1e-6f ? v / length : fallback;
+}
+
+glm::quat Swing(const glm::vec3& from, const glm::vec3& to) {
+  return glm::normalize(glm::rotation(from, to));
+}
+
 Ray ViewPointToRay(const glm::mat4& inv_view, const glm::mat4& inv_projection,
                    const glm::vec2& point) {
   // The projection already flips y for Vulkan, so the top of the view is -1.

@@ -503,6 +503,53 @@ bool FeetFields(AnimPropertiesContext& context, FeetConstraint& feet) {
   return changed;
 }
 
+bool ClothFields(AnimPropertiesContext& context, ClothConstraint& cloth) {
+  bool changed = LimitedField("Stiffness", cloth.stiffness, 0.0f, 2000.0f);
+  FieldHint(
+      "How strongly it goes back to its shape. Four times as much swings twice "
+      "as fast.");
+  changed |= LimitedField("Damping", cloth.damping, 0.0f, 60.0f);
+  FieldHint("How fast swinging calms down.");
+  changed |= LimitedField("Air", cloth.air, 0.0f, 60.0f);
+  FieldHint("How much it stays behind a body that moves.");
+  changed |= ShareField("Inertia", cloth.inertia);
+  FieldHint(
+      "How much it feels of the way the whole character goes and turns. The "
+      "animation is always felt.");
+  changed |= LimitedField("Swing", cloth.swing, 0.0f, 180.0f);
+  FieldHint(
+      "How far it may turn away from its shape, in degrees. Only the body "
+      "pushes it further.");
+  changed |= BoolField("Closed", cloth.closed);
+  FieldHint("The last strand is a neighbor of the first, as in a skirt.");
+  ImGui::SeparatorText("Strands");
+  changed |= BoneListField("strands", cloth.strands, context.rig);
+  FieldHint("The first bone of each. Neighbors in the list hold together.");
+  ImGui::SeparatorText("Body");
+  FieldHint("What pushes it away.");
+  for (size_t i = 0; i < cloth.bodies.size(); i++) {
+    ClothConstraint::Body& body = cloth.bodies[i];
+    ImGui::PushID(static_cast<int>(i));
+    changed |= BoneField("From", body.from, context.rig, "Pick a bone");
+    changed |= BoneField("To", body.to, context.rig, "Pick a bone");
+    changed |= LimitedField("Radius", body.radius, 0.0f, 10.0f, "%.3f");
+    changed |= LimitedField("End Radius", body.end_radius, 0.0f, 10.0f, "%.3f");
+    const bool removed = ImGui::Button(ICON_LC_X " Remove");
+    ImGui::Separator();
+    ImGui::PopID();
+    if (removed) {
+      cloth.bodies.erase(cloth.bodies.begin() + static_cast<ptrdiff_t>(i));
+      changed = true;
+      i--;
+    }
+  }
+  if (ImGui::Button(ICON_LC_PLUS " Add Body Part")) {
+    cloth.bodies.emplace_back();
+    changed = true;
+  }
+  return changed;
+}
+
 }  // namespace
 
 bool LayerProperties(AnimPropertiesContext& context, size_t index) {
@@ -649,9 +696,11 @@ bool ConstraintProperties(AnimPropertiesContext& context,
     changed |= TurnFields(context, *turn);
   } else if (auto* reach = std::get_if<ReachConstraint>(&constraint.settings)) {
     changed |= ReachFields(context, *reach);
+  } else if (auto* feet = std::get_if<FeetConstraint>(&constraint.settings)) {
+    changed |= FeetFields(context, *feet);
   } else {
     changed |=
-        FeetFields(context, std::get<FeetConstraint>(constraint.settings));
+        ClothFields(context, std::get<ClothConstraint>(constraint.settings));
   }
   EndPaddedSection();
   ImGui::PopID();

@@ -187,6 +187,8 @@ void SkeletalAnimRuntime::BuildRestPose(const Model& model) {
   rest = RestPose(model.node_hierarchy);
   animated = rest;
   reference = ReferencePose(model.node_hierarchy);
+  bound = BindPose(model);
+  cloth = {};
   ToModelSpace(model.node_hierarchy, rest, node_transforms);
   SkinPose(model, node_transforms, bone_matrices);
 
@@ -210,7 +212,8 @@ void SkeletalAnimRuntime::BuildRestPose(const Model& model) {
 
 void SkeletalAnimRuntime::FinishPose(const Model& model,
                                      const AnimationPlayer* player,
-                                     const glm::mat4& world) {
+                                     const glm::mat4& world,
+                                     float delta_time) {
   PROFILE_ZONE_SCOPED_N("SkeletalAnimRuntime::FinishPose");
   const NodeHierarchy& hierarchy = model.node_hierarchy;
   LocalPose pose = animated;
@@ -239,6 +242,8 @@ void SkeletalAnimRuntime::FinishPose(const Model& model,
   };
   ApplyConstraints(hierarchy, reference, player ? player->controller() : nullptr,
                    number, targets, pose);
+  cloth.Update(hierarchy, bound, player ? player->controller() : nullptr,
+               number, world, delta_time, pose);
 
   ToModelSpace(hierarchy, pose, node_transforms);
   SkinPose(model, node_transforms, bone_matrices);

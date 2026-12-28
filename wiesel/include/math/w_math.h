@@ -40,6 +40,12 @@ void DecomposeLinear(const glm::mat3& linear, glm::vec3& rotation,
 // normals then follow the linear part.
 glm::mat3 NormalMatrix(const glm::mat4& transform);
 
+// A vector at length 1, or the fallback when it is too short to have one.
+glm::vec3 Direction(const glm::vec3& v, const glm::vec3& fallback);
+
+// The shortest turn from one direction to another.
+glm::quat Swing(const glm::vec3& from, const glm::vec3& to);
+
 struct Ray {
   glm::vec3 origin{0.0f};
   glm::vec3 direction{0.0f, 0.0f, 1.0f};  // normalized

@@ -297,7 +297,7 @@ RigConstraint& AddConstraint(AnimationController& controller,
 }
 
 const char* ConstraintTypeName(const RigConstraint& constraint) {
-  constexpr const char* kNames[] = {"Turn", "Reach", "Feet"};
+  constexpr const char* kNames[] = {"Turn", "Reach", "Feet", "Cloth"};
   return kNames[constraint.settings.index()];
 }
 

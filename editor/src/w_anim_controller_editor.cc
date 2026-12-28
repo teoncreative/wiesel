@@ -475,6 +475,10 @@ bool AnimControllerEditor::RenderConstraints() {
       added = FeetConstraint();
     }
     FieldHint("Keeps feet above the ground and changes the length of steps.");
+    if (ImGui::MenuItem(ICON_LC_WIND "  Cloth")) {
+      added = ClothConstraint();
+    }
+    FieldHint("Lets a skirt, a cape or hair swing and keeps it off the body.");
     if (added) {
       AddConstraint(controller, std::move(*added));
       constraint_ = static_cast<int>(controller.constraints.size()) - 1;

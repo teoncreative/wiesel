@@ -864,6 +864,16 @@ WIESEL_TEST(ControllerComesBackFromItsFileAsItWas) {
   feet.settings = FeetConstraint{{"Foot"}, false, "stride", "heading"};
   controller.constraints = {
       TurnBy({{"Hips", 1.0f}, {"Chest", -1.0f}}, kX, "lean"), hold, feet};
+  ClothConstraint skirt;
+  skirt.strands = {"Skirt0", "Skirt1"};
+  skirt.closed = true;
+  skirt.stiffness = 81.0f;
+  skirt.damping = 3.0f;
+  skirt.air = 2.0f;
+  skirt.inertia = 0.5f;
+  skirt.swing = 40.0f;
+  skirt.bodies = {{"UpLeg", "Leg", 0.09f, 0.06f}};
+  controller.constraints.emplace_back().settings = skirt;
 
   nlohmann::json saved = SaveAnimationController(controller);
   std::shared_ptr<AnimationController> loaded = LoadAnimationController(saved);
@@ -880,6 +890,8 @@ WIESEL_TEST(ControllerComesBackFromItsFileAsItWas) {
   const auto& reach =
       std::get<ReachConstraint>(loaded->constraints.at(1).settings);
   EXPECT_NEAR(reach.pole.z, 9.0f, 1e-6f);
+  EXPECT_TRUE(std::get<ClothConstraint>(loaded->constraints.at(3).settings) ==
+              skirt);
   EXPECT_TRUE(ClipsOf(*loaded).size() == 1);
   EXPECT_NEAR(loaded->parameters["armed"].fade, 0.25f, 1e-6f);
 

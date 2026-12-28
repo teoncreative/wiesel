@@ -303,13 +303,31 @@ json SaveConstraint(const RigConstraint& constraint) {
     out["rotation_weight"] = reach->rotation_weight;
     out["twist"] = reach->twist;
     out["pole"] = SaveVector(reach->pole);
-  } else {
-    const auto& feet = std::get<FeetConstraint>(constraint.settings);
+  } else if (const auto* feet =
+                 std::get_if<FeetConstraint>(&constraint.settings)) {
     out["type"] = "Feet";
-    out["bones"] = feet.bones;
-    out["stay_above_ground"] = feet.stay_above_ground;
-    SaveName(out, "stride_parameter", feet.stride_parameter);
-    SaveName(out, "heading_parameter", feet.heading_parameter);
+    out["bones"] = feet->bones;
+    out["stay_above_ground"] = feet->stay_above_ground;
+    SaveName(out, "stride_parameter", feet->stride_parameter);
+    SaveName(out, "heading_parameter", feet->heading_parameter);
+  } else {
+    const auto& cloth = std::get<ClothConstraint>(constraint.settings);
+    out["type"] = "Cloth";
+    out["strands"] = cloth.strands;
+    out["closed"] = cloth.closed;
+    out["stiffness"] = cloth.stiffness;
+    out["damping"] = cloth.damping;
+    out["air"] = cloth.air;
+    out["inertia"] = cloth.inertia;
+    out["swing"] = cloth.swing;
+    json bodies = json::array();
+    for (const ClothConstraint::Body& body : cloth.bodies) {
+      bodies.push_back({{"from", body.from},
+                        {"to", body.to},
+                        {"radius", body.radius},
+                        {"end_radius", body.end_radius}});
+    }
+    out["bodies"] = bodies;
   }
   return out;
 }
@@ -338,6 +356,24 @@ RigConstraint LoadConstraint(const json& saved) {
     feet.stride_parameter = saved.value("stride_parameter", "");
     feet.heading_parameter = saved.value("heading_parameter", "");
     constraint.settings = feet;
+  } else if (type == "Cloth") {
+    ClothConstraint cloth;
+    cloth.strands = saved.value("strands", std::vector<std::string>());
+    cloth.closed = saved.value("closed", cloth.closed);
+    cloth.stiffness = saved.value("stiffness", cloth.stiffness);
+    cloth.damping = saved.value("damping", cloth.damping);
+    cloth.air = saved.value("air", cloth.air);
+    cloth.inertia = saved.value("inertia", cloth.inertia);
+    cloth.swing = saved.value("swing", cloth.swing);
+    for (const json& entry : saved.value("bodies", json::array())) {
+      ClothConstraint::Body body;
+      body.from = entry.value("from", "");
+      body.to = entry.value("to", "");
+      body.radius = entry.value("radius", body.radius);
+      body.end_radius = entry.value("end_radius", body.radius);
+      cloth.bodies.push_back(std::move(body));
+    }
+    constraint.settings = cloth;
   } else {
     TurnConstraint turn;
     turn.bones = LoadBones(saved, "bones");
