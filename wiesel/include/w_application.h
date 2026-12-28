@@ -52,6 +52,7 @@ class Application {
 
   WIESEL_GETTER_FN float_t GetDeltaTime() const { return delta_time_; }
 
+  // 0 is no limit.
   void SetMaxFPS(float_t max_fps) { max_fps_ = max_fps; }
 
   WIESEL_GETTER_FN float_t GetMaxFPS() const { return max_fps_; }
@@ -73,6 +74,8 @@ class Application {
 
  private:
   void UpdateKeyboardAxis();
+  // Sleeps until the next frame may start.
+  void LimitFrameRate();
 
  protected:
   std::vector<std::function<void()>> main_thread_queue_;
@@ -93,6 +96,7 @@ class Application {
   float_t fps_timer_ = 0.0f;
   uint32_t frame_count_ = 0;
   float_t fps_ = 0.0f;
+  uint64_t frame_start_ns_ = 0;
   float_t max_fps_ = 0.0f;        // 0 = unlimited
   float_t idle_max_fps_ = 15.0f;  // FPS when idle (no input)
   // Seconds of no input before idle mode. Never, unless an application asks:

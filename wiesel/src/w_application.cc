@@ -11,8 +11,7 @@
 
 #include "w_application.h"
 
-#include <chrono>
-#include <thread>
+#include <SDL3/SDL_timer.h>
 
 #include "asset/w_asset_manager.h"
 #include "audio/w_audio.h"
@@ -110,6 +109,20 @@ void Application::RemoveLayer(const std::shared_ptr<Layer>& layer) {
   // todo
 }
 
+void Application::LimitFrameRate() {
+  const float_t fps = is_idle_ ? idle_max_fps_ : max_fps_;
+  if (fps > 0.0f) {
+    // From start to start, so the work of a frame counts towards its time.
+    const uint64_t next =
+        frame_start_ns_ + static_cast<uint64_t>(SDL_NS_PER_SECOND / fps);
+    const uint64_t now = SDL_GetTicksNS();
+    if (now < next) {
+      SDL_DelayPrecise(next - now);
+    }
+  }
+  frame_start_ns_ = SDL_GetTicksNS();
+}
+
 void Application::Run() {
   PROFILE_THREAD("Application Thread");
   previous_frame_ = Time::GetTime();
@@ -124,6 +137,12 @@ void Application::Run() {
   std::shared_ptr<Renderer> renderer = headless ? nullptr : Engine::renderer();
   while (is_running_) {
     PROFILE_FRAME_MARK();
+    // Before input is polled, so the wait does not add to its latency.
+    // Headless runs as fast as it can; there is no display to pace to and a
+    // test should not wait on a frame cap.
+    if (!headless) {
+      LimitFrameRate();
+    }
     float time = Time::GetTime();
     delta_time_ = time - previous_frame_;
     previous_frame_ = time;
@@ -161,24 +180,6 @@ void Application::Run() {
       if (idle_timer_ >= idle_timeout_ && !is_idle_) {
         is_idle_ = true;
         LOG_DEBUG("Idle mode enabled ({}fps)", idle_max_fps_);
-      }
-    }
-
-    // FPS cap: sleep to hit target frame time (idle or active).
-    // Done before input polling so we don't add latency between
-    // events arriving and the frame that processes them.
-    // Headless runs as fast as it can; there is no display to pace to and a
-    // test should not wait on a frame cap.
-    if (!headless) {
-      float_t target_fps = is_idle_ ? idle_max_fps_ : max_fps_;
-      if (target_fps > 0.0f) {
-        float_t target_frame_time = 1.0f / target_fps;
-        float_t elapsed = Time::GetTime() - previous_frame_;
-        float_t remaining = target_frame_time - elapsed;
-        if (remaining > 0.0005f) {
-          std::this_thread::sleep_for(std::chrono::microseconds(
-              static_cast<int64_t>(remaining * 1000000.0f)));
-        }
       }
     }
 
