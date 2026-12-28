@@ -3961,26 +3961,29 @@ void Renderer::DrawSprite(SpriteRendererComponent& sprite,
 
   // Lazily resolve GPU data from asset manager
   if (!sprite.gpu_data_ || sprite.sprite_handle_ != sprite.bound_sprite_) {
-    sprite.gpu_data_ =
-        Engine::asset_manager().Get<SpriteGpuData>(sprite.sprite_handle_);
-    if (!sprite.gpu_data_) {
-      return;
-    }
+    // A clip or a script may switch to a sprite that is not loaded yet. The one
+    // before stays until it is.
+    std::shared_ptr<SpriteGpuData> loaded =
+        Engine::asset_manager().GetOrStartLoad<SpriteGpuData>(
+            sprite.sprite_handle_);
+    if (loaded) {
+      sprite.gpu_data_ = std::move(loaded);
 
-    // Allocate per-instance UBO if needed
-    if (!sprite.ubo_) {
-      sprite.ubo_ =
-          CreateUniformBuffer("Sprite UBO", sizeof(SpriteUniformData));
-    }
+      // Allocate per-instance UBO if needed
+      if (!sprite.ubo_) {
+        sprite.ubo_ =
+            CreateUniformBuffer("Sprite UBO", sizeof(SpriteUniformData));
+      }
 
-    // Rebuild descriptor set for the new sprite
-    sprite.descriptor_ = std::make_shared<DescriptorSet>();
-    sprite.descriptor_->SetLayout(GetDescriptorLayout("SpriteDraw"));
-    sprite.descriptor_->AddCombinedImageSampler(0, sprite.gpu_data_->view,
-                                                sprite.gpu_data_->sampler);
-    sprite.descriptor_->AddUniformBuffer(1, sprite.ubo_);
-    sprite.descriptor_->Bake();
-    sprite.bound_sprite_ = sprite.sprite_handle_;
+      // Rebuild descriptor set for the new sprite
+      sprite.descriptor_ = std::make_shared<DescriptorSet>();
+      sprite.descriptor_->SetLayout(GetDescriptorLayout("SpriteDraw"));
+      sprite.descriptor_->AddCombinedImageSampler(0, sprite.gpu_data_->view,
+                                                  sprite.gpu_data_->sampler);
+      sprite.descriptor_->AddUniformBuffer(1, sprite.ubo_);
+      sprite.descriptor_->Bake();
+      sprite.bound_sprite_ = sprite.sprite_handle_;
+    }
   }
 
   if (!sprite.gpu_data_ || !sprite.descriptor_) {

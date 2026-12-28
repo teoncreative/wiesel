@@ -42,17 +42,17 @@ const vec2 quadPos[6] = vec2[6](
 
 void main() {
     vec2 localPos = quadPos[gl_VertexIndex];
-    vec2 uv = -inUV;
 
-    // Apply flip
+    // Mirrors the quad and not the picture, which may be one of many in a
+    // sheet.
     if (flipX != 0) {
-        uv.x = 1.0 - uv.x;
+        localPos.x = -localPos.x;
     }
     if (flipY != 0) {
-        uv.y = 1.0 - uv.y;
+        localPos.y = -localPos.y;
     }
 
-    outUV = uv;
+    outUV = inUV;
     outTint = vec4(toLinear(tint.rgb), tint.a);
     gl_Position = cam.projection * cam.viewMatrix * modelMatrix * vec4(localPos, 0, 1);
 }

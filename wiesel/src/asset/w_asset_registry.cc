@@ -688,9 +688,11 @@ void InitializeAssetRegistry() {
                   float u1 = uv.x + uv.z;
                   float v1 = uv.y + uv.w;
 
+                  // In the order of the corners in sprite_shader.vert, whose
+                  // y points up while v runs down the picture.
                   std::vector<VertexSprite> uvs = {
-                      {{u0, v0}}, {{u1, v0}}, {{u1, v1}},
-                      {{u0, v0}}, {{u1, v1}}, {{u0, v1}},
+                      {{u0, v1}}, {{u1, v1}}, {{u1, v0}},
+                      {{u0, v1}}, {{u1, v0}}, {{u0, v0}},
                   };
                   gpu->vertex_buffer = Engine::renderer()->CreateVertexBuffer(
                       "SpriteGpuData::vertex_buffer", uvs);
@@ -873,6 +875,15 @@ void InitializeAssetRegistry() {
                 j["property_curves"].is_array()) {
               for (const auto& cj : j["property_curves"]) {
                 data->property_curves.push_back(ParsePropertyCurve(cj));
+                // Such as the sprites it switches between, which have to be
+                // there when their turn comes.
+                for (const auto& key :
+                     data->property_curves.back().asset_keys) {
+                  if (key.value.IsValid()) {
+                    Engine::asset_manager().AddDependency(handle, key.value);
+                    Engine::asset_manager().LoadSync(key.value);
+                  }
+                }
               }
             }
 
