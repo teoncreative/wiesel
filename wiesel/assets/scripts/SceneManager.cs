@@ -43,6 +43,16 @@ namespace WieselEngine
         }
 
         /// <summary>
+        /// How many assets are loading in the background. A model asks for its
+        /// textures when it is first drawn, so it can be 0 for a moment in
+        /// between: wait until it stays 0 for a few frames.
+        /// </summary>
+        public static int PendingAssetLoads
+        {
+            get { return Internals.SceneManager_GetPendingAssetLoads(); }
+        }
+
+        /// <summary>
         /// Check if the target scene is fully loaded and ready to activate.
         /// </summary>
         public static bool IsSceneReady

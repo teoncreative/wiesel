@@ -3467,6 +3467,10 @@ float Internals_SceneManager_GetLoadProgress() {
   return Engine::scene_manager().GetLoadProgress();
 }
 
+int Internals_SceneManager_GetPendingAssetLoads() {
+  return static_cast<int>(Engine::asset_manager().GetPendingLoads());
+}
+
 bool Internals_SceneManager_IsSceneReady() {
   return Engine::scene_manager().IsSceneReady();
 }
@@ -4667,6 +4671,7 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(SceneManager_LoadSceneAsync);
   WIESEL_ADD_INTERNAL_CALL(SceneManager_LoadSceneWithLoading);
   WIESEL_ADD_INTERNAL_CALL(SceneManager_GetLoadProgress);
+  WIESEL_ADD_INTERNAL_CALL(SceneManager_GetPendingAssetLoads);
   WIESEL_ADD_INTERNAL_CALL(SceneManager_IsSceneReady);
   WIESEL_ADD_INTERNAL_CALL(SceneManager_ActivateLoadedScene);
   WIESEL_ADD_INTERNAL_CALL(SceneManager_UnloadScene);

@@ -138,6 +138,30 @@ WIESEL_TEST(LoadSyncTakesOverAQueuedLoad) {
   EXPECT_TRUE(loads == 1);
 }
 
+WIESEL_TEST(PendingLoadsCountUntilTheyAreDone) {
+  ImportFolder folder("pending");
+  folder.Write("a.txt", "text");
+  folder.Write("b.txt", "text");
+  std::atomic<bool> release = false;
+  SlowLoads slow([&](AssetHandle) {
+    while (!release) {
+      std::this_thread::yield();
+    }
+    return true;
+  });
+  AssetManager& manager = Engine::asset_manager();
+  EXPECT_TRUE(manager.GetPendingLoads() == 0);
+  // One runs, the other waits for the only thread.
+  manager.LoadAsync(folder.Import("a.txt", AssetType::Text));
+  manager.LoadAsync(folder.Import("b.txt", AssetType::Text));
+  const uint32_t pending = manager.GetPendingLoads();
+  release = true;
+  while (manager.GetPendingLoads() > 0) {
+    std::this_thread::yield();
+  }
+  EXPECT_TRUE(pending == 2);
+}
+
 WIESEL_TEST(AssetThatNeedsItselfDoesNotHang) {
   ImportFolder folder("self");
   folder.Write("a.txt", "text");

@@ -96,6 +96,9 @@ class AssetManager {
 
   AssetStats GetStats() const;
 
+  // How many loads in the background are queued or running.
+  uint32_t GetPendingLoads() const { return in_flight_async_loads_; }
+
   // Load state
   bool SetLoadState(AssetHandle handle, AssetLoadState expected,
                     AssetLoadState new_state);

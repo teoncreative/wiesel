@@ -543,6 +543,8 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern float SceneManager_GetLoadProgress();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int SceneManager_GetPendingAssetLoads();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool SceneManager_IsSceneReady();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void SceneManager_ActivateLoadedScene();
