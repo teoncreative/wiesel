@@ -12,7 +12,9 @@
 #pragma once
 #include <SPIRV/GlslangToSpv.h>
 #include <functional>
+#include <mutex>
 #include <string>
+#include <unordered_map>
 #include "glslang/Include/ResourceLimits.h"
 #include "glslang/Public/ShaderLang.h"
 #include "rendering/w_shader.h"
@@ -34,4 +36,27 @@ bool ShaderToSPV(ShaderType type, bool debug, const std::vector<char>& input,
                  std::vector<uint32_t>& output,
                  const IncludeResolver& include = nullptr,
                  std::string* log = nullptr);
+
+// Remembers what shaders compiled to. Flipping a render option builds most
+// pipelines again, from sources that have not changed.
+class CodeCache {
+ public:
+  // As ShaderToSPV. Compiles only when the source, the defines or a file it
+  // includes differ from last time. `path` tells apart shaders that resolve
+  // the same include to different files.
+  bool Compile(const std::string& path, ShaderType type, bool debug,
+               const std::vector<char>& input,
+               const std::vector<std::string>& defines,
+               std::vector<uint32_t>& output, const IncludeResolver& include,
+               std::string* log = nullptr);
+
+ private:
+  struct Entry {
+    std::unordered_map<std::string, std::string> includes;
+    std::vector<uint32_t> code;
+  };
+
+  std::mutex mutex_;
+  std::unordered_map<std::string, Entry> entries_;
+};
 }  // namespace wiesel::spirv

@@ -364,6 +364,12 @@ class Renderer {
 
   WIESEL_GETTER_FN VkDevice GetLogicalDevice();
 
+  // Pipelines that are built again, such as after a render option changes,
+  // are found in here.
+  WIESEL_GETTER_FN VkPipelineCache pipeline_cache() const {
+    return pipeline_cache_;
+  }
+
   WIESEL_GETTER_FN struct VmaAllocator_T* GetAllocator() {
     return vma_allocator_;
   }
@@ -822,6 +828,7 @@ class Renderer {
   VkInstance instance_{};
   VkPhysicalDevice physical_device_ = VK_NULL_HANDLE;
   VkDevice logical_device_{};
+  VkPipelineCache pipeline_cache_ = VK_NULL_HANDLE;
   struct VmaAllocator_T* vma_allocator_ = nullptr;
   VkSurfaceKHR surface_{};
   VkQueue graphics_queue_{};

@@ -11,6 +11,8 @@
 
 #include "util/w_spirv.h"
 
+#include <algorithm>
+
 #include "glslang/Public/ResourceLimits.h"
 #include "util/w_logger.h"
 
@@ -141,6 +143,53 @@ bool ShaderToSPV(ShaderType type, bool debug, const std::vector<char>& input,
     opt.stripDebugInfo = true;
   }
   glslang::GlslangToSpv(*program.getIntermediate(stage), output, &opt);
+  return true;
+}
+
+bool CodeCache::Compile(const std::string& path, ShaderType type, bool debug,
+                        const std::vector<char>& input,
+                        const std::vector<std::string>& defines,
+                        std::vector<uint32_t>& output,
+                        const IncludeResolver& include, std::string* log) {
+  std::string key = path + '\0' + std::to_string(type) + (debug ? "d" : "r");
+  for (const std::string& define : defines) {
+    key += '\0' + define;
+  }
+  key += std::string(2, '\0');
+  key.append(input.begin(), input.end());
+
+  {
+    std::lock_guard lock(mutex_);
+    auto found = entries_.find(key);
+    if (found != entries_.end()) {
+      const Entry& entry = found->second;
+      std::string text;
+      bool same = std::all_of(entry.includes.begin(), entry.includes.end(),
+                              [&](const auto& file) {
+                                return include && include(file.first, text) &&
+                                       text == file.second;
+                              });
+      if (same) {
+        output = entry.code;
+        return true;
+      }
+    }
+  }
+
+  Entry entry;
+  IncludeResolver remember = [&](const std::string& name, std::string& out) {
+    if (!include || !include(name, out)) {
+      return false;
+    }
+    entry.includes[name] = out;
+    return true;
+  };
+  if (!ShaderToSPV(type, debug, input, defines, entry.code, remember, log)) {
+    return false;
+  }
+  output = entry.code;
+  std::lock_guard lock(mutex_);
+  entries_[key] = std::move(entry);
   return true;
 }
 

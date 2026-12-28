@@ -226,3 +226,50 @@ WIESEL_TEST(SpliceKeepsTemplateLineNumbers) {
   // No marker, nothing to paste into.
   EXPECT_TRUE(SpliceSurfaceShader("a\nb\n", "x") == "a\nb\n");
 }
+
+WIESEL_TEST(ShadersAreCompiledAgainOnlyWhenTheyChange) {
+  const std::string source =
+      "#version 460\n"
+      "#extension GL_GOOGLE_include_directive : require\n"
+      "#include \"shade.glsl\"\n"
+      "layout(location = 0) out vec4 color;\n"
+      "void main() { color = vec4(SHADE); }\n";
+  const std::vector<char> text(source.begin(), source.end());
+  // The cache reads an include once to compare it, the compiler once more.
+  int reads = 0;
+  std::string shade = "#define SHADE 0.25\n";
+  spirv::IncludeResolver include = [&](const std::string& name,
+                                       std::string& out) {
+    reads++;
+    out = shade;
+    return name == "shade.glsl";
+  };
+  spirv::Init();
+  spirv::CodeCache cache;
+  std::vector<uint32_t> first;
+  std::vector<uint32_t> second;
+  EXPECT_TRUE(cache.Compile("a", ShaderTypeFragment, false, text, {}, first,
+                            include));
+  EXPECT_TRUE(reads == 1);
+  EXPECT_TRUE(cache.Compile("a", ShaderTypeFragment, false, text, {}, second,
+                            include));
+  EXPECT_TRUE(reads == 2);
+  EXPECT_TRUE(!first.empty() && first == second);
+
+  shade = "#define SHADE 0.75\n";
+  EXPECT_TRUE(cache.Compile("a", ShaderTypeFragment, false, text, {}, second,
+                            include));
+  EXPECT_TRUE(reads == 4);
+  EXPECT_TRUE(first != second);
+
+  // Other defines are another shader, and a broken one is not remembered.
+  EXPECT_TRUE(cache.Compile("a", ShaderTypeFragment, false, text, {"OTHER"},
+                            second, include));
+  EXPECT_TRUE(reads == 5);
+  shade = "";
+  std::string log;
+  EXPECT_TRUE(!cache.Compile("a", ShaderTypeFragment, false, text, {}, second,
+                             include, &log));
+  EXPECT_TRUE(!log.empty());
+  spirv::Cleanup();
+}

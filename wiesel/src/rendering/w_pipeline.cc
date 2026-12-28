@@ -351,8 +351,9 @@ void Pipeline::Bake() {
   pipelineInfo.subpass = 0;
 
   WIESEL_CHECK_VKRESULT(vkCreateGraphicsPipelines(
-      Engine::renderer()->GetLogicalDevice(), VK_NULL_HANDLE, 1, &pipelineInfo,
-      nullptr, &pipeline_));
+      Engine::renderer()->GetLogicalDevice(),
+      Engine::renderer()->pipeline_cache(), 1, &pipelineInfo, nullptr,
+      &pipeline_));
 
   is_allocated_ = true;
 }

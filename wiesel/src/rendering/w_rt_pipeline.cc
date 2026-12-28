@@ -176,7 +176,8 @@ void RTPipeline::Bake() {
   rtInfo.layout = layout_;
 
   WIESEL_CHECK_VKRESULT(renderer_->vkCreateRayTracingPipelinesKHR()(
-      device, VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &rtInfo, nullptr, &pipeline_));
+      device, VK_NULL_HANDLE, renderer_->pipeline_cache(), 1, &rtInfo, nullptr,
+      &pipeline_));
 
   CreateSBT();
   is_allocated_ = true;

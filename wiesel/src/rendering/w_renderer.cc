@@ -168,6 +168,10 @@ void Renderer::Initialize(const RendererProperties&& properties) {
 #endif
 
   CreateLogicalDevice();
+  VkPipelineCacheCreateInfo cache_info{};
+  cache_info.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
+  WIESEL_CHECK_VKRESULT(vkCreatePipelineCache(logical_device_, &cache_info,
+                                              nullptr, &pipeline_cache_));
   LoadDeviceExtensions();
   InitMemoryAllocator();
   CreateGlobalUniformBuffers();
@@ -1821,6 +1825,8 @@ void Renderer::Cleanup() {
 
   vmaDestroyAllocator(vma_allocator_);
   vma_allocator_ = nullptr;
+
+  vkDestroyPipelineCache(logical_device_, pipeline_cache_, nullptr);
 
   LOG_DEBUG("Destroying device");
   vkDestroyDevice(logical_device_, nullptr);

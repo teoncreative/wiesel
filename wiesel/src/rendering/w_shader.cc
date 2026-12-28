@@ -85,8 +85,9 @@ bool LoadShaderCode(const ShaderProperties& properties,
                                                  std::string& out) {
     return ReadInclude(properties.virtual_path, name, out);
   };
-  return spirv::ShaderToSPV(properties.type, debug, data, properties.defines,
-                            code, include, log);
+  static spirv::CodeCache cache;
+  return cache.Compile(properties.virtual_path, properties.type, debug, data,
+                       properties.defines, code, include, log);
 }
 
 }  // namespace

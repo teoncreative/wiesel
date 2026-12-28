@@ -78,7 +78,8 @@ void ComputePipeline::Bake() {
   pipeline_info.stage.pName = shader_->properties_.main.c_str();
   pipeline_info.layout = layout_;
   WIESEL_CHECK_VKRESULT(vkCreateComputePipelines(
-      device, VK_NULL_HANDLE, 1, &pipeline_info, nullptr, &pipeline_));
+      device, renderer_->pipeline_cache(), 1, &pipeline_info, nullptr,
+      &pipeline_));
 }
 
 void ComputePipeline::Bind(VkCommandBuffer cmd) {
