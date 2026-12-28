@@ -1,6 +1,24 @@
 - editor: mcp support, so an agent can drive the editor and the running game:
   read and change the scene, run it, read the log and validation output, take
   screenshots
+- editor: asset handles, still to try by hand (copying a handle works):
+  rename and move an asset that is in use, everything using it should still
+  find it, also after a restart.
+  export a project with a model that was just copied into its assets, its
+  textures and materials should be there in the exported game.
+  a texture with a 9-slice border, in the ui and on a billboard.
+  sound, and the loading screen of a networked scene change
+- editor: game export that optimizes assets. first step done, everything goes
+  by handle. next, in this order:
+  the exporter out of EditorLayer so it can be tested, dependencies followed
+  from the scenes (rml/rcss links and shader includes are still paths and have
+  to be recorded), a report of unused assets, zstd per pak entry.
+  baked assets: bc7 textures with mips, then meshes without assimp. the editor
+  uses the same files through a cache.
+  presets (size, load time) and overrides per asset
+- editor: ExportGame computes a subfolder with the game's name and then exports
+  into the selected folder itself (w_editor_project.cc). old .wpak files stay
+  in the export folder and the runtime mounts all of them
 - engine: rotation order changed to yaw, pitch, roll (Ry * Rx * Rz), so roll
   turns an entity around its own forward. all conversions go through
   math/w_math.h. the four example scenes were converted once (5291 rotations,
@@ -29,11 +47,6 @@
   (SkeletalAnimRuntime::SetModel). a script that kept bone indices of the old
   model gets no signal to look them up again. unrun: a model reimported while
   a rig plays it, and the bone buffer kept across models, grep TOCHECK
-- engine: a headless frame, and one with the window minimized, never reaches
-  SceneManager::EndFrame, since Application::Run skips OnPostPresent there.
-  destroyed entities stay alive and valid, and an unloaded scene is never
-  torn down, so its scripts get no OnDestroy. fixing it turns teardown on in
-  every headless test run
 - engine: scripts can load and unload scenes mid frame
   (SceneManager::WalkLoadedScenes, UnloadScene queued to the next
   BeginFrame). unrun: events, the frame end and editor play mode, grep
