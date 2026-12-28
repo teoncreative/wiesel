@@ -22,8 +22,8 @@ void LightSystem::Update(Scene& scene, float delta_time) {
   // The camera system reads the sun from this list for its cascades. The
   // list a frame draws with is gathered again across all scenes when it
   // renders.
-  gatherer_.Add(scene);
-  gatherer_.Write(Engine::renderer()->lights_data());
+  gatherer_.AddDirectOf(scene);
+  gatherer_.Write(Engine::renderer()->lights_data(), points_);
 }
 
 }  // namespace wiesel

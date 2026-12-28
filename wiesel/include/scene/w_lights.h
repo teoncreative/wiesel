@@ -73,18 +73,37 @@ struct alignas(16) LightPoint {
   float constant;
   float linear;
   float exp;
+  // How far it shines in units of the world, fading out softly toward there.
+  // 0 = until it is too faint to see. Many small lights that say how far they
+  // shine cost little, since a pixel only looks at those that reach it.
+  float range = 0.0f;
+  // Whether it casts shadows, ray traced ones or else short ones where things
+  // touch. Many small lights look right without and cost a lot less.
+  uint32_t cast_shadows = 1;
 };
 
-static const int MAX_LIGHTS = 16;
+static_assert(offsetof(LightPoint, constant) == 48);
+static_assert(offsetof(LightPoint, cast_shadows) == 64);
+static_assert(sizeof(LightPoint) == 80);
+
+// How far a light shines: its range, or where it gets too faint to see.
+float ShineRange(const LightPoint& light);
+
+static const int MAX_LIGHTS = 16;  // directional ones
+static constexpr uint32_t kMaxPointLights = 1024;
 
 struct alignas(16) LightsUniformData {
   LightsUniformData() : direct_light_count(0), point_light_count(0) {};
 
   uint32_t direct_light_count;
   uint32_t point_light_count;
+  // What the shaders find the cell of a pixel with, see LightClusters.
+  float cluster_start = 1.0f;
+  float cluster_scale = 0.0f;
   LightDirect direct_lights[MAX_LIGHTS];
-  LightPoint point_lights[MAX_LIGHTS];
 };
+
+static_assert(offsetof(LightsUniformData, direct_lights) == 16);
 
 // Whether the list has a sun: a first directional light that casts shadows.
 inline bool HasSun(const LightsUniformData& lights) {
@@ -105,19 +124,25 @@ struct LightsSkipped {
 // first of them is the sun: cascaded shadows have room for one caster, so
 // only a light that casts shadows and leads the list gets them.
 //
-// A list holds MAX_LIGHTS of each kind. Past that, directional lights are
-// dropped from the end and point lights farthest from the focus first.
+// A frame draws MAX_LIGHTS directional and kMaxPointLights point lights. Past
+// that, directional lights are dropped from the end and point lights farthest
+// from the focus first.
 class LightGatherer {
  public:
   // Every light in the scene, at its world transform, oldest first.
   void Add(Scene& scene);
+  // Only the directional ones.
+  void AddDirectOf(Scene& scene);
   void AddDirect(const LightDirect& light, const glm::vec3& position,
                  const glm::vec3& direction);
   void AddPoint(const LightPoint& light, const glm::vec3& position);
 
   // Writes what was added since the last call. Without a focus, point lights
   // over the limit are dropped in the order they were added too.
+  // The point lights come out with the range they shine, those that cast
+  // shadows first.
   LightsSkipped Write(LightsUniformData& lights,
+                      std::vector<LightPoint>& points,
                       const glm::vec3* focus = nullptr);
 
  private:

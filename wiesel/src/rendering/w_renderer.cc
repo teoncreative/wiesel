@@ -1400,130 +1400,22 @@ std::shared_ptr<DescriptorSet> Renderer::CreateShadowMeshDescriptors(
 
 std::shared_ptr<DescriptorSet> Renderer::CreateGlobalDescriptors(
     CameraComponent& camera) {
-  std::shared_ptr<DescriptorSet> object = std::make_shared<DescriptorSet>();
-
-  VkDescriptorPoolSize pool_sizes[] = {
-      {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 3},
-      {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1}};
-
-  VkDescriptorPoolCreateInfo pool_info{};
-  pool_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-  pool_info.poolSizeCount = std::size(pool_sizes);
-  pool_info.pPoolSizes = pool_sizes;
-  pool_info.maxSets = 1;
-  // Allocate pool
-  WIESEL_CHECK_VKRESULT(vkCreateDescriptorPool(
-      logical_device_, &pool_info, nullptr, &object->descriptor_pool_));
-
-  std::vector<VkDescriptorSetLayout> layouts{
-      1, GetDescriptorLayout("Global")->layout_};
-  VkDescriptorSetAllocateInfo allocInfo{};
-  allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-  allocInfo.descriptorPool = object->descriptor_pool_;
-  allocInfo.descriptorSetCount = 1;
-  allocInfo.pSetLayouts = layouts.data();
-  WIESEL_CHECK_VKRESULT(vkAllocateDescriptorSets(logical_device_, &allocInfo,
-                                                 &object->descriptor_set_));
-
-  std::vector<VkWriteDescriptorSet> writes;
-  writes.reserve(4);
-  std::vector<VkDescriptorBufferInfo> buffer_infos;
-  buffer_infos.reserve(3);
-  std::vector<VkDescriptorImageInfo> image_infos;
-  image_infos.reserve(1);
-
-  {
-    VkDescriptorBufferInfo buffer_info;
-    buffer_info.buffer = lights_uniform_buffer_->buffer_handle_;
-    buffer_info.offset = 0;
-    buffer_info.range = sizeof(LightsUniformData);
-    buffer_infos.emplace_back(buffer_info);
-
-    VkWriteDescriptorSet set{};
-    set.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-    set.dstSet = object->descriptor_set_;
-    set.dstBinding = 0;
-    set.dstArrayElement = 0;
-    set.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    set.descriptorCount = 1;
-    set.pBufferInfo = &buffer_infos[buffer_infos.size() - 1];
-    set.pNext = nullptr;
-
-    writes.emplace_back(set);
+  auto set = std::make_shared<DescriptorSet>();
+  set->SetLayout(GetDescriptorLayout("Global"));
+  set->AddUniformBuffer(0, lights_uniform_buffer_);
+  set->AddUniformBuffer(1, camera_uniform_buffer_);
+  set->AddUniformBuffer(2, shadow_camera_uniform_buffer_);
+  auto shadow_view = camera.resource_pool.GetImageView("ShadowDepthViewArray");
+  if (shadow_view) {
+    set->AddCombinedImageSampler(3, shadow_view, shadow_sampler_);
+  } else {
+    set->AddCombinedImageSampler(3, blank_texture_->image_view_,
+                                 blank_texture_->sampler_);
   }
-
-  {
-    VkDescriptorBufferInfo buffer_info;
-    buffer_info.buffer = camera_uniform_buffer_->buffer_handle_;
-    buffer_info.offset = 0;
-    buffer_info.range = sizeof(CameraUniformData);
-    buffer_infos.emplace_back(buffer_info);
-
-    VkWriteDescriptorSet set{};
-    set.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-    set.dstSet = object->descriptor_set_;
-    set.dstBinding = 1;
-    set.dstArrayElement = 0;
-    set.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    set.descriptorCount = 1;
-    set.pBufferInfo = &buffer_infos[buffer_infos.size() - 1];
-    set.pNext = nullptr;
-
-    writes.emplace_back(set);
-  }
-
-  {
-    VkDescriptorBufferInfo buffer_info;
-    buffer_info.buffer = shadow_camera_uniform_buffer_->buffer_handle_;
-    buffer_info.offset = 0;
-    buffer_info.range = sizeof(ShadowMapMatricesUniformData);
-    buffer_infos.emplace_back(buffer_info);
-
-    VkWriteDescriptorSet set{};
-    set.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-    set.dstSet = object->descriptor_set_;
-    set.dstBinding = 2;
-    set.dstArrayElement = 0;
-    set.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    set.descriptorCount = 1;
-    set.pBufferInfo = &buffer_infos[buffer_infos.size() - 1];
-    set.pNext = nullptr;
-
-    writes.emplace_back(set);
-  }
-
-  {
-    VkDescriptorImageInfo image_info;
-    image_info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    auto shadow_view =
-        camera.resource_pool.GetImageView("ShadowDepthViewArray");
-    if (shadow_view == nullptr) {
-      image_info.imageView = blank_texture_->image_view_->handle_;
-      image_info.sampler = blank_texture_->sampler_->handle();
-    } else {
-      image_info.imageView = shadow_view->handle_;
-      image_info.sampler = shadow_sampler_->handle_;
-    }
-    image_infos.emplace_back(image_info);
-
-    VkWriteDescriptorSet set{};
-    set.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-    set.dstSet = object->descriptor_set_;
-    set.dstBinding = 3;
-    set.dstArrayElement = 0;
-    set.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    set.descriptorCount = 1;
-    set.pImageInfo = &image_infos.back();
-    set.pNext = nullptr;
-    writes.emplace_back(set);
-  }
-
-  vkUpdateDescriptorSets(logical_device_, static_cast<uint32_t>(writes.size()),
-                         writes.data(), 0, nullptr);
-
-  object->allocated_ = true;
-
-  return object;
+  set->AddStorageBuffer(4, point_light_buffer_);
+  set->AddStorageBuffer(5, light_cluster_buffer_);
+  set->Bake();
+  return set;
 }
 
 std::shared_ptr<DescriptorSet> Renderer::CreateShadowGlobalDescriptors(
@@ -2183,6 +2075,11 @@ void Renderer::CreateDescriptorLayouts() {
         VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
         VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT);
     layout->AddBinding(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                       VK_SHADER_STAGE_FRAGMENT_BIT);
+    // The point lights and which of them reach where.
+    layout->AddBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+                       VK_SHADER_STAGE_FRAGMENT_BIT);
+    layout->AddBinding(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
                        VK_SHADER_STAGE_FRAGMENT_BIT);
     layout->Bake();
     RegisterDescriptorLayout("Global", std::move(layout));
@@ -3117,6 +3014,12 @@ void Renderer::CreateGlobalUniformBuffers() {
   PROFILE_ZONE_SCOPED();
   lights_uniform_buffer_ = CreateUniformBuffer(
       "Renderer::lights_uniform_buffer_", sizeof(LightsUniformData));
+  point_light_buffer_ =
+      CreateStorageBuffer("Renderer::point_light_buffer_",
+                          kMaxPointLights * sizeof(LightPoint));
+  light_cluster_buffer_ =
+      CreateStorageBuffer("Renderer::light_cluster_buffer_",
+                          LightClusters::kMaxWords * sizeof(uint32_t));
   camera_uniform_buffer_ = CreateUniformBuffer(
       "Renderer::camera_uniform_buffer_", sizeof(CameraUniformData));
   shadow_camera_uniform_buffer_ =
@@ -3140,6 +3043,8 @@ void Renderer::CreateInstanceStorageBuffer() {
 
 void Renderer::CleanupGlobalUniformBuffers() {
   lights_uniform_buffer_ = nullptr;
+  point_light_buffer_ = nullptr;
+  light_cluster_buffer_ = nullptr;
   camera_uniform_buffer_ = nullptr;
   shadow_camera_uniform_buffer_ = nullptr;
   ssao_kernel_uniform_buffer_ = nullptr;
@@ -3594,6 +3499,13 @@ void Renderer::RecordBufferWrite(VkCommandBuffer cmd, VkBuffer buffer,
 
 void Renderer::UpdateUniformData() {
   PROFILE_ZONE_SCOPED();
+  light_clusters_.Build(point_lights_, camera_uniform_data_.view_matrix,
+                        camera_uniform_data_.projection,
+                        camera_uniform_data_.near_plane,
+                        camera_uniform_data_.far_plane);
+  lights_uniform_data_.cluster_start = light_clusters_.start();
+  lights_uniform_data_.cluster_scale = light_clusters_.scale();
+
   constexpr VkPipelineStageFlags2 kShaders =
       VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT |
       VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
@@ -3614,6 +3526,12 @@ void Renderer::UpdateUniformData() {
   // in flight.
   RecordBufferWrite(cmd, lights_uniform_buffer_->buffer_handle_,
                     &lights_uniform_data_, sizeof(lights_uniform_data_));
+  RecordBufferWrite(cmd, point_light_buffer_->buffer_handle_,
+                    point_lights_.data(),
+                    point_lights_.size() * sizeof(LightPoint));
+  RecordBufferWrite(cmd, light_cluster_buffer_->buffer_handle_,
+                    light_clusters_.words().data(),
+                    light_clusters_.words().size() * sizeof(uint32_t));
   RecordBufferWrite(cmd, camera_uniform_buffer_->buffer_handle_,
                     &camera_uniform_data_, sizeof(camera_uniform_data_));
   RecordBufferWrite(cmd, shadow_camera_uniform_buffer_->buffer_handle_,
@@ -3624,7 +3542,8 @@ void Renderer::UpdateUniformData() {
   barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
   barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
   barrier.dstStageMask = kShaders;
-  barrier.dstAccessMask = VK_ACCESS_2_UNIFORM_READ_BIT;
+  barrier.dstAccessMask =
+      VK_ACCESS_2_UNIFORM_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
   vkCmdPipelineBarrier2(cmd, &dep);
 }
 

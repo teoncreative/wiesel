@@ -33,6 +33,7 @@ class LightSystem : public ISystem {
 
  private:
   LightGatherer gatherer_;
+  std::vector<LightPoint> points_;  // nobody reads these
 };
 
 }  // namespace wiesel

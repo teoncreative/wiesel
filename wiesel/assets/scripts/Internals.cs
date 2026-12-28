@@ -1034,6 +1034,14 @@ namespace WieselEngine
         public static extern float LightPoint_GetExp(ulong scenePtr, ulong entityId);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void LightPoint_SetExp(ulong scenePtr, ulong entityId, float v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float LightPoint_GetRange(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LightPoint_SetRange(ulong scenePtr, ulong entityId, float v);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool LightPoint_GetCastShadows(ulong scenePtr, ulong entityId);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void LightPoint_SetCastShadows(ulong scenePtr, ulong entityId, bool v);
 
         // Entity components
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

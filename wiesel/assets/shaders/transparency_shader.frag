@@ -1,33 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 
-struct LightBase {
-    vec3 position;
-    float _pad0;
-    vec3 color;
-    float _pad1;
-    float ambient;
-    float diffuse;
-    float specular;
-    float density;
-};
-
-struct LightDirect {
-    vec3 direction;
-    float _pad;
-    float shadowSoftness;
-    int castShadows;
-    LightBase base;
-};
-
-struct LightPoint {
-    LightBase base;
-
-    float constant;
-    float linear;
-    float exp;
-};
-
 #ifdef USE_IBL
 layout (set = 3, binding = 0) uniform samplerCube irradianceMap;
 layout (set = 3, binding = 1) uniform samplerCube prefilterMap;
@@ -44,13 +17,8 @@ layout(set = 0, binding = 7) uniform sampler2D metallicMap;
 layout (set = 0, binding = 8) uniform sampler2D opacityMap;
 
 // Set 1: global data (lights + camera)
-const int MAX_LIGHTS = 16;
-layout(set = 1, binding = 0) uniform LightsBufferObject {
-    int directLightCount;
-    int pointLightCount;
-    LightDirect directLights[MAX_LIGHTS];
-    LightPoint pointLights[MAX_LIGHTS];
-} lights;
+#define LIGHTS_SET 1
+#include "lights.glsl"
 
 layout(set = 1, binding = 1, std140) uniform Camera {
     mat4 viewMatrix;
@@ -111,11 +79,8 @@ void main() {
     vec3 albedo = s.albedo;
     vec3 viewDir = viewDirection(cam.viewMatrix, cam.projection, cam.position, inWorldPos);
 
-    float shininess = max(2.0, pow(2.0, 10.0 * (1.0 - matRoughness)));
-
-    // PBR Fresnel
-    vec3 F0 = mix(vec3(0.04 * matSpecular), albedo, matMetallic);
-    vec3 diffuseColor = albedo * (1.0 - matMetallic);
+    LitSurface target = litSurface(normal, viewDir, albedo, matSpecular, matRoughness, matMetallic);
+    vec3 diffuseColor = target.diffuse;
 
     // Inline forward lighting (no shadows, no SSAO)
     vec3 result = vec3(0.0);
@@ -124,48 +89,24 @@ void main() {
     for (int i = 0; i < lights.directLightCount; i++) {
         LightDirect light = lights.directLights[i];
         vec3 lDir = -normalize(light.direction);
-        float NdotL = max(dot(normal, lDir), 0.0);
-
-        vec3 specContrib = vec3(0.0);
-        vec3 kD = vec3(1.0);
-        if (NdotL > 0.0) {
-            vec3 halfwayDir = normalize(lDir + viewDir);
-            float NdotH = max(dot(normal, halfwayDir), 0.0);
-            float HdotV = max(dot(halfwayDir, viewDir), 0.0);
-            vec3 F = F0 + (1.0 - F0) * pow(1.0 - HdotV, 5.0);
-            kD = (1.0 - F) * (1.0 - matMetallic);
-            float specPower = pow(NdotH, shininess) * (shininess + 2.0) / 8.0;
-            specContrib = F * specPower * light.base.specular;
-        }
-
         vec3 ambient = light.base.ambient * diffuseColor * light.base.color * light.base.density;
-        vec3 lit = (kD * diffuseColor * light.base.diffuse * NdotL + specContrib) * light.base.color * light.base.density;
+        vec3 lit = reflectLight(target, light.base, lDir) * light.base.color * light.base.density;
         result += ambient + lit;
     }
 
     // Point lights
-    for (int i = 0; i < lights.pointLightCount; i++) {
-        LightPoint light = lights.pointLights[i];
-        vec3 pDir = normalize(light.base.position - inWorldPos);
-        float dist = length(light.base.position - inWorldPos);
-        float atten = 1.0 / (light.constant + light.linear * dist + light.exp * dist * dist);
-        float NdotL = max(dot(normal, pDir), 0.0);
-
-        vec3 specContrib = vec3(0.0);
-        vec3 kD = vec3(1.0);
-        if (NdotL > 0.0) {
-            vec3 halfwayDir = normalize(pDir + viewDir);
-            float NdotH = max(dot(normal, halfwayDir), 0.0);
-            float HdotV = max(dot(halfwayDir, viewDir), 0.0);
-            vec3 F = F0 + (1.0 - F0) * pow(1.0 - HdotV, 5.0);
-            kD = (1.0 - F) * (1.0 - matMetallic);
-            float specPower = pow(NdotH, shininess) * (shininess + 2.0) / 8.0;
-            specContrib = F * specPower * light.base.specular * atten;
-        }
-
+    vec4 clip = cam.projection * cam.viewMatrix * vec4(inWorldPos, 1.0);
+    float depth = (cam.viewMatrix * vec4(inWorldPos, 1.0)).z;
+    PointList near = pointLightsAt(clip.xy / clip.w * 0.5 + 0.5, depth);
+    for (uint n = 0; n < near.count; n++) {
+        LightPoint light = pointLights[pointLightIndex(near, n)];
+        vec3 toLight = light.base.position - inWorldPos;
+        float dist = max(length(toLight), 1e-4);
+        toLight /= dist;
+        float atten = pointAttenuation(light, dist);
         float pAmbient = light.base.ambient * atten;
         vec3 ambient = pAmbient * diffuseColor;
-        vec3 lit = kD * diffuseColor * light.base.diffuse * NdotL * atten + specContrib;
+        vec3 lit = reflectLight(target, light.base, toLight) * atten;
         result += (ambient + lit) * light.base.color * light.base.density;
     }
 

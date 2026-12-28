@@ -28,18 +28,19 @@ LightPoint PointWithDensity(float density) {
 WIESEL_TEST(LightsUnderTheLimitKeepTheirOrder) {
   LightGatherer gatherer;
   LightsUniformData lights;
+  std::vector<LightPoint> points;
   for (int i = 0; i < 5; i++) {
     gatherer.AddPoint(PointWithDensity(static_cast<float>(i)),
                       {static_cast<float>(10 - i), 0, 0});
   }
   glm::vec3 focus = {0, 0, 0};
-  LightsSkipped skipped = gatherer.Write(lights, &focus);
+  LightsSkipped skipped = gatherer.Write(lights, points, &focus);
 
   EXPECT_TRUE(skipped == LightsSkipped{});
   EXPECT_TRUE(lights.point_light_count == 5);
   // Nothing is sorted while everything fits.
   for (int i = 0; i < 5; i++) {
-    EXPECT_NEAR(lights.point_lights[i].base.density, static_cast<float>(i),
+    EXPECT_NEAR(points[i].base.density, static_cast<float>(i),
                 1e-6f);
   }
 }
@@ -48,20 +49,21 @@ WIESEL_TEST(LightsUnderTheLimitKeepTheirOrder) {
 WIESEL_TEST(PointLightsOverTheLimitKeepTheNearest) {
   LightGatherer gatherer;
   LightsUniformData lights;
+  std::vector<LightPoint> points;
   // Light i sits i units from the focus, added farthest first.
-  const int total = MAX_LIGHTS + 9;
+  const int total = kMaxPointLights + 9;
   for (int i = total - 1; i >= 0; i--) {
     gatherer.AddPoint(PointWithDensity(static_cast<float>(i)),
                       {0, static_cast<float>(i), 0});
   }
   glm::vec3 focus = {0, 0, 0};
-  LightsSkipped skipped = gatherer.Write(lights, &focus);
+  LightsSkipped skipped = gatherer.Write(lights, points, &focus);
 
   EXPECT_TRUE(skipped.point == 9);
   EXPECT_TRUE(skipped.direct == 0);
-  EXPECT_TRUE(lights.point_light_count == MAX_LIGHTS);
-  for (int i = 0; i < MAX_LIGHTS; i++) {
-    EXPECT_NEAR(lights.point_lights[i].base.density, static_cast<float>(i),
+  EXPECT_TRUE(lights.point_light_count == kMaxPointLights);
+  for (int i = 0; i < static_cast<int>(kMaxPointLights); i++) {
+    EXPECT_NEAR(points[i].base.density, static_cast<float>(i),
                 1e-6f);
   }
 }
@@ -69,17 +71,18 @@ WIESEL_TEST(PointLightsOverTheLimitKeepTheNearest) {
 WIESEL_TEST(PointLightsOverTheLimitWithoutFocusKeepTheFirst) {
   LightGatherer gatherer;
   LightsUniformData lights;
-  for (int i = 0; i < MAX_LIGHTS + 3; i++) {
+  std::vector<LightPoint> points;
+  for (int i = 0; i < static_cast<int>(kMaxPointLights) + 3; i++) {
     gatherer.AddPoint(PointWithDensity(static_cast<float>(i)),
                       {0, static_cast<float>(100 - i), 0});
   }
-  LightsSkipped skipped = gatherer.Write(lights);
+  LightsSkipped skipped = gatherer.Write(lights, points);
 
   EXPECT_TRUE(skipped.point == 3);
-  EXPECT_TRUE(lights.point_light_count == MAX_LIGHTS);
-  EXPECT_NEAR(lights.point_lights[0].base.density, 0.0f, 1e-6f);
-  EXPECT_NEAR(lights.point_lights[MAX_LIGHTS - 1].base.density,
-              static_cast<float>(MAX_LIGHTS - 1), 1e-6f);
+  EXPECT_TRUE(lights.point_light_count == kMaxPointLights);
+  EXPECT_NEAR(points[0].base.density, 0.0f, 1e-6f);
+  EXPECT_NEAR(points[kMaxPointLights - 1].base.density,
+              static_cast<float>(kMaxPointLights - 1), 1e-6f);
 }
 
 // The first directional light casts the cascaded shadows, so it has to stay
@@ -87,13 +90,14 @@ WIESEL_TEST(PointLightsOverTheLimitWithoutFocusKeepTheFirst) {
 WIESEL_TEST(DirectionalLightsKeepTheirOrder) {
   LightGatherer gatherer;
   LightsUniformData lights;
+  std::vector<LightPoint> points;
   for (int i = 0; i < MAX_LIGHTS + 2; i++) {
     LightDirect light;
     light.shadow_softness = static_cast<float>(i);
     gatherer.AddDirect(light, {0, static_cast<float>(100 - i), 0}, {0, -1, 0});
   }
   glm::vec3 focus = {0, 0, 0};
-  LightsSkipped skipped = gatherer.Write(lights, &focus);
+  LightsSkipped skipped = gatherer.Write(lights, points, &focus);
 
   EXPECT_TRUE(skipped.direct == 2);
   EXPECT_TRUE(lights.direct_light_count == MAX_LIGHTS);
@@ -106,15 +110,16 @@ WIESEL_TEST(DirectionalLightsKeepTheirOrder) {
 WIESEL_TEST(WriteStartsTheNextListEmpty) {
   LightGatherer gatherer;
   LightsUniformData lights;
+  std::vector<LightPoint> points;
   gatherer.AddPoint(LightPoint{}, {1, 2, 3});
   gatherer.AddDirect(LightDirect{}, {0, 0, 0}, {0, -1, 0});
-  gatherer.Write(lights);
+  gatherer.Write(lights, points);
   EXPECT_TRUE(lights.point_light_count == 1);
   EXPECT_TRUE(lights.direct_light_count == 1);
-  EXPECT_NEAR(lights.point_lights[0].base.position.y, 2.0f, 1e-6f);
+  EXPECT_NEAR(points[0].base.position.y, 2.0f, 1e-6f);
   EXPECT_NEAR(lights.direct_lights[0].direction.y, -1.0f, 1e-6f);
 
-  gatherer.Write(lights);
+  gatherer.Write(lights, points);
   EXPECT_TRUE(lights.point_light_count == 0);
   EXPECT_TRUE(lights.direct_light_count == 0);
 }
@@ -129,13 +134,14 @@ WIESEL_TEST(GathererReadsTheLightsOfAScene) {
 
   LightGatherer gatherer;
   LightsUniformData lights;
+  std::vector<LightPoint> points;
   gatherer.Add(scene);
-  gatherer.Write(lights);
+  gatherer.Write(lights, points);
 
   EXPECT_TRUE(lights.direct_light_count == 1);
   EXPECT_TRUE(lights.point_light_count == 1);
   EXPECT_NEAR(lights.direct_lights[0].shadow_softness, 2.5f, 1e-6f);
-  EXPECT_NEAR(lights.point_lights[0].linear, 0.5f, 1e-6f);
+  EXPECT_NEAR(points[0].linear, 0.5f, 1e-6f);
 }
 
 namespace {
@@ -145,8 +151,9 @@ namespace {
 std::vector<float> SunOrder(Scene& scene, bool* has_sun = nullptr) {
   LightGatherer gatherer;
   LightsUniformData lights;
+  std::vector<LightPoint> points;
   gatherer.Add(scene);
-  gatherer.Write(lights);
+  gatherer.Write(lights, points);
   if (has_sun) {
     *has_sun = HasSun(lights);
   }
@@ -231,9 +238,10 @@ WIESEL_TEST(ScenesAddTheirLightsInLoadOrder) {
 
   LightGatherer gatherer;
   LightsUniformData lights;
+  std::vector<LightPoint> points;
   gatherer.Add(first);
   gatherer.Add(second);
-  gatherer.Write(lights);
+  gatherer.Write(lights, points);
   EXPECT_TRUE(lights.direct_light_count == 3);
   EXPECT_NEAR(lights.direct_lights[0].shadow_softness, 1.0f, 1e-6f);
   EXPECT_NEAR(lights.direct_lights[1].shadow_softness, 2.0f, 1e-6f);
@@ -254,8 +262,44 @@ WIESEL_TEST(LightsAreGatheredInLinearLight) {
   LightGatherer gatherer;
   gatherer.AddDirect(light, {0, 0, 0}, {0, -1, 0});
   LightsUniformData lights;
-  gatherer.Write(lights);
+  std::vector<LightPoint> points;
+  gatherer.Write(lights, points);
   EXPECT_NEAR(lights.direct_lights[0].base.color.r, 1.0f, 1e-5f);
   EXPECT_NEAR(lights.direct_lights[0].base.color.g, 0.2140f, 1e-4f);
   EXPECT_NEAR(lights.direct_lights[0].base.color.b, 0.0f, 1e-5f);
 }
+
+// Without a range of its own a light ends where nobody sees it any more.
+WIESEL_TEST(LightShinesUntilItIsTooFaint) {
+  LightPoint light;
+  light.base.color = {1.0f, 0.5f, 0.0f};
+  float range = ShineRange(light);
+  float left = 1.0f / (light.constant + light.linear * range +
+                       light.exp * range * range);
+  EXPECT_NEAR(left, 0.0002f, 1e-6f);
+  light.base.density = 4.0f;
+  EXPECT_TRUE(ShineRange(light) > range);
+  light.base.density = 0.0f;
+  EXPECT_NEAR(ShineRange(light), 0.0f, 0.0f);
+  light.range = 7.0f;
+  EXPECT_NEAR(ShineRange(light), 7.0f, 0.0f);
+}
+
+// Ray traced shadows only have room for the first ones.
+WIESEL_TEST(PointLightsThatCastShadowsComeFirst) {
+  LightGatherer gatherer;
+  for (int i = 0; i < 6; i++) {
+    LightPoint light = PointWithDensity(static_cast<float>(i));
+    light.cast_shadows = i % 2;
+    gatherer.AddPoint(light, {0, 0, 0});
+  }
+  LightsUniformData lights;
+  std::vector<LightPoint> points;
+  gatherer.Write(lights, points);
+  std::vector<float> order;
+  for (const LightPoint& point : points) {
+    order.push_back(point.base.density);
+  }
+  EXPECT_TRUE(order == (std::vector<float>{1, 3, 5, 0, 2, 4}));
+}
+

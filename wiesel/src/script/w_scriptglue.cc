@@ -435,6 +435,26 @@ void Internals_LightPoint_SetExp(uint64_t sp, uint64_t eid, float v) {
   light.light_data.exp = v;
 }
 
+float Internals_LightPoint_GetRange(uint64_t sp, uint64_t eid) {
+  GET_LPOINT_OR_RETURN(sp, eid, 0.0f);
+  return light.light_data.range;
+}
+
+void Internals_LightPoint_SetRange(uint64_t sp, uint64_t eid, float v) {
+  GET_LPOINT_OR_RETURN(sp, eid, );
+  light.light_data.range = v;
+}
+
+bool Internals_LightPoint_GetCastShadows(uint64_t sp, uint64_t eid) {
+  GET_LPOINT_OR_RETURN(sp, eid, true);
+  return light.light_data.cast_shadows != 0;
+}
+
+void Internals_LightPoint_SetCastShadows(uint64_t sp, uint64_t eid, bool v) {
+  GET_LPOINT_OR_RETURN(sp, eid, );
+  light.light_data.cast_shadows = v ? 1 : 0;
+}
+
 #undef GET_LPOINT_OR_RETURN
 
 // --- Entity AddComponent/RemoveComponent ---
@@ -4648,6 +4668,10 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(LightPoint_SetLinear);
   WIESEL_ADD_INTERNAL_CALL(LightPoint_GetExp);
   WIESEL_ADD_INTERNAL_CALL(LightPoint_SetExp);
+  WIESEL_ADD_INTERNAL_CALL(LightPoint_GetRange);
+  WIESEL_ADD_INTERNAL_CALL(LightPoint_SetRange);
+  WIESEL_ADD_INTERNAL_CALL(LightPoint_GetCastShadows);
+  WIESEL_ADD_INTERNAL_CALL(LightPoint_SetCastShadows);
 
   WIESEL_ADD_INTERNAL_CALL(Entity_AddComponent);
   WIESEL_ADD_INTERNAL_CALL(Entity_RemoveComponent);

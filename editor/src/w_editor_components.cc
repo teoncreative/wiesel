@@ -284,7 +284,17 @@ void RenderComponentImGui(LightPointComponent& component, Entity entity) {
       ImGui::DragFloat(PrefixLabel("Exp").c_str(), &component.light_data.exp,
                        0.1f);
 
+      ImGui::DragFloat(PrefixLabel("Range").c_str(),
+                       &component.light_data.range, 0.1f, 0.0f, 10000.0f);
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("How far it shines. 0 = until it is too faint.");
+      }
+
       ImGui::TreePop();
+    }
+    bool cast_shadows = component.light_data.cast_shadows != 0;
+    if (ImGui::Checkbox(PrefixLabel("Cast Shadows").c_str(), &cast_shadows)) {
+      component.light_data.cast_shadows = cast_shadows ? 1 : 0;
     }
     ImGui::ColorPicker3(
         "Color", reinterpret_cast<float*>(&component.light_data.base.color));

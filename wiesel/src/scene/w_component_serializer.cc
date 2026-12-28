@@ -208,6 +208,8 @@ void InitializeComponentSerializers() {
         light["constant"] = l.light_data.constant;
         light["linear"] = l.light_data.linear;
         light["exp"] = l.light_data.exp;
+        light["range"] = l.light_data.range;
+        light["cast_shadows"] = l.light_data.cast_shadows != 0;
         return light;
       },
       [](LightPointComponent& l, const json& lj, Entity& /*entity*/,
@@ -221,6 +223,8 @@ void InitializeComponentSerializers() {
         l.light_data.constant = lj.value("constant", 1.0f);
         l.light_data.linear = lj.value("linear", 0.09f);
         l.light_data.exp = lj.value("exp", 0.032f);
+        l.light_data.range = lj.value("range", 0.0f);
+        l.light_data.cast_shadows = lj.value("cast_shadows", true) ? 1 : 0;
       });
 
   ComponentRegistry::Register<RigidBodyComponent>(

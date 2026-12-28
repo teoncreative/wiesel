@@ -19,7 +19,7 @@
 namespace wiesel {
 
 // Every light of a frame's list gets a ray and a bit in the mask.
-static constexpr int kMaxRTShadowLights = 2 * MAX_LIGHTS;
+static constexpr uint32_t kMaxRTShadowLights = 2 * MAX_LIGHTS;
 
 struct alignas(16) RTShadowLight {
   glm::vec4 pos_or_dir;  // xyz = direction/position, w = 0 for dir, 1 for point

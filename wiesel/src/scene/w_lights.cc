@@ -17,7 +17,38 @@
 
 namespace wiesel {
 
-void LightGatherer::Add(Scene& scene) {
+namespace {
+
+// Light this faint, in linear light, changes no pixel by a step.
+constexpr float kFaint = 0.0002f;
+constexpr float kFarthest = 10000.0f;
+
+}  // namespace
+
+float ShineRange(const LightPoint& light) {
+  if (light.range > 0.0f) {
+    return light.range;
+  }
+  const LightBase& base = light.base;
+  float brightest = std::max({base.color.x, base.color.y, base.color.z}) *
+                    base.density *
+                    std::max({base.ambient, base.diffuse, base.specular});
+  // brightest / (constant + linear * d + exp * d * d) = kFaint
+  float missing = brightest / kFaint - light.constant;
+  if (missing <= 0.0f) {
+    return 0.0f;
+  }
+  if (light.exp < 1e-6f) {
+    return light.linear < 1e-6f
+               ? kFarthest
+               : std::min(missing / light.linear, kFarthest);
+  }
+  float root = std::sqrt(light.linear * light.linear +
+                         4.0f * light.exp * missing);
+  return std::min((root - light.linear) / (2.0f * light.exp), kFarthest);
+}
+
+void LightGatherer::AddDirectOf(Scene& scene) {
   entt::registry& registry = scene.GetRegistry();
   // A view hands out the newest component first. Oldest first is the order
   // the lights were made in, and the order a saved scene loads them in.
@@ -28,6 +59,11 @@ void LightGatherer::Add(Scene& scene) {
               transform.LocalToWorldDirection({0, 0, -1}));
   }
   std::reverse(direct_.begin() + first, direct_.end());
+}
+
+void LightGatherer::Add(Scene& scene) {
+  AddDirectOf(scene);
+  entt::registry& registry = scene.GetRegistry();
   for (auto [entity, light, transform] :
        registry.view<LightPointComponent, TransformComponent>().each()) {
     AddPoint(light.light_data, transform.GetWorldPosition());
@@ -48,9 +84,11 @@ void LightGatherer::AddPoint(const LightPoint& light,
   LightPoint& added = point_.emplace_back(light);
   added.base.position = position;
   added.base.color = SrgbToLinear(light.base.color);
+  added.range = ShineRange(added);
 }
 
 LightsSkipped LightGatherer::Write(LightsUniformData& lights,
+                                   std::vector<LightPoint>& points,
                                    const glm::vec3* focus) {
   LightsSkipped skipped;
   std::stable_partition(
@@ -60,22 +98,26 @@ LightsSkipped LightGatherer::Write(LightsUniformData& lights,
     skipped.direct = static_cast<uint32_t>(direct_.size() - MAX_LIGHTS);
     direct_.resize(MAX_LIGHTS);
   }
-  if (point_.size() > MAX_LIGHTS) {
-    skipped.point = static_cast<uint32_t>(point_.size() - MAX_LIGHTS);
-    if (focus) {
-      std::partial_sort(point_.begin(), point_.begin() + MAX_LIGHTS,
-                        point_.end(),
-                        [focus](const LightPoint& a, const LightPoint& b) {
-                          return glm::distance2(a.base.position, *focus) <
-                                 glm::distance2(b.base.position, *focus);
-                        });
-    }
-    point_.resize(MAX_LIGHTS);
+  // Ray traced shadows have room for the first ones of a long list, so the
+  // nearest lead it.
+  if (point_.size() > MAX_LIGHTS && focus) {
+    std::stable_sort(point_.begin(), point_.end(),
+                     [focus](const LightPoint& a, const LightPoint& b) {
+                       return glm::distance2(a.base.position, *focus) <
+                              glm::distance2(b.base.position, *focus);
+                     });
   }
+  if (point_.size() > kMaxPointLights) {
+    skipped.point = static_cast<uint32_t>(point_.size() - kMaxPointLights);
+    point_.resize(kMaxPointLights);
+  }
+  std::stable_partition(
+      point_.begin(), point_.end(),
+      [](const LightPoint& light) { return light.cast_shadows != 0; });
   lights.direct_light_count = static_cast<uint32_t>(direct_.size());
   lights.point_light_count = static_cast<uint32_t>(point_.size());
   std::copy(direct_.begin(), direct_.end(), lights.direct_lights);
-  std::copy(point_.begin(), point_.end(), lights.point_lights);
+  points.swap(point_);
   direct_.clear();
   point_.clear();
   return skipped;

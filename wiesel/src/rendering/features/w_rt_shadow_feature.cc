@@ -136,10 +136,16 @@ void RTShadowFeature::AddPasses(RenderGraph& graph,
               0.0f, 0.0f);
           ubo_data.count++;
         }
-        for (uint32_t i = 0; i < lights.point_light_count; i++) {
+        // The mask has no room for more. The rest shines without shadows.
+        for (const LightPoint& light : renderer->point_lights()) {
+          if (ubo_data.count >= kMaxRTShadowLights) {
+            break;
+          }
           ubo_data.lights[ubo_data.count].pos_or_dir =
-              glm::vec4(glm::vec3(lights.point_lights[i].base.position), 1.0f);
-          ubo_data.lights[ubo_data.count].params = glm::vec4(0.0f);
+              glm::vec4(glm::vec3(light.base.position), 1.0f);
+          ubo_data.lights[ubo_data.count].params =
+              glm::vec4(light.range, light.cast_shadows != 0 ? 0.0f : 1.0f,
+                        0.0f, 0.0f);
           ubo_data.count++;
         }
 

@@ -10,7 +10,7 @@ layout(binding = 3, set = 0) uniform sampler2D worldNormalTex;
 
 struct ShadowLight {
   vec4 posOrDir;  // xyz = direction (directional) or position (point), w = type (0=dir, 1=point)
-  vec4 params;    // x = range (point light max distance), y = 1: casts no shadow
+  vec4 params;    // x = how far a point light shines, y = 1: casts no shadow
 };
 
 const int MAX_LIGHTS = 32;
@@ -59,6 +59,10 @@ void main() {
       vec3 lightPos = shadowLights.lights[i].posOrDir.xyz;
       direction = normalize(lightPos - worldPos);
       tmax = length(lightPos - worldPos);
+      // Out of its reach the light adds nothing.
+      if (tmax >= shadowLights.lights[i].params.x) {
+        continue;
+      }
     }
 
     // A surface facing away gets nothing from the light that a shadow could

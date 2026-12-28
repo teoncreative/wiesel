@@ -377,15 +377,15 @@ void SceneManager::AccumulateLights(const glm::vec3* focus) {
     light_gatherer_.Add(*scene);
   }
   LightsSkipped skipped =
-      light_gatherer_.Write(Engine::renderer()->lights_uniform_data_, focus);
+      light_gatherer_.Write(Engine::renderer()->lights_uniform_data_,
+                            Engine::renderer()->point_lights_, focus);
   if (skipped != lights_skipped_) {
     lights_skipped_ = skipped;
     if (skipped.direct > 0 || skipped.point > 0) {
       LOG_WARN(
-          "Over the limit of {} lights of a kind: {} directional and {} "
-          "point lights are not drawn. Point lights nearest the camera are "
-          "kept.",
-          MAX_LIGHTS, skipped.direct, skipped.point);
+          "Over the limit of {} directional and {} point lights: {} and {} "
+          "are not drawn. Point lights nearest the camera are kept.",
+          MAX_LIGHTS, kMaxPointLights, skipped.direct, skipped.point);
     }
   }
 }

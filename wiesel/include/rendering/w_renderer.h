@@ -26,6 +26,7 @@
 #include "rendering/w_sprite.h"
 #include "rendering/w_texture.h"
 #include "scene/w_components.h"
+#include "scene/w_light_clusters.h"
 #include "scene/w_lights.h"
 #include "util/w_color.h"
 #include "util/w_utils.h"
@@ -334,6 +335,11 @@ class Renderer {
   WIESEL_GETTER_FN Colorf& GetClearColor();
 
   WIESEL_GETTER_FN RendererOptions& options() { return options_; }
+
+  // The point lights of the frame, with the range they shine.
+  WIESEL_GETTER_FN const std::vector<LightPoint>& point_lights() const {
+    return point_lights_;
+  }
 
   WIESEL_GETTER_FN LightsUniformData& lights_data() {
     return lights_uniform_data_;
@@ -866,6 +872,10 @@ class Renderer {
   Colorf clear_color_;
   std::shared_ptr<UniformBuffer> lights_uniform_buffer_;
   LightsUniformData lights_uniform_data_;
+  std::shared_ptr<UniformBuffer> point_light_buffer_;
+  std::vector<LightPoint> point_lights_;
+  std::shared_ptr<UniformBuffer> light_cluster_buffer_;
+  LightClusters light_clusters_;
   std::shared_ptr<UniformBuffer> camera_uniform_buffer_;
   std::shared_ptr<UniformBuffer> shadow_camera_uniform_buffer_;
   std::shared_ptr<UniformBuffer> ssao_kernel_uniform_buffer_;

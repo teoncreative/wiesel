@@ -63,5 +63,22 @@ namespace WieselEngine
             get { return Internals.LightPoint_GetExp(entity.ScenePtr, entity.Id); }
             set { Internals.LightPoint_SetExp(entity.ScenePtr, entity.Id, value); }
         }
+
+        /// <summary>
+        /// How far it shines. 0 is until it is too faint to see. Set it for
+        /// many small lights: each pixel only pays for those that reach it.
+        /// </summary>
+        public float Range
+        {
+            get { return Internals.LightPoint_GetRange(entity.ScenePtr, entity.Id); }
+            set { Internals.LightPoint_SetRange(entity.ScenePtr, entity.Id, value); }
+        }
+
+        /// <summary>Off is a lot cheaper and looks right for small lights.</summary>
+        public bool CastShadows
+        {
+            get { return Internals.LightPoint_GetCastShadows(entity.ScenePtr, entity.Id); }
+            set { Internals.LightPoint_SetCastShadows(entity.ScenePtr, entity.Id, value); }
+        }
     }
 }
