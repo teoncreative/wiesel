@@ -264,7 +264,7 @@ void GeometryFeature::AddPasses(RenderGraph& graph,
         for (auto& [pipeline, phase] : phases) {
           PROFILE_ZONE_SCOPED_N("Geometry Pass Phase");
           pipeline->Bind(cmd);
-          phase.batcher.Flush(cmd, pipeline, global_desc, bone_desc);
+          phase.batcher.Flush(cmd, pipeline, {global_desc, bone_desc});
           for (const SkinnedMeshDraw& draw : phase.skinned) {
             renderer->DrawSkinnedMeshRenderer(*draw.renderer, *draw.transform,
                                               draw.skeleton, false, false,

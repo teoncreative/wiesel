@@ -128,12 +128,11 @@ void TransparencyFeature::AddPasses(RenderGraph& graph,
                 "GlobalDescriptor");
         auto bone_desc = renderer->GetIdentityBoneDescriptor();
 
+        BlendedMeshDraws draws(*renderer,
+                               renderer->GetCameraData()->view_matrix);
         // Nothing is culled by facing here, so a pipeline has one variant.
-        MeshPassPhases phases;
-        auto phase_for =
-            [&](const std::shared_ptr<Material>& material) -> MeshPassPhase& {
-          Pipeline* pipeline = pipelines->Get(material.get(), false);
-          return phases.try_emplace(pipeline, renderer.get()).first->second;
+        auto pipeline_for = [&](const Renderer::MeshDrawPrep& prep) {
+          return pipelines->Get(prep.material.get(), false);
         };
 
         scenes.ForEach<MeshRendererComponent, TransformComponent>(
@@ -152,9 +151,7 @@ void TransparencyFeature::AddPasses(RenderGraph& graph,
               auto& transform = scene.GetComponent<TransformComponent>(entity);
               MatricesUniformData data = BuildInstanceData(
                   mr, prep.material, transform, entity, scene_idx);
-              phase_for(prep.material)
-                  .batcher.Add(prep.mesh, prep.material,
-                               prep.geometry_descriptor, data);
+              draws.Add(pipeline_for(prep), prep, data);
             });
 
         scenes.ForEach<SkinnedMeshRendererComponent, TransformComponent>(
@@ -172,8 +169,8 @@ void TransparencyFeature::AddPasses(RenderGraph& graph,
                   &scene.GetComponent<TransformComponent>(entity);
               const SkeletalAnimRuntime* skel = nullptr;
               ResolveSkeletonRoot(scene, mr, draw_transform, skel);
-              phase_for(prep.material)
-                  .skinned.push_back({&mr, draw_transform, skel, entity});
+              draws.Add(pipeline_for(prep), prep,
+                        SkinnedMeshDraw{&mr, draw_transform, skel, entity});
             });
 
         ForEachParticleMeshBatch(
@@ -182,23 +179,14 @@ void TransparencyFeature::AddPasses(RenderGraph& graph,
               if (!prep.transparent) {
                 return;
               }
-              MeshPassPhase& phase = phase_for(prep.material);
+              Pipeline* pipeline = pipeline_for(prep);
               ForEachParticleMeshInstance(
                   batch, prep, [&](const MatricesUniformData& data) {
-                    phase.batcher.Add(prep.mesh, prep.material,
-                                      prep.geometry_descriptor, data);
+                    draws.Add(pipeline, prep, data);
                   });
             });
 
-        for (auto& [pipeline, phase] : phases) {
-          pipeline->Bind(cmd);
-          phase.batcher.Flush(cmd, pipeline, global_desc, bone_desc, ibl_desc);
-          for (const SkinnedMeshDraw& draw : phase.skinned) {
-            renderer->DrawSkinnedMeshRenderer(*draw.renderer, *draw.transform,
-                                              draw.skeleton, false, true,
-                                              draw.entity, ibl_desc);
-          }
-        }
+        draws.Draw(cmd, {global_desc, bone_desc, ibl_desc});
       });
 
   // Color first: the order here is the order of the shader's outputs.

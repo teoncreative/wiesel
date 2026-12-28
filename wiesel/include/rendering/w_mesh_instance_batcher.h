@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "rendering/w_draw_order.h"
 #include "rendering/w_material.h"
 #include "rendering/w_mesh.h"
 #include "rendering/w_mesh_renderer.h"
@@ -23,11 +24,45 @@
 
 namespace wiesel {
 
+// The descriptor sets every draw of a mesh pass has. Without image based
+// lighting `ibl` is null.
+struct MeshPassDescriptors {
+  std::shared_ptr<DescriptorSet> global;
+  std::shared_ptr<DescriptorSet> bone;
+  std::shared_ptr<DescriptorSet> ibl;
+};
+
+// Draws `count` copies of a mesh with their data from `first` on in the
+// renderer's instance buffer. The pipeline is bound already.
+inline void DrawMeshInstances(VkCommandBuffer cmd, Renderer& renderer,
+                              const Pipeline& pipeline,
+                              const std::shared_ptr<Mesh>& mesh,
+                              const DescriptorSet& mesh_descriptor,
+                              const MeshPassDescriptors& sets, uint32_t first,
+                              uint32_t count) {
+  VkBuffer vb[] = {mesh->vertex_buffer->buffer_handle_};
+  VkDeviceSize offsets[] = {0};
+  vkCmdBindVertexBuffers(cmd, 0, 1, vb, offsets);
+  vkCmdBindIndexBuffer(cmd, mesh->index_buffer->buffer_handle_, 0,
+                       mesh->index_buffer->index_type_);
+  VkDescriptorSet handles[4] = {
+      mesh_descriptor.descriptor_set_, sets.global->descriptor_set_,
+      sets.bone->descriptor_set_,
+      sets.ibl ? sets.ibl->descriptor_set_ : VK_NULL_HANDLE};
+  vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                          pipeline.layout_, 0, sets.ibl ? 4 : 3, handles, 0,
+                          nullptr);
+  vkCmdDrawIndexed(cmd, static_cast<uint32_t>(mesh->indices.size()), count, 0,
+                   0, first);
+  renderer.UpdateDrawStats(mesh, count);
+}
+
 // Accumulates visible mesh instances grouped by (mesh, material) and, on
 // Flush, writes the transforms into the renderer's instance SSBO and issues
 // one vkCmdDrawIndexed per group with instanceCount = group size. A single
 // instance of this class should cover exactly one pipeline scope inside a
-// pass (caller is responsible for binding the pipeline before Flush).
+// pass (caller is responsible for binding the pipeline before Flush). The
+// groups come in no particular order, see BlendedMeshDraws for one.
 class MeshInstanceBatcher {
  public:
   MeshInstanceBatcher(Renderer* renderer) : renderer_(renderer) {}
@@ -37,10 +72,7 @@ class MeshInstanceBatcher {
            const std::shared_ptr<DescriptorSet>& mesh_descriptor,
            const MatricesUniformData& data) {
     PROFILE_ZONE_SCOPED();
-    const uintptr_t key =
-        reinterpret_cast<uintptr_t>(mesh.get()) ^
-        (reinterpret_cast<uintptr_t>(material.get()) << 1);
-    auto& batch = batches_[key];
+    Batch& batch = batches_[{mesh.get(), material.get()}];
     if (batch.instances.empty()) {
       batch.mesh = mesh;
       batch.descriptor = mesh_descriptor;
@@ -54,9 +86,7 @@ class MeshInstanceBatcher {
   // issue an instanced draw per group. Clears state after flushing so the
   // batcher can be reused for another pipeline scope in the same pass.
   void Flush(VkCommandBuffer cmd, Pipeline* pipeline,
-             const std::shared_ptr<DescriptorSet>& global_desc,
-             const std::shared_ptr<DescriptorSet>& bone_desc,
-             const std::shared_ptr<DescriptorSet>& ibl_desc = nullptr) {
+             const MeshPassDescriptors& sets) {
     PROFILE_ZONE_SCOPED();
     if (batches_.empty()) {
       return;
@@ -79,35 +109,10 @@ class MeshInstanceBatcher {
       std::memcpy(dst + offset, batch.instances.data(),
                   batch.instances.size() * sizeof(MatricesUniformData));
 
-      VkBuffer vb[] = {batch.mesh->vertex_buffer->buffer_handle_};
-      VkDeviceSize offsets[] = {0};
-      vkCmdBindVertexBuffers(cmd, 0, 1, vb, offsets);
-      vkCmdBindIndexBuffer(cmd, batch.mesh->index_buffer->buffer_handle_, 0,
-                           batch.mesh->index_buffer->index_type_);
-
-      if (ibl_desc) {
-        VkDescriptorSet sets[4] = {
-            batch.descriptor->descriptor_set_, global_desc->descriptor_set_,
-            bone_desc->descriptor_set_, ibl_desc->descriptor_set_};
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                pipeline->layout_, 0, 4, sets, 0, nullptr);
-      } else {
-        VkDescriptorSet sets[3] = {batch.descriptor->descriptor_set_,
-                                   global_desc->descriptor_set_,
-                                   bone_desc->descriptor_set_};
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                pipeline->layout_, 0, 3, sets, 0, nullptr);
-      }
-
-      uint32_t instance_count =
-          static_cast<uint32_t>(batch.instances.size());
-      uint32_t index_count =
-          static_cast<uint32_t>(batch.mesh->indices.size());
-      vkCmdDrawIndexed(cmd, index_count, instance_count, 0, 0,
-                       base_instance + offset);
-      renderer_->UpdateDrawStats(batch.mesh, instance_count);
-
-      offset += instance_count;
+      const auto count = static_cast<uint32_t>(batch.instances.size());
+      DrawMeshInstances(cmd, *renderer_, *pipeline, batch.mesh,
+                        *batch.descriptor, sets, base_instance + offset, count);
+      offset += count;
     }
 
     batches_.clear();
@@ -120,7 +125,7 @@ class MeshInstanceBatcher {
     std::vector<MatricesUniformData> instances;
   };
   Renderer* renderer_;
-  std::unordered_map<uintptr_t, Batch> batches_;
+  std::map<std::pair<const Mesh*, const Material*>, Batch> batches_;
 };
 
 // One skinned mesh waiting for its pipeline to be bound.
@@ -142,6 +147,83 @@ struct MeshPassPhase {
 // The draws of a mesh pass grouped by pipeline: the engine's own, or one per
 // surface shader, each single and double sided (see SurfacePipelineSet).
 using MeshPassPhases = std::map<Pipeline*, MeshPassPhase>;
+
+// The blended meshes of a pass, drawn from far to near. Neighbors in that
+// order that share mesh, material and pipeline become one instanced draw.
+class BlendedMeshDraws {
+ public:
+  BlendedMeshDraws(Renderer& renderer, const glm::mat4& view)
+      : renderer_(renderer), view_(view) {}
+
+  void Add(Pipeline* pipeline, const Renderer::MeshDrawPrep& prep,
+           const MatricesUniformData& data) {
+    keys_.push_back({Depth(*prep.mesh, data.model_matrix), pipeline,
+                     prep.mesh.get(), prep.material.get()});
+    draws_.push_back({pipeline, prep, data, std::nullopt});
+  }
+
+  void Add(Pipeline* pipeline, const Renderer::MeshDrawPrep& prep,
+           const SkinnedMeshDraw& skinned) {
+    // Each of them is a draw of its own, so its key has something no other
+    // has.
+    keys_.push_back(
+        {Depth(*prep.mesh, skinned.transform->GetTransformMatrix()), pipeline,
+         prep.mesh.get(), skinned.renderer});
+    draws_.push_back({pipeline, prep, {}, skinned});
+  }
+
+  void Draw(VkCommandBuffer cmd, const MeshPassDescriptors& sets) {
+    PROFILE_ZONE_SCOPED_N("BlendedMeshDraws::Draw");
+    if (keys_.empty()) {
+      return;
+    }
+    const DrawOrder order = OrderBackToFront(keys_);
+    MatricesUniformData* instances = nullptr;
+    uint32_t base = 0;
+    if (!renderer_.ReserveInstanceRange(static_cast<uint32_t>(keys_.size()),
+                                        base, instances)) {
+      return;
+    }
+    for (size_t i = 0; i < order.draws.size(); i++) {
+      instances[i] = draws_[order.draws[i]].data;
+    }
+    const Pipeline* bound = nullptr;
+    for (const DrawRun& run : order.runs) {
+      const Item& draw = draws_[order.draws[run.first]];
+      if (draw.pipeline != bound) {
+        draw.pipeline->Bind(cmd);
+        bound = draw.pipeline;
+      }
+      if (draw.skinned) {
+        const SkinnedMeshDraw& skinned = *draw.skinned;
+        renderer_.DrawSkinnedMeshRenderer(
+            *skinned.renderer, *skinned.transform, skinned.skeleton, false,
+            true, skinned.entity, sets.ibl);
+      } else {
+        DrawMeshInstances(cmd, renderer_, *draw.pipeline, draw.prep.mesh,
+                          *draw.prep.geometry_descriptor, sets,
+                          base + run.first, run.count);
+      }
+    }
+  }
+
+ private:
+  struct Item {
+    Pipeline* pipeline;
+    Renderer::MeshDrawPrep prep;
+    MatricesUniformData data;
+    std::optional<SkinnedMeshDraw> skinned;
+  };
+
+  float Depth(const Mesh& mesh, const glm::mat4& model) const {
+    return (view_ * model * glm::vec4(mesh.bounds.Center(), 1.0f)).z;
+  }
+
+  Renderer& renderer_;
+  glm::mat4 view_;
+  std::vector<DrawKey> keys_;
+  std::vector<Item> draws_;
+};
 
 // The material part of a renderer's per-instance data: texture flags, tint,
 // surface parameters. `material` is the one its descriptors were built from.

@@ -390,7 +390,7 @@ void ShadowFeature::AddPasses(RenderGraph& graph,
               return;
             }
             pl->Bind(cmd);
-            batcher.Flush(cmd, pl, global_desc, bone_desc);
+            batcher.Flush(cmd, pl, {global_desc, bone_desc});
             // Skinned meshes aren't instanced (per-entity bone descriptors)
             // so they continue on the per-entity draw path.
             for (auto& d : skinned_list) {
