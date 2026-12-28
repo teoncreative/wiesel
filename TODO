@@ -8,17 +8,20 @@
   textures and materials should be there in the exported game.
   a texture with a 9-slice border, in the ui and on a billboard.
   sound, and the loading screen of a networked scene change
-- editor: game export that optimizes assets. first step done, everything goes
-  by handle. next, in this order:
-  the exporter out of EditorLayer so it can be tested, dependencies followed
-  from the scenes (rml/rcss links and shader includes are still paths and have
-  to be recorded), a report of unused assets, zstd per pak entry.
-  baked assets: bc7 textures with mips, then meshes without assimp. the editor
-  uses the same files through a cache.
-  presets (size, load time) and overrides per asset
-- editor: ExportGame computes a subfolder with the game's name and then exports
-  into the selected folder itself (w_editor_project.cc). old .wpak files stay
-  in the export folder and the runtime mounts all of them
+- editor: game export packs baked assets now (ExportAssets), into a folder with
+  the game's name and without archives of an export before. still to try by
+  hand in the editor, grep TOCHECK. still open: dependencies followed from the
+  scenes (rml/rcss links and shader includes are still paths and have to be
+  recorded) and a report of unused assets.
+  an exported gridfall is about as large as before, 373 mb: bc7 packs worse
+  than png. rate distortion optimization in bc7enc_rdo would make it smaller
+- engine: baked assets, levels of detail, render scale and presets are checked
+  on software vulkan only. on a gpu: frame time with and without lods, whether
+  levels pop while the camera moves, fullscreen on a real desktop, and
+  anisotropic filtering, which no texture used before
+- engine: static city pieces of gridfall hardly get simpler, since they are
+  many small separate parts. one mesh rendered into a few textures (impostor)
+  or parts dropped by size would help more than another simplifier
 - engine: rotation order changed to yaw, pitch, roll (Ry * Rx * Rz), so roll
   turns an entity around its own forward. all conversions go through
   math/w_math.h. the four example scenes were converted once (5291 rotations,
@@ -114,13 +117,10 @@
   SwapDomain optional, emscripten build with rendering stubbed, webgpu backend,
   networking. the first four improve the native engine on their own, so
   stopping after them loses nothing. the renderer is the long pole, not c#
-- web: asset bake pipeline first. shaders to spirv (drops runtime glslang),
-  meshes to memcpy-able vertex/index blobs (drops assimp from the runtime,
-  several mb of wasm), textures to ktx2/basis. wpak already declares
-  compressed/compressed_size but the writer always emits 0 (wpak.cc:208) and the
-  reader returns kCompressionUnsupported (wpak.cc:138), so per-entry zstd is
-  unimplemented. zstd is already vendored under znet. do not double-compress
-  basis payloads, the per-entry flag is the right granularity
+- web: of the bake pipeline, meshes and textures are done (w_bake_cache.h) and
+  wpak entries are compressed with zstd. still open: shaders to spirv (drops
+  runtime glslang), assimp out of the runtime, which only needs it for assets
+  that are not baked, and textures to ktx2/basis
 - web: textures are the big win. currently png/jpg through stbi_load_from_memory
   at load, which costs cpu decode in wasm and uncompressed vram. webgpu exposes
   texture-compression-bc/-etc2/-astc as optional features so no single gpu

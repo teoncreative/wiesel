@@ -24,7 +24,7 @@ cmake --build --preset debug --target assetpacker
 cmake --build --preset debug --target bundle-editor
 ```
 
-`wiesel-tests` (`tests/src`) is a headless suite for everything that needs no GPU: `cmake --build --preset debug --target wiesel-tests`, then `build/debug/tests/wiesel-tests`. It also compiles every engine shader. Rendering itself is checked by hand in the editor and runtime. Scripts can be exercised without a window through `wiesel-runtime --headless --frames N --fixed-delta DT --game-info ... --app-assets ... --engine-assets wiesel/assets`. Add `--game-data DIR` so a test run keeps its `user://` files out of the player's. Headless there is no renderer, window or cursor: asset loaders stop at the CPU side (a model keeps its meshes, nodes and clips, a texture its size), and code a headless frame can reach has to check `Engine::renderer()` before using it.
+`wiesel-tests` (`tests/src`) is a headless suite for everything that needs no GPU: `cmake --build --preset debug --target wiesel-tests`, then `build/debug/tests/wiesel-tests`. It also compiles every engine shader. Rendering itself is checked by hand in the editor and runtime. Scripts can be exercised without a window through `wiesel-runtime --headless --frames N --fixed-delta DT --game-info ... --app-assets ... --engine-assets wiesel/assets`. Add `--game-data DIR` so a test run keeps its `user://` files out of the player's. `--bake` instead brings the bake cache of the game up to date and quits. Headless there is no renderer, window or cursor: asset loaders stop at the CPU side (a model keeps its meshes, nodes and clips, a texture its size), and code a headless frame can reach has to check `Engine::renderer()` before using it.
 
 ## Coding Style
 
@@ -65,6 +65,10 @@ Geometry -> SSAO -> Lighting -> IBL -> Reflections (optional) -> Transparency ->
 
 Each feature implements `SetupResources()` and `AddPasses()`. Features register outputs by well-known string names (e.g. "GBuffer", "Lighting", "PipelineOutput") that downstream features look up via `RenderResourceRegistry`.
 
+`RendererOptions::render_scale` sizes the scene: `RenderContext::viewport_size` is what passes draw at up to FXAA and wherever they test against the G-buffer's depth, `output_size` is the finished picture with the UI. `ApplyQualityPreset` (`w_quality_preset.h`) sets every option that trades looks for speed.
+
+A mesh has levels of detail (`Mesh::lods`, `w_mesh_lod.h`): index ranges over the same vertices, made when the model is baked. `Renderer::SelectLod` takes the coarsest one that is off by at most `RendererOptions::lod_pixel_error` pixels; `MeshInstanceBatcher` and `DrawSkinnedMeshRenderer` ask it, so a pass does not have to. Colliders, ray tracing and everything else use the full mesh in `Mesh::indices`. `Vertex3D` is packed to 64 bytes and only written through its setters.
+
 Ray traced shadows trace a TLAS that `AccelerationStructureManager` rebuilds every frame. Static meshes share one BLAS per mesh; a skinned mesh gets its own, posed on the GPU by `skin_positions.comp` and refit per frame.
 
 A pass that tests against the G-buffer's depth draws at its sample count. A color target always comes with its resolve, which is what later passes and descriptors read and without MSAA is the target itself: `SetupColorTarget` and `SetupColorLayer` (`w_render_feature.h`) create the pair in a camera's pool, and a pass declares it as an `RGColorTarget` (`RenderGraph::ImportColor`, `DeclareTransientColor`). No feature creates a resolve texture by hand.
@@ -89,6 +93,9 @@ A transform holds its rotation as Euler angles in degrees: yaw around Y, then pi
 - JSON asset types register `Serialize`/`Deserialize` with `AssetRegistry` (in `w_asset_registry.cc`), not manual parsing.
 - Everything refers to an asset by its handle, a UUID kept in the `.meta` next to the file. Paths are only for importing and browsing files (`AssetManager::FindBySourcePath`): never save one, look an asset up by one or build one in a script. A handle survives renaming and moving, so whatever moves a file takes the `.meta` along (`VirtualFileSystem::RenameFile`).
 - A model names its textures, materials and clips in its own words. Importing it resolves each name once and keeps the handle in the model's `.meta` (`AssetLinks`, `w_asset_links.h`). An archive only has the links it was exported with, which is why `ExportGame` imports models nobody opened.
+- Textures and models are baked once (`asset/w_bake_cache.h`): one `.wbake` per asset under `cache://`, which is the folder `cache` next to the assets and can be deleted at any time. A baked file is good as long as its version, the settings in its key and its source files are the same. Raise `kTextureBakeVersion` or `kModelBakeVersion` when the same source gives another result. `ModelAssetProperties` and `TextureAssetProperties` turn baking, compression and levels of detail off per asset.
+- `LoadTextureImage` gives the picture of a texture as the GPU gets it (`TextureImage`, BC7 or RGBA with all mip levels). Everything else that needs pixels of a picture file goes through `ReadImageFile`, never through stb directly, since an exported game has most pictures only in their baked form.
+- `ExportAssets` (`game/w_asset_export.h`) bakes everything and packs it without the sources. An asset whose file was left out is found by its `.meta`. The pictures of skies stay files (`FindSkyPictures`). Archives compress what gets smaller by it.
 - Scripts hold assets in typed wrappers (`AudioClip`, `SceneAsset`, `TextAsset`, ...). `GenerateAssetCatalog` (`script/w_asset_catalog.h`) writes the C# class `Assets` that is compiled into the app: `audio/boss_roar_0.wav` is `Assets.Audio.BossRoar0`. `Files` reaches `user://` only.
 
 ### Particles
