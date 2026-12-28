@@ -480,15 +480,15 @@ int Internals_Input_GetMouseY() {
 }
 
 bool Internals_Input_GetMouseButton(int button) {
-  return ImGui::IsMouseDown(static_cast<ImGuiMouseButton>(button));
+  return Engine::input().IsMouseButtonPressed(static_cast<MouseCode>(button));
 }
 
 bool Internals_Input_GetMouseButtonDown(int button) {
-  return ImGui::IsMouseClicked(static_cast<ImGuiMouseButton>(button));
+  return Engine::input().IsMouseButtonDown(static_cast<MouseCode>(button));
 }
 
 bool Internals_Input_GetMouseButtonUp(int button) {
-  return ImGui::IsMouseReleased(static_cast<ImGuiMouseButton>(button));
+  return Engine::input().IsMouseButtonUp(static_cast<MouseCode>(button));
 }
 
 // --- Gamepad bindings ---

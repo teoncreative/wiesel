@@ -500,13 +500,13 @@ void UIEventSystem::ProcessGamepadInput(Scene& scene, float delta_time,
 
   glm::vec2 nav_dir = {0.0f, 0.0f};
 
-  bool dpad_up = state.buttons[static_cast<int>(GamepadButtonDPadUp)].pressed;
+  bool dpad_up = state.buttons[static_cast<int>(GamepadButtonDPadUp)].IsHeld();
   bool dpad_down =
-      state.buttons[static_cast<int>(GamepadButtonDPadDown)].pressed;
+      state.buttons[static_cast<int>(GamepadButtonDPadDown)].IsHeld();
   bool dpad_left =
-      state.buttons[static_cast<int>(GamepadButtonDPadLeft)].pressed;
+      state.buttons[static_cast<int>(GamepadButtonDPadLeft)].IsHeld();
   bool dpad_right =
-      state.buttons[static_cast<int>(GamepadButtonDPadRight)].pressed;
+      state.buttons[static_cast<int>(GamepadButtonDPadRight)].IsHeld();
 
   if (dpad_up) {
     nav_dir.y = -1.0f;
@@ -567,14 +567,14 @@ void UIEventSystem::ProcessGamepadInput(Scene& scene, float delta_time,
 
   // Submit (A button)
   const auto& a_btn = state.buttons[static_cast<int>(GamepadButtonA)];
-  if (a_btn.pressed && !a_btn.previous_pressed) {
+  if (a_btn.WasPressed()) {
     if (registry.any_of<InteractableComponent>(nav.selected_entity)) {
       registry.get<InteractableComponent>(nav.selected_entity).pressed_ = true;
     }
     DispatchWithBubble(registry, nav.selected_entity,
                        [](IBehavior* b) { return b->OnPointerDown(0, 0); });
   }
-  if (!a_btn.pressed && a_btn.previous_pressed) {
+  if (a_btn.WasReleased()) {
     if (registry.any_of<InteractableComponent>(nav.selected_entity)) {
       registry.get<InteractableComponent>(nav.selected_entity).pressed_ = false;
     }
@@ -588,7 +588,7 @@ void UIEventSystem::ProcessGamepadInput(Scene& scene, float delta_time,
 
   // Cancel (B button)
   const auto& b_btn = state.buttons[static_cast<int>(GamepadButtonB)];
-  if (b_btn.pressed && !b_btn.previous_pressed) {
+  if (b_btn.WasPressed()) {
     DispatchWithBubble(registry, nav.selected_entity,
                        [](IBehavior* b) { return b->OnCancel(); });
   }

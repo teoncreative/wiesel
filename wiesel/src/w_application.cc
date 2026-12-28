@@ -177,9 +177,9 @@ void Application::Run() {
     }
 
     // INPUT ORDERING (fragile - do not reorder):
-    // 1. Engine::input().Update() saves previous_pressed from last frame
+    // 1. Engine::input().Update() forgets what went down or up last frame
     // 2. window_->OnUpdate() polls OS events, dispatches press/release to InputManager
-    // 3. Layer updates read IsMouseButtonDown/Up (pressed && !previous_pressed)
+    // 3. Layer updates read IsMouseButtonDown/Up
     // If Update() runs after OnUpdate(), the single-frame Down/Up signals are lost.
     Engine::input().Update();
     if (!headless) {

@@ -88,12 +88,12 @@ bool InputManager::IsActionActive(
 // --- Event handlers ---
 
 bool InputManager::OnKeyPressed(KeyPressedEvent& event) {
-  keys_[event.GetKeyCode()].pressed = true;
+  keys_[event.GetKeyCode()].Press();
   return false;
 }
 
 bool InputManager::OnKeyReleased(KeyReleasedEvent& event) {
-  keys_[event.GetKeyCode()].pressed = false;
+  keys_[event.GetKeyCode()].Release();
   return false;
 }
 
@@ -110,7 +110,7 @@ bool InputManager::OnMouseMoved(MouseMovedEvent& event) {
 bool InputManager::OnMouseButtonPressed(MouseButtonPressedEvent& event) {
   int btn = static_cast<int>(event.GetMouseButton());
   if (btn >= 0 && btn < kMaxMouseButtons) {
-    mouse_buttons_[btn].pressed = true;
+    mouse_buttons_[btn].Press();
   }
   return false;
 }
@@ -118,7 +118,7 @@ bool InputManager::OnMouseButtonPressed(MouseButtonPressedEvent& event) {
 bool InputManager::OnMouseButtonReleased(MouseButtonReleasedEvent& event) {
   int btn = static_cast<int>(event.GetMouseButton());
   if (btn >= 0 && btn < kMaxMouseButtons) {
-    mouse_buttons_[btn].pressed = false;
+    mouse_buttons_[btn].Release();
   }
   return false;
 }
@@ -147,7 +147,7 @@ bool InputManager::OnJoystickButtonPressed(JoystickButtonPressedEvent& event) {
   int jid = event.GetJoystickId();
   int btn = event.GetButton();
   if (jid >= 0 && jid < kMaxGamepads && btn >= 0 && btn < GamepadButtonCount) {
-    gamepads_[jid].buttons[btn].pressed = true;
+    gamepads_[jid].buttons[btn].Press();
   }
   return false;
 }
@@ -157,7 +157,7 @@ bool InputManager::OnJoystickButtonReleased(
   int jid = event.GetJoystickId();
   int btn = event.GetButton();
   if (jid >= 0 && jid < kMaxGamepads && btn >= 0 && btn < GamepadButtonCount) {
-    gamepads_[jid].buttons[btn].pressed = false;
+    gamepads_[jid].buttons[btn].Release();
   }
   return false;
 }
@@ -174,40 +174,36 @@ bool InputManager::OnJoystickAxisMoved(JoystickAxisMovedEvent& event) {
 // --- Raw key checks ---
 
 bool InputManager::RawKeyPressed(KeyCode code) {
-  return keys_[code].pressed;
+  return keys_[code].IsHeld();
 }
 
 bool InputManager::RawKeyDown(KeyCode code) {
-  auto& kd = keys_[code];
-  return kd.pressed && !kd.previous_pressed;
+  return keys_[code].WasPressed();
 }
 
 bool InputManager::RawKeyUp(KeyCode code) {
-  auto& kd = keys_[code];
-  return !kd.pressed && kd.previous_pressed;
+  return keys_[code].WasReleased();
 }
 
 bool InputManager::RawBtnPressed(int gp, GamepadButton btn) {
   if (gp < 0 || gp >= kMaxGamepads) {
     return false;
   }
-  return gamepads_[gp].buttons[btn].pressed;
+  return gamepads_[gp].buttons[btn].IsHeld();
 }
 
 bool InputManager::RawBtnDown(int gp, GamepadButton btn) {
   if (gp < 0 || gp >= kMaxGamepads) {
     return false;
   }
-  auto& bd = gamepads_[gp].buttons[btn];
-  return bd.pressed && !bd.previous_pressed;
+  return gamepads_[gp].buttons[btn].WasPressed();
 }
 
 bool InputManager::RawBtnUp(int gp, GamepadButton btn) {
   if (gp < 0 || gp >= kMaxGamepads) {
     return false;
   }
-  auto& bd = gamepads_[gp].buttons[btn];
-  return !bd.pressed && bd.previous_pressed;
+  return gamepads_[gp].buttons[btn].WasReleased();
 }
 
 // --- InputManager ---
@@ -255,22 +251,18 @@ void InputManager::Update() {
   mouse_axis_x_ = 0.0f;
   mouse_axis_y_ = 0.0f;
 
-  // Update previous_pressed for keyboard
   for (auto& [code, data] : keys_) {
-    data.previous_pressed = data.pressed;
+    data.NextFrame();
   }
-  // Update previous_pressed for mouse buttons
-  for (int i = 0; i < kMaxMouseButtons; i++) {
-    mouse_buttons_[i].previous_pressed = mouse_buttons_[i].pressed;
+  for (KeyData& button : mouse_buttons_) {
+    button.NextFrame();
   }
-  // Update previous_pressed for gamepad buttons
   for (int i = 0; i < kMaxGamepads; i++) {
     if (!gamepads_[i].connected) {
       continue;
     }
-    for (int b = 0; b < GamepadButtonCount; b++) {
-      gamepads_[i].buttons[b].previous_pressed =
-          gamepads_[i].buttons[b].pressed;
+    for (KeyData& button : gamepads_[i].buttons) {
+      button.NextFrame();
     }
   }
 }
@@ -379,13 +371,13 @@ float InputManager::GetAxis(int player, const std::string& axis_name) {
   if (slot.gamepad_index < 0) {
     bool pos = false, neg = false;
     for (int32_t code : mapping->positive_keys) {
-      if (keys_[code].pressed) {
+      if (keys_[code].IsHeld()) {
         pos = true;
         break;
       }
     }
     for (int32_t code : mapping->negative_keys) {
-      if (keys_[code].pressed) {
+      if (keys_[code].IsHeld()) {
         neg = true;
         break;
       }
@@ -465,7 +457,7 @@ bool InputManager::IsKeyPressed(KeyCode code) {
   if (!input_enabled_) {
     return false;
   }
-  return keys_[code].pressed;
+  return keys_[code].IsHeld();
 }
 
 bool InputManager::IsGamepadButtonPressed(int gamepad_index,
@@ -476,7 +468,7 @@ bool InputManager::IsGamepadButtonPressed(int gamepad_index,
   if (button < 0 || button >= GamepadButtonCount) {
     return false;
   }
-  return gamepads_[gamepad_index].buttons[button].pressed;
+  return gamepads_[gamepad_index].buttons[button].IsHeld();
 }
 
 float InputManager::GetGamepadAxis(int gamepad_index, GamepadAxis axis) {
@@ -502,7 +494,7 @@ bool InputManager::IsMouseButtonPressed(MouseCode button) {
   if (b < 0 || b >= kMaxMouseButtons) {
     return false;
   }
-  return mouse_buttons_[b].pressed;
+  return mouse_buttons_[b].IsHeld();
 }
 
 bool InputManager::IsMouseButtonDown(MouseCode button) {
@@ -510,7 +502,7 @@ bool InputManager::IsMouseButtonDown(MouseCode button) {
   if (b < 0 || b >= kMaxMouseButtons) {
     return false;
   }
-  return mouse_buttons_[b].pressed && !mouse_buttons_[b].previous_pressed;
+  return mouse_buttons_[b].WasPressed();
 }
 
 bool InputManager::IsMouseButtonUp(MouseCode button) {
@@ -518,7 +510,7 @@ bool InputManager::IsMouseButtonUp(MouseCode button) {
   if (b < 0 || b >= kMaxMouseButtons) {
     return false;
   }
-  return !mouse_buttons_[b].pressed && mouse_buttons_[b].previous_pressed;
+  return mouse_buttons_[b].WasReleased();
 }
 
 int InputManager::GetConnectedGamepadCount() {

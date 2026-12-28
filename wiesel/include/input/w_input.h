@@ -22,13 +22,34 @@
 namespace wiesel {
 class MouseMovedEvent;
 
-struct KeyData {
-  KeyData() : pressed(false), previous_pressed(false) {}
+// A key or button. It may go down and up within one frame, which counts as
+// held, pressed and released in that frame.
+class KeyData {
+ public:
+  void Press() {
+    went_down_ = went_down_ || !down_;
+    down_ = true;
+  }
 
-  explicit KeyData(bool pressed) : pressed(pressed), previous_pressed(false) {}
+  void Release() {
+    went_up_ = went_up_ || down_;
+    down_ = false;
+  }
 
-  bool pressed;
-  bool previous_pressed;
+  // Call before the events of a frame.
+  void NextFrame() {
+    went_down_ = false;
+    went_up_ = false;
+  }
+
+  bool IsHeld() const { return down_ || went_down_; }
+  bool WasPressed() const { return went_down_; }
+  bool WasReleased() const { return went_up_; }
+
+ private:
+  bool down_ = false;
+  bool went_down_ = false;
+  bool went_up_ = false;
 };
 
 enum InputMode { kInputModeKeyboardAndMouse, kInputModeGamepad };
