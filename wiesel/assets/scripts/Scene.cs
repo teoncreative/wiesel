@@ -16,6 +16,23 @@ namespace WieselEngine
             get { return Internals.Scene_GetName(scenePtr); }
         }
 
+        /// <summary>
+        /// The sky and the light that comes from it. Null is the engine's own.
+        /// Setting it loads the picture right away.
+        /// </summary>
+        public Skybox Skybox
+        {
+            get
+            {
+                string handle = Internals.Scene_GetSkybox(scenePtr);
+                return handle == "" ? null : new Skybox { Handle = handle };
+            }
+            set
+            {
+                Internals.Scene_SetSkybox(scenePtr, value != null ? value.Handle : "");
+            }
+        }
+
         public Entity CreateEntity(string name)
         {
             return Internals.Scene_CreateEntity(scenePtr, name);

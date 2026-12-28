@@ -793,33 +793,29 @@ void InitializeAssetRegistry() {
             auto data = Engine::asset_manager().Get<SkyboxAssetData>(handle);
             nlohmann::json j;
             if (data) {
-              auto resolve = [](AssetHandle h) -> std::string {
-                if (!h.IsValid()) {
-                  return "";
-                }
-                const auto* meta = Engine::asset_manager().GetMetadata(h);
-                return meta ? meta->virtual_source_path : h.ToString();
+              auto save = [](const AssetHandle& handle) -> std::string {
+                return handle.IsValid() ? handle.ToString() : "";
               };
 
               switch (data->type) {
                 case SkyboxType::Panorama:
                   j["type"] = "panorama";
-                  j["source"] = resolve(data->source_handle);
+                  j["source"] = save(data->source_handle);
                   break;
                 case SkyboxType::Cubemap:
                   j["type"] = "cubemap";
                   j["faces"] = {
-                      {"right", resolve(data->face_handles[0])},
-                      {"left", resolve(data->face_handles[1])},
-                      {"top", resolve(data->face_handles[2])},
-                      {"bottom", resolve(data->face_handles[3])},
-                      {"front", resolve(data->face_handles[4])},
-                      {"back", resolve(data->face_handles[5])},
+                      {"right", save(data->face_handles[0])},
+                      {"left", save(data->face_handles[1])},
+                      {"top", save(data->face_handles[2])},
+                      {"bottom", save(data->face_handles[3])},
+                      {"front", save(data->face_handles[4])},
+                      {"back", save(data->face_handles[5])},
                   };
                   break;
                 case SkyboxType::Cross:
                   j["type"] = "cross";
-                  j["source"] = resolve(data->source_handle);
+                  j["source"] = save(data->source_handle);
                   break;
               }
             }
@@ -830,34 +826,23 @@ void InitializeAssetRegistry() {
             auto data = std::make_shared<SkyboxAssetData>();
             std::string type_str = j.value("type", "panorama");
 
-            auto resolve_handle = [](const std::string& ref) -> AssetHandle {
-              if (ref.empty()) {
-                return {};
-              }
-              AssetHandle h = Engine::asset_manager().FindBySourcePath(ref);
-              if (h.IsValid()) {
-                return h;
-              }
-              return AssetHandle::FromString(ref);
-            };
-
             if (type_str == "panorama") {
               data->type = SkyboxType::Panorama;
-              data->source_handle = resolve_handle(j.value("source", ""));
+              data->source_handle = AssetHandle::FromString(j.value("source", ""));
             } else if (type_str == "cubemap") {
               data->type = SkyboxType::Cubemap;
               if (j.contains("faces") && j["faces"].is_object()) {
                 auto& f = j["faces"];
-                data->face_handles[0] = resolve_handle(f.value("right", ""));
-                data->face_handles[1] = resolve_handle(f.value("left", ""));
-                data->face_handles[2] = resolve_handle(f.value("top", ""));
-                data->face_handles[3] = resolve_handle(f.value("bottom", ""));
-                data->face_handles[4] = resolve_handle(f.value("front", ""));
-                data->face_handles[5] = resolve_handle(f.value("back", ""));
+                data->face_handles[0] = AssetHandle::FromString(f.value("right", ""));
+                data->face_handles[1] = AssetHandle::FromString(f.value("left", ""));
+                data->face_handles[2] = AssetHandle::FromString(f.value("top", ""));
+                data->face_handles[3] = AssetHandle::FromString(f.value("bottom", ""));
+                data->face_handles[4] = AssetHandle::FromString(f.value("front", ""));
+                data->face_handles[5] = AssetHandle::FromString(f.value("back", ""));
               }
             } else if (type_str == "cross") {
               data->type = SkyboxType::Cross;
-              data->source_handle = resolve_handle(j.value("source", ""));
+              data->source_handle = AssetHandle::FromString(j.value("source", ""));
             }
 
             Engine::asset_manager().Store(handle, data);

@@ -131,42 +131,28 @@ void Scene::SetSkyboxAsset(AssetHandle handle) {
     return;
   }
 
-  VfsFile file = Engine::vfs()->Open(meta->virtual_source_path);
-  if (!file) {
+  std::shared_ptr<SkyboxAssetData> data =
+      mgr.LoadAndGet<SkyboxAssetData>(handle);
+  if (!data) {
+    LOG_ERROR("Failed to load skybox asset: {}", meta->name);
+    return;
+  }
+  std::vector<std::string> files = FindSkyboxFiles(*data);
+  if (files.empty()) {
     return;
   }
 
   try {
-    std::string content((std::istreambuf_iterator<char>(file.Stream())),
-                        std::istreambuf_iterator<char>());
-    auto j = nlohmann::json::parse(content);
-
-    std::string type = j.value("type", "");
-    std::shared_ptr<Texture> tex;
-
-    if (type == "panorama") {
-      std::string source = j.value("source", "");
-      if (!source.empty()) {
-        tex = renderer->CreateCubemapTextureFromSingle(source, {}, {});
-      }
-    } else if (type == "cubemap") {
-      if (j.contains("faces") && j["faces"].is_object()) {
-        auto& f = j["faces"];
-        std::array<std::string, 6> paths = {
-            f.value("right", ""),  f.value("left", ""),  f.value("top", ""),
-            f.value("bottom", ""), f.value("front", ""), f.value("back", ""),
-        };
-        tex = renderer->CreateCubemapTexture(paths, {}, {});
-      }
-    } else if (type == "cross") {
-      std::string source = j.value("source", "");
-      if (!source.empty()) {
-        tex = renderer->CreateCubemapTextureFromSingle(source, {}, {});
-      }
+    std::shared_ptr<Texture> texture;
+    if (data->type == SkyboxType::Cubemap) {
+      std::array<std::string, 6> faces;
+      std::ranges::copy(files, faces.begin());
+      texture = renderer->CreateCubemapTexture(faces, {}, {});
+    } else {
+      texture = renderer->CreateCubemapTextureFromSingle(files[0], {}, {});
     }
-
-    if (tex) {
-      skybox_ = std::make_shared<Skybox>(tex);
+    if (texture) {
+      skybox_ = std::make_shared<Skybox>(texture);
       LOG_INFO("Loaded skybox asset: {}", meta->name);
     }
   } catch (const std::exception& e) {

@@ -491,6 +491,7 @@ void InitializeScriptFieldTypes() {
 
   // Asset wrappers that need nothing beyond their handle.
   RegisterAssetFieldType("ParticleEffect");
+  RegisterAssetFieldType("Skybox");
   RegisterAssetFieldType("Model");
   RegisterAssetFieldType("Material");
 

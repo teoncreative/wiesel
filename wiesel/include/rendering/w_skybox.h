@@ -32,6 +32,10 @@ struct SkyboxAssetData {
       face_handles;  // for cubemap: right, left, top, bottom, front, back
 };
 
+// The image files of a skybox: the six faces of a cubemap in the order above,
+// otherwise the one source. Empty, with an error, when a texture is missing.
+std::vector<std::string> FindSkyboxFiles(const SkyboxAssetData& skybox);
+
 class Skybox {
  public:
   Skybox(std::shared_ptr<Texture> texture);

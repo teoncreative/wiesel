@@ -18,6 +18,7 @@
 #include "asset/w_asset_manager.h"
 #include "asset/w_asset_registry.h"
 #include "game/w_game_loader.h"
+#include "rendering/w_skybox.h"
 #include "util/w_command.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
@@ -81,6 +82,28 @@ struct ImportFolder {
 };
 
 }  // namespace
+
+WIESEL_TEST(SkyboxFindsItsFilesByHandle) {
+  ImportFolder folder("sky");
+  InitializeAssetRegistry();
+  folder.Write("pictures/sky.png", "not read here");
+  AssetHandle picture = folder.Import("pictures/sky.png", AssetType::Texture);
+  folder.Write("sky.wskybox", R"({"type": "panorama", "source": ")" +
+                                  picture.ToString() + "\"}");
+  AssetHandle sky = folder.Import("sky.wskybox", AssetType::Skybox);
+
+  auto data = Engine::asset_manager().LoadAndGet<SkyboxAssetData>(sky);
+  EXPECT_TRUE(data != nullptr);
+  std::vector<std::string> files = FindSkyboxFiles(*data);
+  EXPECT_TRUE(files.size() == 1 && files[0] == "app://pictures/sky.png");
+
+  // One face alone is no cubemap.
+  data->type = SkyboxType::Cubemap;
+  data->face_handles[0] = picture;
+  EXPECT_TRUE(FindSkyboxFiles(*data).empty());
+  data->face_handles.fill(picture);
+  EXPECT_TRUE(FindSkyboxFiles(*data).size() == 6);
+}
 
 // Loads fonts through `load`, with one thread for loads in the background.
 struct SlowLoads {

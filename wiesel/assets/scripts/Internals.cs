@@ -587,6 +587,12 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Scene_DestroyEntity(ulong scenePtr, ulong entityId);
 
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string Scene_GetSkybox(ulong scenePtr);
+
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Scene_SetSkybox(ulong scenePtr, string handle);
+
         // CameraComponent
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern int Camera_GetProjectionMode(ulong scenePtr, ulong entityId);

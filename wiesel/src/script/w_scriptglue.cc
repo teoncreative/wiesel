@@ -625,6 +625,30 @@ MonoArray* Internals_Scene_FindEntitiesByTag(uint64_t scene_ptr,
   return arr;
 }
 
+MonoString* Internals_Scene_GetSkybox(uint64_t scene_ptr) {
+  std::string text;
+  if (scene_ptr != 0) {
+    AssetHandle handle = reinterpret_cast<Scene*>(scene_ptr)->GetSkyboxAsset();
+    text = handle.IsValid() ? handle.ToString() : "";
+  }
+  return mono_string_new(Engine::script_manager().app_domain(), text.c_str());
+}
+
+void Internals_Scene_SetSkybox(uint64_t scene_ptr, MonoString* v) {
+  if (scene_ptr == 0) {
+    return;
+  }
+  char* cstr = mono_string_to_utf8(v);
+  std::string text(cstr);
+  mono_free(cstr);
+  AssetHandle handle = text.empty() ? AssetHandle{}
+                                    : AssetHandle::FromString(text);
+  Scene* scene = reinterpret_cast<Scene*>(scene_ptr);
+  if (scene->GetSkyboxAsset() != handle) {
+    scene->SetSkyboxAsset(handle);
+  }
+}
+
 // --- Entity validity ---
 
 bool Internals_Entity_IsValid(uint64_t scene_ptr, uint64_t entity_id) {
@@ -4644,6 +4668,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Scene_CreateEntity);
   WIESEL_ADD_INTERNAL_CALL(Scene_FindEntity);
   WIESEL_ADD_INTERNAL_CALL(Scene_DestroyEntity);
+  WIESEL_ADD_INTERNAL_CALL(Scene_GetSkybox);
+  WIESEL_ADD_INTERNAL_CALL(Scene_SetSkybox);
   // Console
   WIESEL_ADD_INTERNAL_CALL(LightDirect_GetColorR);
   WIESEL_ADD_INTERNAL_CALL(LightDirect_GetColorG);
