@@ -96,6 +96,14 @@ struct ParticleMeshInstance {
   glm::vec4 color{1.0f};
 };
 
+// A particle that shines, see ParticleLightModule.
+struct ParticleLight {
+  glm::vec3 position{0.0f};  // world
+  glm::vec3 color{1.0f};
+  float intensity = 1.0f;
+  float range = 1.0f;
+};
+
 // Overrides for an explicit Emit call. Unset fields fall back to the effect.
 struct ParticleEmitParams {
   uint32_t count = 1;
@@ -212,6 +220,9 @@ class ParticleEmitter {
   // `tint`. Sub-emitters are not included: they run their own effects.
   void AppendMeshInstances(const glm::vec4& tint,
                            std::vector<ParticleMeshInstance>& out) const;
+  // Appends the particles that shine, in the same way.
+  void AppendLights(const glm::vec4& tint,
+                    std::vector<ParticleLight>& out) const;
 
  private:
   struct BurstState {

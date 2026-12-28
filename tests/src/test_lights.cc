@@ -8,9 +8,11 @@
 //        http://www.apache.org/licenses/LICENSE-2.0
 //
 
+#include "particles/w_particle_component.h"
 #include "scene/w_lights.h"
 #include "scene/w_scene.h"
 #include "scene/w_scene_serializer.h"
+#include "systems/w_particle_system.h"
 #include "w_test.h"
 
 using namespace wiesel;
@@ -303,3 +305,30 @@ WIESEL_TEST(PointLightsThatCastShadowsComeFirst) {
   EXPECT_TRUE(order == (std::vector<float>{1, 3, 5, 0, 2, 4}));
 }
 
+WIESEL_TEST(ShiningParticlesAreLightsOfTheScene) {
+  Scene scene;
+  auto* particles = scene.GetSystem<ParticleSystem>();
+  EXPECT_TRUE(particles != nullptr);
+  auto effect = std::make_shared<ParticleEffectData>();
+  effect->lights.enabled = true;
+  effect->lights.range = 3.0f;
+  effect->main.start_color = ParticleColor::Constant({1.0f, 0.5f, 0.0f, 1.0f});
+  Entity entity = scene.CreateEntity("sparks");
+  entity.AddComponent<ParticleEmitterComponent>().play_on_start = false;
+  ParticleEmitter* emitter = particles->GetEmitter(scene, entity.handle());
+  emitter->SetEffect(effect);
+  emitter->Emit(4);
+
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  std::vector<LightPoint> points;
+  gatherer.Add(scene);
+  gatherer.Write(lights, points);
+  EXPECT_TRUE(points.empty());
+  gatherer.AddParticlesOf(scene);
+  gatherer.Write(lights, points);
+  EXPECT_TRUE(points.size() == 4);
+  EXPECT_NEAR(points[0].range, 3.0f, 1e-6f);
+  EXPECT_TRUE(points[0].cast_shadows == 0);
+  EXPECT_NEAR(points[0].base.color.y, SrgbToLinear(glm::vec3(0.5f)).y, 1e-5f);
+}

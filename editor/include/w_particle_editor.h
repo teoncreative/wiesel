@@ -97,6 +97,7 @@ class ParticleEditor {
   bool RenderSubEmitters();
   bool RenderTextureSheet();
   bool RenderTrails();
+  bool RenderLights();
   bool RenderRenderer();
 
   bool open_ = false;

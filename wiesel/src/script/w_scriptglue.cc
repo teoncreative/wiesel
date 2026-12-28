@@ -3866,6 +3866,14 @@ void Internals_Settings_SetReflections(bool value) {
   RenderOptions().reflections_enabled = value;
 }
 
+bool Internals_Settings_GetParticleLights() {
+  return RenderOptions().particle_lights_enabled;
+}
+
+void Internals_Settings_SetParticleLights(bool value) {
+  RenderOptions().particle_lights_enabled = value;
+}
+
 bool Internals_Settings_GetBloom() {
   return RenderOptions().bloom_enabled;
 }
@@ -4915,6 +4923,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Settings_SetSSAO);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetReflections);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetReflections);
+  WIESEL_ADD_INTERNAL_CALL(Settings_GetParticleLights);
+  WIESEL_ADD_INTERNAL_CALL(Settings_SetParticleLights);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetBloom);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetBloom);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetMotionBlur);

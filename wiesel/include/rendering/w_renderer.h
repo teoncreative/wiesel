@@ -113,6 +113,8 @@ struct RendererOptions {
   Setting<bool> show_billboards = true;
   Setting<bool> shadows_enabled = true;
   Setting<bool> rt_shadows_enabled = true;
+  // Effects with a lights module light up what is around them.
+  Setting<bool> particle_lights_enabled = true;
 
   // Requires pipeline recreation
   Setting<bool> wireframe_enabled = false;

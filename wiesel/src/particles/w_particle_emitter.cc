@@ -61,6 +61,7 @@ enum : uint32_t {
   kSaltNoise,
   kSaltMeshAxisZ,
   kSaltMeshAxisAngle,
+  kSaltLight,
 };
 
 uint32_t NewSeed() {
@@ -378,6 +379,35 @@ void ParticleEmitter::AppendMeshInstances(
         glm::mat4_cast(glm::angleAxis(particle.rotation, axis)) *
         glm::scale(glm::mat4(1.0f), glm::vec3(particle.size));
     instance.color = particle.color * tint;
+  }
+}
+
+void ParticleEmitter::AppendLights(const glm::vec4& tint,
+                                   std::vector<ParticleLight>& out) const {
+  if (!effect_ || !effect_->lights.enabled) {
+    return;
+  }
+  const ParticleLightModule& module = effect_->lights;
+  const glm::mat4 to_world = GetRenderMatrix();
+  int32_t left = module.max_lights;
+  for (const Particle& particle : particles_) {
+    if (left <= 0) {
+      return;
+    }
+    if ((particle.flags & kParticleFlagGhost) != 0 ||
+        ParticleHash01(particle.seed, kSaltLight) >= module.ratio) {
+      continue;
+    }
+    const glm::vec4 color = particle.color * tint;
+    const float range =
+        module.range * (module.size_affects_range ? particle.size : 1.0f);
+    const float intensity = module.intensity * color.a;
+    if (range <= 0.0f || intensity <= 0.0f) {
+      continue;
+    }
+    out.push_back({glm::vec3(to_world * glm::vec4(particle.position, 1.0f)),
+                   glm::vec3(color), intensity, range});
+    left--;
   }
 }
 

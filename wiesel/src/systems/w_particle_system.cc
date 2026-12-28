@@ -258,14 +258,40 @@ const std::vector<ParticleMeshBatch*>& ParticleSystem::GetMeshBatches(
   return active_mesh_batches_;
 }
 
-void ParticleSystem::GatherMeshEmitter(const ParticleEmitter& emitter,
-                                       const glm::vec4& tint) {
-  // Sub-emitters run their own effects, so each is looked at on its own.
-  for (const auto& sub : emitter.sub_emitters()) {
-    if (sub) {
-      GatherMeshEmitter(*sub, tint);
+template <typename Fn>
+void ParticleSystem::ForEachEmitter(Scene& scene, Fn&& fn) const {
+  auto visit = [&fn](auto& self, const ParticleEmitter& emitter,
+                     const glm::vec4& tint) -> void {
+    for (const auto& sub : emitter.sub_emitters()) {
+      if (sub) {
+        self(self, *sub, tint);
+      }
+    }
+    fn(emitter, tint);
+  };
+  entt::registry& registry = scene.GetRegistry();
+  for (auto [entity, component, runtime] :
+       registry.view<ParticleEmitterComponent, ParticleEmitterRuntime>()
+           .each()) {
+    if (runtime.emitter) {
+      visit(visit, *runtime.emitter, component.tint);
     }
   }
+  for (const auto& [handle, pooled] : pool_) {
+    visit(visit, *pooled.emitter, glm::vec4(1.0f));
+  }
+}
+
+void ParticleSystem::AppendLights(Scene& scene,
+                                  std::vector<ParticleLight>& out) const {
+  ForEachEmitter(scene,
+                 [&out](const ParticleEmitter& emitter, const glm::vec4& tint) {
+                   emitter.AppendLights(tint, out);
+                 });
+}
+
+void ParticleSystem::GatherMeshEmitter(const ParticleEmitter& emitter,
+                                       const glm::vec4& tint) {
   const std::shared_ptr<ParticleEffectData>& effect = emitter.effect();
   if (!effect || effect->renderer.render_mode != ParticleRenderMode::Mesh ||
       !effect->renderer.mesh_model.IsValid() || emitter.particles().empty()) {
@@ -286,18 +312,10 @@ void ParticleSystem::GatherMeshBatches(Scene& scene, uint64_t frame) {
     batch.instances.clear();
   }
 
-  entt::registry& registry = scene.GetRegistry();
-  for (entt::entity entity :
-       registry.view<ParticleEmitterComponent, ParticleEmitterRuntime>()) {
-    const auto& runtime = registry.get<ParticleEmitterRuntime>(entity);
-    if (runtime.emitter) {
-      GatherMeshEmitter(*runtime.emitter,
-                        registry.get<ParticleEmitterComponent>(entity).tint);
-    }
-  }
-  for (const auto& [handle, pooled] : pool_) {
-    GatherMeshEmitter(*pooled.emitter, glm::vec4(1.0f));
-  }
+  ForEachEmitter(scene,
+                 [this](const ParticleEmitter& emitter, const glm::vec4& tint) {
+                   GatherMeshEmitter(emitter, tint);
+                 });
 
   for (auto it = mesh_batches_.begin(); it != mesh_batches_.end();) {
     ParticleMeshBatch& batch = it->second;

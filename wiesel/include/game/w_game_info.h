@@ -31,6 +31,7 @@ struct RenderOptionsSerialized {
   float reflection_distance = 20.0f;
   float reflection_max_roughness = 0.6f;
   float reflection_strength = 1.0f;
+  bool particle_lights_enabled = true;
   bool ibl_enabled = true;
   float exposure = 1.0f;
   bool bloom_enabled = true;

@@ -374,8 +374,12 @@ SceneManager::~SceneManager() {
 }
 
 void SceneManager::AccumulateLights(const glm::vec3* focus) {
+  bool particle_lights = Engine::renderer()->options().particle_lights_enabled;
   for (auto& scene : loaded_scenes_) {
     light_gatherer_.Add(*scene);
+    if (particle_lights) {
+      light_gatherer_.AddParticlesOf(*scene);
+    }
   }
   LightsSkipped skipped =
       light_gatherer_.Write(Engine::renderer()->lights_uniform_data_,

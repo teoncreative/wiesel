@@ -407,6 +407,16 @@ json SerializeParticleEffect(const ParticleEffectData& effect) {
       {"texture", ToJson(trails.texture)},
   };
 
+  const ParticleLightModule& lights = effect.lights;
+  j["lights"] = {
+      {"enabled", lights.enabled},
+      {"ratio", lights.ratio},
+      {"max_lights", lights.max_lights},
+      {"range", lights.range},
+      {"size_affects_range", lights.size_affects_range},
+      {"intensity", lights.intensity},
+  };
+
   const ParticleRendererModule& renderer = effect.renderer;
   j["renderer"] = {
       {"texture", ToJson(renderer.texture)},
@@ -596,6 +606,15 @@ void DeserializeParticleEffect(const json& j, ParticleEffectData& effect) {
   Read(trails_j, "width_over_trail", trails.width_over_trail);
   Read(trails_j, "color_over_trail", trails.color_over_trail);
   Read(trails_j, "texture", trails.texture);
+
+  const json& lights_j = Section(j, "lights");
+  ParticleLightModule& lights = effect.lights;
+  Read(lights_j, "enabled", lights.enabled);
+  Read(lights_j, "ratio", lights.ratio);
+  Read(lights_j, "max_lights", lights.max_lights);
+  Read(lights_j, "range", lights.range);
+  Read(lights_j, "size_affects_range", lights.size_affects_range);
+  Read(lights_j, "intensity", lights.intensity);
 
   const json& renderer_j = Section(j, "renderer");
   ParticleRendererModule& renderer = effect.renderer;

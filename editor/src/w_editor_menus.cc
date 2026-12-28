@@ -358,6 +358,8 @@ void EditorLayer::RenderProjectSettingsPopup() {
                          &settings.reflection_max_roughness, 0.05f, 1.0f);
       ImGui::SliderFloat(PrefixLabel("Reflection Strength").c_str(),
                          &settings.reflection_strength, 0.0f, 4.0f);
+      ImGui::Checkbox(PrefixLabel("Particle Lights").c_str(),
+                      &settings.particle_lights_enabled);
       ImGui::Checkbox(PrefixLabel("Enable IBL").c_str(), &settings.ibl_enabled);
       ImGui::Checkbox(PrefixLabel("Enable Vsync").c_str(), &settings.vsync);
       ImGui::Checkbox(PrefixLabel("Shadows").c_str(),

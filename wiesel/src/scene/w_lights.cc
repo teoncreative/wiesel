@@ -14,6 +14,7 @@
 
 #include "scene/w_components.h"
 #include "scene/w_scene.h"
+#include "systems/w_particle_system.h"
 
 namespace wiesel {
 
@@ -67,6 +68,27 @@ void LightGatherer::Add(Scene& scene) {
   for (auto [entity, light, transform] :
        registry.view<LightPointComponent, TransformComponent>().each()) {
     AddPoint(light.light_data, transform.GetWorldPosition());
+  }
+}
+
+void LightGatherer::AddParticlesOf(Scene& scene) {
+  const auto* particles = scene.GetSystem<ParticleSystem>();
+  if (!particles) {
+    return;
+  }
+  particles_.clear();
+  particles->AppendLights(scene, particles_);
+  for (const ParticleLight& particle : particles_) {
+    LightPoint light;
+    light.base.color = particle.color;
+    light.base.density = particle.intensity;
+    light.base.ambient = 0.0f;
+    light.range = particle.range;
+    // A tenth is left at the end, where the range fades it out.
+    light.linear = 0.0f;
+    light.exp = 9.0f / (particle.range * particle.range);
+    light.cast_shadows = 0;
+    AddPoint(light, particle.position);
   }
 }
 

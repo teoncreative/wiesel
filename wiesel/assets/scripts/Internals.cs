@@ -1224,6 +1224,10 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetReflections(bool value);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Settings_GetParticleLights();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Settings_SetParticleLights(bool value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Settings_GetBloom();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetBloom(bool value);

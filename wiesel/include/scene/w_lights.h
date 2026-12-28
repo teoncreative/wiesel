@@ -12,6 +12,7 @@
 #pragma once
 
 #include "core/w_reflect.h"
+#include "particles/w_particle_emitter.h"
 #include "scene/w_entity.h"
 #include "util/w_color.h"
 #include "w_pch.h"
@@ -131,6 +132,8 @@ class LightGatherer {
  public:
   // Every light in the scene, at its world transform, oldest first.
   void Add(Scene& scene);
+  // The particles of the scene that shine.
+  void AddParticlesOf(Scene& scene);
   // Only the directional ones.
   void AddDirectOf(Scene& scene);
   void AddDirect(const LightDirect& light, const glm::vec3& position,
@@ -148,6 +151,7 @@ class LightGatherer {
  private:
   std::vector<LightDirect> direct_;
   std::vector<LightPoint> point_;
+  std::vector<ParticleLight> particles_;
 };
 
 WCLASS()

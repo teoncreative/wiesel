@@ -903,6 +903,44 @@ WIESEL_TEST(ParticleMeshRotationTurnsAroundItsAxis) {
 }
 
 // One batch per effect, whichever emitters the particles come from.
+WIESEL_TEST(ParticlesShineInTheirColorAndSize) {
+  auto effect = MakeEffect();
+  effect->main.start_size = ParticleValue::Constant(0.5f);
+  effect->main.start_color =
+      ParticleColor::Constant({1.0f, 0.5f, 0.25f, 0.5f});
+  ParticleEmitter emitter;
+  emitter.SetEffect(effect);
+  emitter.SetTransform(glm::translate(glm::mat4(1.0f), {5.0f, 0.0f, 0.0f}));
+  emitter.Emit(12);
+
+  std::vector<ParticleLight> lights;
+  emitter.AppendLights(glm::vec4(1.0f), lights);
+  EXPECT_TRUE(lights.empty());
+
+  effect->lights.enabled = true;
+  effect->lights.max_lights = 100;
+  effect->lights.range = 6.0f;
+  effect->lights.size_affects_range = true;
+  effect->lights.intensity = 4.0f;
+  emitter.AppendLights({0.5f, 1.0f, 1.0f, 1.0f}, lights);
+  EXPECT_TRUE(lights.size() == 12);
+  EXPECT_NEAR(lights[0].position.x, 5.0f, 1e-4f);
+  EXPECT_NEAR(lights[0].color.x, 0.5f, 1e-4f);
+  EXPECT_NEAR(lights[0].color.y, 0.5f, 1e-4f);
+  EXPECT_NEAR(lights[0].intensity, 2.0f, 1e-4f);
+  EXPECT_NEAR(lights[0].range, 3.0f, 1e-4f);
+
+  lights.clear();
+  effect->lights.max_lights = 5;
+  emitter.AppendLights(glm::vec4(1.0f), lights);
+  EXPECT_TRUE(lights.size() == 5);
+
+  lights.clear();
+  effect->lights.ratio = 0.0f;
+  emitter.AppendLights(glm::vec4(1.0f), lights);
+  EXPECT_TRUE(lights.empty());
+}
+
 WIESEL_TEST(ParticleSystemBatchesMeshParticlesByEffect) {
   Scene scene;
   ParticleSystem particles;
@@ -1037,6 +1075,12 @@ WIESEL_TEST(ParticleEffectSurvivesSerialization) {
   effect.texture_sheet.tiles_x = 8;
   effect.trails.enabled = true;
   effect.trails.max_points = 12;
+  effect.lights.enabled = true;
+  effect.lights.ratio = 0.25f;
+  effect.lights.max_lights = 3;
+  effect.lights.range = 2.5f;
+  effect.lights.size_affects_range = true;
+  effect.lights.intensity = 1.5f;
   effect.renderer.texture = AssetHandle::Generate();
   effect.renderer.blend_mode = ParticleBlendMode::Additive;
   effect.renderer.render_mode = ParticleRenderMode::StretchedBillboard;

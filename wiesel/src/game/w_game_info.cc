@@ -161,6 +161,7 @@ static void SerializeRenderOptions(nlohmann::json& j,
       {"reflection_distance", opts.reflection_distance},
       {"reflection_max_roughness", opts.reflection_max_roughness},
       {"reflection_strength", opts.reflection_strength},
+      {"particle_lights_enabled", opts.particle_lights_enabled},
       {"ibl_enabled", opts.ibl_enabled},
       {"exposure", opts.exposure},
       {"bloom_enabled", opts.bloom_enabled},
@@ -207,6 +208,7 @@ static void DeserializeRenderOptions(const nlohmann::json& j,
   opts.reflection_distance = ro.value("reflection_distance", 20.0f);
   opts.reflection_max_roughness = ro.value("reflection_max_roughness", 0.6f);
   opts.reflection_strength = ro.value("reflection_strength", 1.0f);
+  opts.particle_lights_enabled = ro.value("particle_lights_enabled", true);
   opts.ibl_enabled = ro.value("ibl_enabled", true);
   opts.exposure = ro.value("exposure", 1.0f);
   opts.bloom_enabled = ro.value("bloom_enabled", false);

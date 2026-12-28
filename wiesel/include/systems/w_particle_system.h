@@ -95,6 +95,9 @@ class ParticleSystem : public ISystem {
   const std::vector<ParticleMeshBatch*>& GetMeshBatches(Scene& scene,
                                                         uint64_t frame);
 
+  // Appends the particles of the scene that shine.
+  void AppendLights(Scene& scene, std::vector<ParticleLight>& out) const;
+
   // What the scene's emitters dropped at their limits since the last reset.
   // Kept here because pooled emitters come and go.
   const ParticleDropStats& GetDropStats() const { return drop_stats_; }
@@ -121,6 +124,11 @@ class ParticleSystem : public ISystem {
 
   void GatherMeshBatches(Scene& scene, uint64_t frame);
   void GatherMeshEmitter(const ParticleEmitter& emitter, const glm::vec4& tint);
+
+  // Calls fn(const ParticleEmitter&, const glm::vec4& tint) for every emitter
+  // of the scene, each sub-emitter on its own, since it runs its own effect.
+  template <typename Fn>
+  void ForEachEmitter(Scene& scene, Fn&& fn) const;
 
   std::unordered_map<const ParticleEffectData*, ParticleMeshBatch>
       mesh_batches_;

@@ -634,6 +634,7 @@ bool ParticleEditor::RenderModules() {
   changed |= RenderSubEmitters();
   changed |= RenderTextureSheet();
   changed |= RenderTrails();
+  changed |= RenderLights();
   changed |= RenderRenderer();
   ImGui::PopItemWidth();
   return changed;
@@ -1064,6 +1065,21 @@ bool ParticleEditor::RenderTrails() {
   if (ImGui::IsItemHovered()) {
     ImGui::SetTooltip("Empty uses the renderer texture");
   }
+  return changed;
+}
+
+bool ParticleEditor::RenderLights() {
+  bool changed = false;
+  ParticleLightModule& lights = effect_->lights;
+  if (!ModuleHeader("Lights", &lights.enabled, changed)) {
+    return changed;
+  }
+  ModuleBody body("lights", lights.enabled);
+  changed |= SliderField("Ratio", lights.ratio, 0.0f, 1.0f);
+  changed |= IntField("Max Lights", lights.max_lights, 1, 256);
+  changed |= FloatField("Range", lights.range, 0.05f, 0.01f, 1000.0f);
+  changed |= BoolField("Size affects Range", lights.size_affects_range);
+  changed |= FloatField("Intensity", lights.intensity, 0.05f, 0.0f, 1000.0f);
   return changed;
 }
 

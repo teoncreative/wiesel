@@ -28,6 +28,13 @@ namespace WieselEngine
             set { Internals.Settings_SetReflections(value); }
         }
 
+        /// <summary>Effects light up what is around them.</summary>
+        public static bool ParticleLights
+        {
+            get { return Internals.Settings_GetParticleLights(); }
+            set { Internals.Settings_SetParticleLights(value); }
+        }
+
         public static bool Bloom
         {
             get { return Internals.Settings_GetBloom(); }

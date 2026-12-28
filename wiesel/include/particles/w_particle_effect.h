@@ -233,6 +233,19 @@ struct ParticleTrailModule {
   AssetHandle texture;
 };
 
+// Lets particles shine on what is around them, in their color and as bright
+// as their alpha. These lights cast no shadows.
+struct ParticleLightModule {
+  bool enabled = false;
+  // Share of particles that shine.
+  float ratio = 1.0f;
+  int32_t max_lights = 8;  // per emitter
+  float range = 4.0f;      // how far one shines
+  // Times the size of the particle.
+  bool size_affects_range = false;
+  float intensity = 1.0f;
+};
+
 enum class ParticleBlendMode : uint8_t {
   Alpha = 0,
   Additive = 1,
@@ -306,6 +319,7 @@ struct ParticleEffectData {
   ParticleSubEmitterModule sub_emitters;
   ParticleTextureSheetModule texture_sheet;
   ParticleTrailModule trails;
+  ParticleLightModule lights;
   ParticleRendererModule renderer;
 
   // Every asset this effect references.
