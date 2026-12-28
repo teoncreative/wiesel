@@ -26,45 +26,10 @@ namespace {
 
 // A pooled emitter with nothing alive is dropped after this long.
 constexpr float kPoolIdleSeconds = 10.0f;
-// Bodies a single particle ray may skip before giving up.
-constexpr int kMaxFilteredHits = 4;
 // A mesh batch without particles for this many frames is dropped.
 constexpr uint64_t kMeshBatchIdleFrames = 600;
 
-// Group and trigger flag of whatever collider the entity carries.
-bool GetColliderInfo(entt::registry& registry, entt::entity entity,
-                     uint16_t& out_group, bool& out_trigger) {
-  if (auto* box = registry.try_get<BoxColliderComponent>(entity)) {
-    out_group = box->collision_group;
-    out_trigger = box->is_trigger;
-    return true;
-  }
-  if (auto* sphere = registry.try_get<SphereColliderComponent>(entity)) {
-    out_group = sphere->collision_group;
-    out_trigger = sphere->is_trigger;
-    return true;
-  }
-  if (auto* capsule = registry.try_get<CapsuleColliderComponent>(entity)) {
-    out_group = capsule->collision_group;
-    out_trigger = capsule->is_trigger;
-    return true;
-  }
-  if (auto* mesh = registry.try_get<MeshColliderComponent>(entity)) {
-    out_group = mesh->collision_group;
-    out_trigger = mesh->is_trigger;
-    return true;
-  }
-  if (auto* field = registry.try_get<HeightfieldColliderComponent>(entity)) {
-    out_group = field->collision_group;
-    out_trigger = false;
-    return true;
-  }
-  return false;
-}
-
-// Particle collisions against the scene's physics world. PhysicsWorld's own
-// mask overload does not filter yet, so triggers and masked-out groups are
-// skipped here by casting on from each rejected hit.
+// Particle collisions against the scene's physics world.
 class PhysicsCollisionQuery : public ParticleCollisionQuery {
  public:
   explicit PhysicsCollisionQuery(Scene& scene) : scene_(scene) {}
@@ -72,29 +37,14 @@ class PhysicsCollisionQuery : public ParticleCollisionQuery {
   bool Raycast(const glm::vec3& from, const glm::vec3& to,
                uint16_t collision_mask, glm::vec3& out_point,
                glm::vec3& out_normal) const override {
-    const PhysicsWorld& world = scene_.GetPhysicsWorld();
-    entt::registry& registry = scene_.GetRegistry();
-    glm::vec3 start = from;
-    entt::entity ignore = entt::null;
-    for (int i = 0; i < kMaxFilteredHits; i++) {
-      RaycastHit hit;
-      if (!world.Raycast(start, to, hit, ignore)) {
-        return false;
-      }
-      uint16_t group = CollisionGroupDefault;
-      bool trigger = false;
-      if (registry.valid(hit.entity)) {
-        GetColliderInfo(registry, hit.entity, group, trigger);
-      }
-      if (!trigger && (group & collision_mask) != 0) {
-        out_point = hit.point;
-        out_normal = hit.normal;
-        return true;
-      }
-      start = hit.point;
-      ignore = hit.entity;
+    RaycastHit hit;
+    if (!scene_.GetPhysicsWorld().Raycast(from, to, hit, entt::null,
+                                          collision_mask)) {
+      return false;
     }
-    return false;
+    out_point = hit.point;
+    out_normal = hit.normal;
+    return true;
   }
 
  private:

@@ -487,29 +487,7 @@ void PhysicsWorld::CreateBody(entt::entity entity) {
   }
 
   // Determine body properties
-  bool is_trigger = false;
-  uint16_t collision_group = CollisionGroupDefault;
-
-  if (registry.any_of<BoxColliderComponent>(entity)) {
-    auto& box = registry.get<BoxColliderComponent>(entity);
-    is_trigger = box.is_trigger;
-    collision_group = box.collision_group;
-  } else if (registry.any_of<SphereColliderComponent>(entity)) {
-    auto& sphere = registry.get<SphereColliderComponent>(entity);
-    is_trigger = sphere.is_trigger;
-    collision_group = sphere.collision_group;
-  } else if (registry.any_of<CapsuleColliderComponent>(entity)) {
-    auto& cap = registry.get<CapsuleColliderComponent>(entity);
-    is_trigger = cap.is_trigger;
-    collision_group = cap.collision_group;
-  } else if (registry.any_of<MeshColliderComponent>(entity)) {
-    auto& mc = registry.get<MeshColliderComponent>(entity);
-    is_trigger = mc.is_trigger;
-    collision_group = mc.collision_group;
-  } else if (registry.any_of<HeightfieldColliderComponent>(entity)) {
-    auto& hf = registry.get<HeightfieldColliderComponent>(entity);
-    collision_group = hf.collision_group;
-  }
+  const auto [collision_group, is_trigger] = GetColliderKind(registry, entity);
 
   // Check one-way flag
   bool is_one_way = false;
@@ -1526,8 +1504,51 @@ void PhysicsWorld::DetectContacts() {
   prev_trigger_contacts_ = std::move(current_trigger);
 }
 
+namespace {
+
+// Lets a ray hit everything but one entity, and with a mask only bodies of
+// its groups.
+class RayFilter : public BodyFilter {
+ public:
+  RayFilter(const entt::registry& registry, entt::entity ignore,
+            std::optional<uint16_t> mask)
+      : registry_(registry), ignore_(ignore), mask_(mask) {}
+
+  bool ShouldCollideLocked(const Body& body) const override {
+    auto entity =
+        static_cast<entt::entity>(static_cast<uint32_t>(body.GetUserData()));
+    if (ignore_ != entt::null && entity == ignore_) {
+      return false;
+    }
+    if (!mask_) {
+      return true;
+    }
+    return !body.IsSensor() &&
+           (GetColliderKind(registry_, entity).collision_group & *mask_) != 0;
+  }
+
+ private:
+  const entt::registry& registry_;
+  entt::entity ignore_;
+  std::optional<uint16_t> mask_;
+};
+
+}  // namespace
+
 bool PhysicsWorld::Raycast(const glm::vec3& from, const glm::vec3& to,
                            RaycastHit& hit, entt::entity ignore) const {
+  return CastRay(from, to, hit, ignore, std::nullopt);
+}
+
+bool PhysicsWorld::Raycast(const glm::vec3& from, const glm::vec3& to,
+                           RaycastHit& hit, entt::entity ignore,
+                           uint16_t collision_mask) const {
+  return CastRay(from, to, hit, ignore, collision_mask);
+}
+
+bool PhysicsWorld::CastRay(const glm::vec3& from, const glm::vec3& to,
+                           RaycastHit& hit, entt::entity ignore,
+                           std::optional<uint16_t> mask) const {
   glm::vec3 direction = to - from;
   float length = glm::length(direction);
   if (length < 0.0001f) {
@@ -1535,34 +1556,7 @@ bool PhysicsWorld::Raycast(const glm::vec3& from, const glm::vec3& to,
   }
 
   RRayCast ray(RVec3(from.x, from.y, from.z), ToJolt(direction));
-
-  // Custom body filter to ignore a specific entity
-  class IgnoreBodyFilter : public BodyFilter {
-   public:
-    uint32_t ignore_body_id_raw = ~0u;
-
-    bool ShouldCollide(const BodyID& inBodyID) const override {
-      if (ignore_body_id_raw == ~0u) {
-        return true;
-      }
-      return inBodyID.GetIndexAndSequenceNumber() != ignore_body_id_raw;
-    }
-
-    bool ShouldCollideLocked(const Body& inBody) const override {
-      if (ignore_body_id_raw == ~0u) {
-        return true;
-      }
-      return inBody.GetID().GetIndexAndSequenceNumber() != ignore_body_id_raw;
-    }
-  };
-
-  IgnoreBodyFilter body_filter;
-  if (ignore != entt::null) {
-    auto it = bodies_.find(ignore);
-    if (it != bodies_.end()) {
-      body_filter.ignore_body_id_raw = it->second.body_id_raw;
-    }
-  }
+  RayFilter body_filter(scene_->GetRegistry(), ignore, mask);
 
   RayCastResult result;
   bool has_hit = physics_system_->GetNarrowPhaseQuery().CastRay(
@@ -1594,17 +1588,6 @@ bool PhysicsWorld::Raycast(const glm::vec3& from, const glm::vec3& to,
 
   hit.distance = result.mFraction * length;
   return true;
-}
-
-bool PhysicsWorld::Raycast(const glm::vec3& from, const glm::vec3& to,
-                           RaycastHit& hit, entt::entity ignore,
-                           uint16_t collision_mask) const {
-  // For now, delegate to the base raycast. Collision mask filtering
-  // would require a custom ObjectLayerFilter. Since the current layer system
-  // maps groups to layers, we can filter by checking the entity's group
-  // after the hit.
-  // TODO: implement proper ObjectLayerFilter for collision_mask
-  return Raycast(from, to, hit, ignore);
 }
 
 std::vector<entt::entity> PhysicsWorld::OverlapBox(

@@ -286,3 +286,34 @@ WIESEL_TEST(RuntimeMassChangeScalesInertia) {
   // The bound is loose because damping and the solver both take a small bite.
   EXPECT_LT(heavy_spin, light_spin * 0.05f);
 }
+
+// A ray with a mask goes through what is in front of what it asks for.
+WIESEL_TEST(RayWithAMaskHitsOnlyItsGroups) {
+  Scene scene;
+  SetUpScene(scene);
+  Entity near = MakeBox(scene, {0.0f, 0.0f, 2.0f});
+  Entity trigger = MakeBox(scene, {0.0f, 0.0f, 4.0f});
+  Entity far = MakeBox(scene, {0.0f, 0.0f, 6.0f});
+  near.GetComponent<BoxColliderComponent>().collision_group =
+      CollisionGroupCharacter;
+  trigger.GetComponent<BoxColliderComponent>().is_trigger = true;
+  // More than one group: any of them counts.
+  far.GetComponent<BoxColliderComponent>().collision_group =
+      CollisionGroupTerrain | CollisionGroupBuilding;
+  scene.GetPhysicsWorld().EnsureBodiesExist();
+
+  const PhysicsWorld& world = scene.GetPhysicsWorld();
+  const glm::vec3 from(0.0f);
+  const glm::vec3 to(0.0f, 0.0f, 10.0f);
+  RaycastHit hit;
+  EXPECT_TRUE(world.Raycast(from, to, hit));
+  EXPECT_TRUE(hit.entity == near.handle());
+  EXPECT_TRUE(
+      world.Raycast(from, to, hit, entt::null, CollisionGroupBuilding));
+  EXPECT_TRUE(hit.entity == far.handle());
+  EXPECT_NEAR(hit.distance, 5.5f, 0.01f);
+  EXPECT_TRUE(world.Raycast(from, to, hit, near.handle(), CollisionGroupAll));
+  EXPECT_TRUE(hit.entity == far.handle());
+  EXPECT_TRUE(
+      !world.Raycast(from, to, hit, entt::null, CollisionGroupDefault));
+}

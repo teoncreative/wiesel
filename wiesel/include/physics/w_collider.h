@@ -94,4 +94,13 @@ struct HeightfieldColliderComponent : public IComponent {
   uint16_t collision_group = CollisionGroupTerrain;
 };
 
+// What the collider of an entity belongs to, whatever its shape is.
+struct ColliderKind {
+  uint16_t collision_group = CollisionGroupDefault;
+  bool is_trigger = false;
+};
+
+ColliderKind GetColliderKind(const entt::registry& registry,
+                             entt::entity entity);
+
 }  // namespace wiesel

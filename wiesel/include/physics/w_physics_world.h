@@ -128,6 +128,8 @@ class PhysicsWorld {
   // Queries
   bool Raycast(const glm::vec3& from, const glm::vec3& to, RaycastHit& hit,
                entt::entity ignore = entt::null) const;
+  // The nearest body with a collision group in the mask. Triggers are passed
+  // through.
   bool Raycast(const glm::vec3& from, const glm::vec3& to, RaycastHit& hit,
                entt::entity ignore, uint16_t collision_mask) const;
   std::vector<entt::entity> OverlapBox(const glm::vec3& center,
@@ -141,6 +143,8 @@ class PhysicsWorld {
   JPH::PhysicsSystem* GetPhysicsSystem() const { return physics_system_; }
 
  private:
+  bool CastRay(const glm::vec3& from, const glm::vec3& to, RaycastHit& hit,
+               entt::entity ignore, std::optional<uint16_t> mask) const;
   glm::vec3 GetColliderOffset(entt::entity entity) const;
   JPH::Shape* CreateShapeForEntity(entt::entity entity) const;
 
