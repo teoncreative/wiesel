@@ -5,12 +5,12 @@ var namespacewiesel_1_1reflect =
       [ "ReadFieldErased", "namespacewiesel_1_1reflect_1_1internal.html#a81fbba8c1ed3d46c92e754dd833205c0", null ],
       [ "WriteFieldErased", "namespacewiesel_1_1reflect_1_1internal.html#ab495fc108e4b2277b24de033920b37ba", null ]
     ] ],
-    [ "AttrSet", "structwiesel_1_1reflect_1_1AttrSet.html", "structwiesel_1_1reflect_1_1AttrSet" ],
-    [ "ConverterRegistry", "classwiesel_1_1reflect_1_1ConverterRegistry.html", null ],
-    [ "FieldHandle", "classwiesel_1_1reflect_1_1FieldHandle.html", "classwiesel_1_1reflect_1_1FieldHandle" ],
-    [ "IErasedConverter", "structwiesel_1_1reflect_1_1IErasedConverter.html", "structwiesel_1_1reflect_1_1IErasedConverter" ],
     [ "TypeConverter", "structwiesel_1_1reflect_1_1TypeConverter.html", "structwiesel_1_1reflect_1_1TypeConverter" ],
+    [ "IErasedConverter", "structwiesel_1_1reflect_1_1IErasedConverter.html", "structwiesel_1_1reflect_1_1IErasedConverter" ],
+    [ "ConverterRegistry", "classwiesel_1_1reflect_1_1ConverterRegistry.html", null ],
+    [ "AttrSet", "structwiesel_1_1reflect_1_1AttrSet.html", "structwiesel_1_1reflect_1_1AttrSet" ],
     [ "TypeHandle", "classwiesel_1_1reflect_1_1TypeHandle.html", "classwiesel_1_1reflect_1_1TypeHandle" ],
+    [ "FieldHandle", "classwiesel_1_1reflect_1_1FieldHandle.html", "classwiesel_1_1reflect_1_1FieldHandle" ],
     [ "AttrFlag", "namespacewiesel_1_1reflect.html#a6c5110aefa99f5ef74aeebce83fd706a", [
       [ "None", "namespacewiesel_1_1reflect.html#a6c5110aefa99f5ef74aeebce83fd706aa6adf97f83acf6453d4a6a4b1070f3754", null ],
       [ "Serializable", "namespacewiesel_1_1reflect.html#a6c5110aefa99f5ef74aeebce83fd706aa33909597338639745b2d76081beeb48b", null ],
@@ -36,5 +36,6 @@ var namespacewiesel_1_1reflect =
     [ "SetQuat", "namespacewiesel_1_1reflect.html#a69cde2fdcf61fe7837d492064c3d909a", null ],
     [ "SetVec2", "namespacewiesel_1_1reflect.html#af9e08494a9da66ad976a9b4217f3d222", null ],
     [ "SetVec3", "namespacewiesel_1_1reflect.html#ae61999292c0cc543b715daeccf0c572a", null ],
-    [ "SetVec4", "namespacewiesel_1_1reflect.html#a0bfcfbef5fedd4cc599100962a40ad5f", null ]
+    [ "SetVec4", "namespacewiesel_1_1reflect.html#a0bfcfbef5fedd4cc599100962a40ad5f", null ],
+    [ "TypeHashOf", "namespacewiesel_1_1reflect.html#a39e70082503c56748cfe10a344343904", null ]
 ];

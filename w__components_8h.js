@@ -9,7 +9,8 @@ var w__components_8h =
     [ "wiesel::TransformComponent", "structwiesel_1_1TransformComponent.html", "structwiesel_1_1TransformComponent" ],
     [ "wiesel::RectangleTransformComponent", "structwiesel_1_1RectangleTransformComponent.html", "structwiesel_1_1RectangleTransformComponent" ],
     [ "wiesel::AnimatorComponent", "structwiesel_1_1AnimatorComponent.html", "structwiesel_1_1AnimatorComponent" ],
+    [ "wiesel::BoneAttachmentComponent", "structwiesel_1_1BoneAttachmentComponent.html", "structwiesel_1_1BoneAttachmentComponent" ],
+    [ "wiesel::BonePoseOverride", "structwiesel_1_1BonePoseOverride.html", "structwiesel_1_1BonePoseOverride" ],
     [ "wiesel::SkeletalAnimRuntime", "structwiesel_1_1SkeletalAnimRuntime.html", "structwiesel_1_1SkeletalAnimRuntime" ],
-    [ "wiesel::SkeletalAnimRuntime::BoneOverride", "structwiesel_1_1SkeletalAnimRuntime_1_1BoneOverride.html", "structwiesel_1_1SkeletalAnimRuntime_1_1BoneOverride" ],
     [ "wiesel::SpriteAnimRuntime", "structwiesel_1_1SpriteAnimRuntime.html", "structwiesel_1_1SpriteAnimRuntime" ]
 ];

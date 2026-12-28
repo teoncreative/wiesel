@@ -10,14 +10,18 @@ var structwiesel_1_1MaterialInstance =
     [ "GetMetallic", "structwiesel_1_1MaterialInstance.html#a1588f333c371826d2f694727e4980ec1", null ],
     [ "GetResolvedProps", "structwiesel_1_1MaterialInstance.html#a0588ef18329c404461ab94fd198d06df", null ],
     [ "GetRoughness", "structwiesel_1_1MaterialInstance.html#a7a6cf9d28b11eb016e5e173ff5b64691", null ],
+    [ "GetShaderParams", "structwiesel_1_1MaterialInstance.html#a2ab0bd64b6fe3824fa4fff13478a8b0b", null ],
     [ "GetSpecular", "structwiesel_1_1MaterialInstance.html#a42f3ce986aa9d2ddff65410fc7f4840d", null ],
     [ "HasOverride", "structwiesel_1_1MaterialInstance.html#a9a898e2a40a1c6b68249dd86ac8dd88a", null ],
     [ "InvalidateResolvedProps", "structwiesel_1_1MaterialInstance.html#a0db40fa9df2451ab38f97961843cc266", null ],
+    [ "SetBaseMaterial", "structwiesel_1_1MaterialInstance.html#acb45c2b42aea48568cd7f7b2b45fa5f5", null ],
     [ "SetColorTint", "structwiesel_1_1MaterialInstance.html#a02906a99257e21569a8c3d16952746dd", null ],
     [ "SetMetallic", "structwiesel_1_1MaterialInstance.html#ab633669308263cd2d69268c774369795", null ],
     [ "SetOverride", "structwiesel_1_1MaterialInstance.html#a00e56c07072096759339ef6e87758c9d", null ],
     [ "SetRoughness", "structwiesel_1_1MaterialInstance.html#a9373b456d65b44a36c4e270e98670fd2", null ],
+    [ "SetShaderParams", "structwiesel_1_1MaterialInstance.html#ace1913acc5a10f945a69a4b994f1be5e", null ],
     [ "SetSpecular", "structwiesel_1_1MaterialInstance.html#aab61a59ffba360e94eaa68ab868d3444", null ],
+    [ "SyncBase", "structwiesel_1_1MaterialInstance.html#a7beaa43200db3565a0026d8a7d9dc964", null ],
     [ "base_material_handle", "structwiesel_1_1MaterialInstance.html#aad0f16dfc250acb75eda7599bfadebcb", null ],
     [ "overrides", "structwiesel_1_1MaterialInstance.html#a4b605ec8bfc876af7f76b04cee97fc18", null ]
 ];

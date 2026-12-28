@@ -11,6 +11,7 @@ var classwiesel_1_1SdlAppWindow =
     [ "ImGuiNewFrame", "classwiesel_1_1SdlAppWindow.html#a91b3b3014a4452872c8ac114c63ec5b6", null ],
     [ "IsAltDown", "classwiesel_1_1SdlAppWindow.html#a022889bf0ee49ff79fad6393643784ad", null ],
     [ "IsCtrlDown", "classwiesel_1_1SdlAppWindow.html#ac4fb84d5f7772d5531abb689be49501c", null ],
+    [ "IsFullscreen", "classwiesel_1_1SdlAppWindow.html#a14e07f783dad6cd54135216991d5a474", null ],
     [ "IsShiftDown", "classwiesel_1_1SdlAppWindow.html#aab06fb8d2d558b0836f96875156f1d12", null ],
     [ "IsShouldClose", "classwiesel_1_1SdlAppWindow.html#a9922af791794d274ce534765130409b7", null ],
     [ "OnUpdate", "classwiesel_1_1SdlAppWindow.html#aad77aef90a21c16ec120b199712fadbc", null ],
@@ -19,6 +20,7 @@ var classwiesel_1_1SdlAppWindow =
     [ "SetClipboardText", "classwiesel_1_1SdlAppWindow.html#a51a1952bfbe428e8a9a020a2f2fe1a1d", null ],
     [ "SetCursorMode", "classwiesel_1_1SdlAppWindow.html#a9db54f951f1b3e24f627aa9397fd800e", null ],
     [ "SetCustomCursor", "classwiesel_1_1SdlAppWindow.html#ac7fa1664795eba87c6ff4895d0ee5de5", null ],
+    [ "SetFullscreen", "classwiesel_1_1SdlAppWindow.html#a3f87768e644f3371150fb04daf12758e", null ],
     [ "SetIcon", "classwiesel_1_1SdlAppWindow.html#a3c4b8711297db3aefb51229e727b4fb8", null ],
     [ "SetTitle", "classwiesel_1_1SdlAppWindow.html#a80ca92d483781b125ee43c3038739e8d", null ],
     [ "WarpCursor", "classwiesel_1_1SdlAppWindow.html#ada58ef09ec30aefdea8017aa7aed4fc6", null ]

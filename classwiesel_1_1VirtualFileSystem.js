@@ -6,6 +6,7 @@ var classwiesel_1_1VirtualFileSystem =
     [ "CreateDirectory", "classwiesel_1_1VirtualFileSystem.html#ab0ce56f5d9894f6833e289a282a3c348", null ],
     [ "DeleteDirectory", "classwiesel_1_1VirtualFileSystem.html#ae74943609e1b088f850b37ef5a14c55c", null ],
     [ "DeleteFile", "classwiesel_1_1VirtualFileSystem.html#a09b36f0c7c1cbde6af27929802ada8a0", null ],
+    [ "DeleteUserFile", "classwiesel_1_1VirtualFileSystem.html#a67d4fae9729bbe826cf143119829bf00", null ],
     [ "DirectoryExists", "classwiesel_1_1VirtualFileSystem.html#a0e24db5f440a1798d789afb94d99b51e", null ],
     [ "FileExists", "classwiesel_1_1VirtualFileSystem.html#a5a11e2338f07545fd087252741824f0b", null ],
     [ "GetPhysicalPath", "classwiesel_1_1VirtualFileSystem.html#a090decc574e2b857100baf5dabaefacd", null ],
@@ -18,5 +19,7 @@ var classwiesel_1_1VirtualFileSystem =
     [ "RenameFile", "classwiesel_1_1VirtualFileSystem.html#a622297bb704d03769239d3affa8653ee", null ],
     [ "ResolvePhysicalPath", "classwiesel_1_1VirtualFileSystem.html#ab1739c5364ca534d3b71c3571f06ace4", null ],
     [ "Unmount", "classwiesel_1_1VirtualFileSystem.html#abd4a3830cb1fdeb249b6841068ee9ca4", null ],
-    [ "WriteFile", "classwiesel_1_1VirtualFileSystem.html#aa7957d57e4d7afe11eb6144b21cc3e86", null ]
+    [ "WriteFile", "classwiesel_1_1VirtualFileSystem.html#aa7957d57e4d7afe11eb6144b21cc3e86", null ],
+    [ "WriteFileAtOnce", "classwiesel_1_1VirtualFileSystem.html#ad662c35c7e4f600230e61caa2c933f10", null ],
+    [ "WriteUserFile", "classwiesel_1_1VirtualFileSystem.html#ae9fb08cd69fb8c1d6a7f7d4d8cb4c97d", null ]
 ];

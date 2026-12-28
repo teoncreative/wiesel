@@ -17,11 +17,17 @@ var namespacewiesel_1_1editor_1_1ui =
       [ "IconLabelInline", "namespacewiesel_1_1editor_1_1ui_1_1draw.html#a1f90a85e88447a64e027876544e81331", null ]
     ] ],
     [ "field", "namespacewiesel_1_1editor_1_1ui_1_1field.html", [
+      [ "BoolField", "namespacewiesel_1_1editor_1_1ui_1_1field.html#a479d0aa30bc9730d6b47f0e942f100d3", null ],
+      [ "EnumField", "namespacewiesel_1_1editor_1_1ui_1_1field.html#a9ec5b0097037274bd92a230fa5adcdb1", null ],
+      [ "FloatField", "namespacewiesel_1_1editor_1_1ui_1_1field.html#a99fb9ae4ef32b594e2000dba0f785fdd", null ],
       [ "PrefixLabel", "namespacewiesel_1_1editor_1_1ui_1_1field.html#a3453f3d8fd0db0c8d0e6b609fa88c989", null ],
       [ "RenderTexturePreview", "namespacewiesel_1_1editor_1_1ui_1_1field.html#ab43489af63e74c93cdfc7db6b6b600e1", null ],
-      [ "TypeIconBadge", "namespacewiesel_1_1editor_1_1ui_1_1field.html#ab01ec8f2811b4064243bcd0981ceecc9", null ]
+      [ "SliderField", "namespacewiesel_1_1editor_1_1ui_1_1field.html#a0ce783680b2d465c54f0143a237ca9e7", null ],
+      [ "TypeIconBadge", "namespacewiesel_1_1editor_1_1ui_1_1field.html#ab01ec8f2811b4064243bcd0981ceecc9", null ],
+      [ "Vec3Field", "namespacewiesel_1_1editor_1_1ui_1_1field.html#abbfabb2c05ee89b5ba87ee4f4ad3dea2", null ]
     ] ],
     [ "layout", "namespacewiesel_1_1editor_1_1ui_1_1layout.html", "namespacewiesel_1_1editor_1_1ui_1_1layout" ],
+    [ "list", "namespacewiesel_1_1editor_1_1ui_1_1list.html", "namespacewiesel_1_1editor_1_1ui_1_1list" ],
     [ "popup", "namespacewiesel_1_1editor_1_1ui_1_1popup.html", [
       [ "Begin", "namespacewiesel_1_1editor_1_1ui_1_1popup.html#a2e7526755032b3126c4c4013d4b0dc15", null ],
       [ "BeginCentered", "namespacewiesel_1_1editor_1_1ui_1_1popup.html#a0e05066ac394036ad04a9b3f7d06f7d0", null ],
@@ -46,6 +52,7 @@ var namespacewiesel_1_1editor_1_1ui =
       [ "kLegendBg", "namespacewiesel_1_1editor_1_1ui_1_1style.html#ac6e67c19d9b6814a2dcc1f2642802c2c", null ],
       [ "kLogErrorColor", "namespacewiesel_1_1editor_1_1ui_1_1style.html#a2e666ee30792f998f0081519140800ad", null ],
       [ "kLogWarnColor", "namespacewiesel_1_1editor_1_1ui_1_1style.html#a1993b47a82d2fa5fcccedb62250a1629", null ],
+      [ "kPlayingColor", "namespacewiesel_1_1editor_1_1ui_1_1style.html#a9fc96b0c80201479de151f0c4edec37f", null ],
       [ "kRowInnerPadX", "namespacewiesel_1_1editor_1_1ui_1_1style.html#aa7df39efa7f7203a23814a1ae5636a95", null ],
       [ "kRowInnerPadY", "namespacewiesel_1_1editor_1_1ui_1_1style.html#a625a1cf0100c684c80a5f2c8e192a6ae", null ],
       [ "kRowOuterPadX", "namespacewiesel_1_1editor_1_1ui_1_1style.html#ad83e3f1b0f8b8f49a8044cb4caa1c6fe", null ],

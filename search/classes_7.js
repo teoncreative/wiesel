@@ -9,5 +9,8 @@ var searchData=
   ['hash_3c_20wiesel_3a_3ascenehandle_20_3e_6',['hash&lt; wiesel::SceneHandle &gt;',['../structstd_1_1hash_3_01wiesel_1_1SceneHandle_01_4.html',1,'std']]],
   ['headerstate_7',['HeaderState',['../structwiesel_1_1editor_1_1ui_1_1section_1_1HeaderState.html',1,'wiesel::editor::ui::section']]],
   ['heightfieldcollidercomponent_8',['HeightfieldColliderComponent',['../structwiesel_1_1HeightfieldColliderComponent.html',1,'wiesel']]],
-  ['hierarchydragpayload_9',['HierarchyDragPayload',['../structwiesel_1_1editor_1_1HierarchyDragPayload.html',1,'wiesel::editor']]]
+  ['hierarchydragpayload_9',['HierarchyDragPayload',['../structwiesel_1_1editor_1_1HierarchyDragPayload.html',1,'wiesel::editor']]],
+  ['hierarchymovecommand_10',['HierarchyMoveCommand',['../classwiesel_1_1editor_1_1HierarchyMoveCommand.html',1,'wiesel::editor']]],
+  ['hierarchyspot_11',['HierarchySpot',['../structwiesel_1_1editor_1_1HierarchySpot.html',1,'wiesel::editor']]],
+  ['httpresponse_12',['HttpResponse',['../structwiesel_1_1HttpResponse.html',1,'wiesel']]]
 ];

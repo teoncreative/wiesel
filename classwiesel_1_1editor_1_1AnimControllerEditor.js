@@ -1,7 +1,6 @@
 var classwiesel_1_1editor_1_1AnimControllerEditor =
 [
-    [ "Close", "classwiesel_1_1editor_1_1AnimControllerEditor.html#a4643aef8e2f41cedbaff34e1c857c537", null ],
-    [ "IsOpen", "classwiesel_1_1editor_1_1AnimControllerEditor.html#a205194db5f12b712a853c6b294900199", null ],
-    [ "Open", "classwiesel_1_1editor_1_1AnimControllerEditor.html#ae375522ea698de7fffadccb8b2fe80a7", null ],
+    [ "IsFocused", "classwiesel_1_1editor_1_1AnimControllerEditor.html#aba9dc20d128f2671d039ba504e278765", null ],
+    [ "Open", "classwiesel_1_1editor_1_1AnimControllerEditor.html#a4c2b4b1fbf167e64e630e9b805a15f16", null ],
     [ "Render", "classwiesel_1_1editor_1_1AnimControllerEditor.html#a202e00fc9905fdd7665d42c36774c977", null ]
 ];

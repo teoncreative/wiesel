@@ -1,5 +1,7 @@
 var structwiesel_1_1SkinnedMeshRendererComponent =
 [
+    [ "descriptor_generation", "structwiesel_1_1SkinnedMeshRendererComponent.html#ab330eb95effee1dc25366f63410f0223", null ],
+    [ "descriptor_material", "structwiesel_1_1SkinnedMeshRendererComponent.html#a91dfd86d8fe4d8a72c381ba488067eba", null ],
     [ "enable_rendering", "structwiesel_1_1SkinnedMeshRendererComponent.html#ae880f83f26f2fcbf897d1ceb93d84e62", null ],
     [ "geometry_descriptor", "structwiesel_1_1SkinnedMeshRendererComponent.html#ae9a02263b3a513f89fea22d671529af1", null ],
     [ "gpu_allocated", "structwiesel_1_1SkinnedMeshRendererComponent.html#adb4c1b5e64ad5656a91019f2c8e927d8", null ],

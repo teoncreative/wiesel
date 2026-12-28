@@ -7,5 +7,6 @@ var structwiesel_1_1SoundParams =
     [ "pitch", "structwiesel_1_1SoundParams.html#a7963e6410fd905193830e4306de642e5", null ],
     [ "position", "structwiesel_1_1SoundParams.html#a0d7387ec3446cde543e89bca64f0dde3", null ],
     [ "spatial_blend", "structwiesel_1_1SoundParams.html#a775f6cf41815d005463696b09fc0ca5b", null ],
+    [ "stream", "structwiesel_1_1SoundParams.html#a93af7625f119ba51dc7635c295913276", null ],
     [ "volume", "structwiesel_1_1SoundParams.html#ac12abf50bdcb5dc6c83d6d78995a7d72", null ]
 ];

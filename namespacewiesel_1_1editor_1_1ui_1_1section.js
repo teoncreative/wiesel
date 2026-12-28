@@ -8,6 +8,7 @@ var namespacewiesel_1_1editor_1_1ui_1_1section =
     [ "BeginDrawerFrame", "namespacewiesel_1_1editor_1_1ui_1_1section.html#a11bce5ebdc24cfff4bf4f19d3c5b27f7", null ],
     [ "BeginSection", "namespacewiesel_1_1editor_1_1ui_1_1section.html#a9724ab6e1e5e4e893e46a48e46762257", null ],
     [ "ClosableTreeNode", "namespacewiesel_1_1editor_1_1ui_1_1section.html#a675d478be97fcadd2af2719e19665f07", null ],
+    [ "DrawerSection", "namespacewiesel_1_1editor_1_1ui_1_1section.html#a4d1438765c9c139919491a411492f484", null ],
     [ "EndDrawerFrame", "namespacewiesel_1_1editor_1_1ui_1_1section.html#a9a9440f43a8609df3e7cbad557e17585", null ],
     [ "EndSection", "namespacewiesel_1_1editor_1_1ui_1_1section.html#a2653fa355a614f1f2ce8ef585f0dee3f", null ],
     [ "GetHeaderState", "namespacewiesel_1_1editor_1_1ui_1_1section.html#a28b94dfb38ddb1f45908c24e31ce1fbb", null ],

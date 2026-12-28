@@ -1,44 +1,72 @@
 var namespaceWieselEngine =
 [
-    [ "AnimatorComponent", "classWieselEngine_1_1AnimatorComponent.html", "classWieselEngine_1_1AnimatorComponent" ],
+    [ "Asset", "classWieselEngine_1_1Asset.html", "classWieselEngine_1_1Asset" ],
     [ "Audio", "classWieselEngine_1_1Audio.html", null ],
     [ "AudioClip", "classWieselEngine_1_1AudioClip.html", "classWieselEngine_1_1AudioClip" ],
+    [ "Component", "classWieselEngine_1_1Component.html", "classWieselEngine_1_1Component" ],
+    [ "AnimatorComponent", "classWieselEngine_1_1AnimatorComponent.html", "classWieselEngine_1_1AnimatorComponent" ],
     [ "AudioSourceComponent", "classWieselEngine_1_1AudioSourceComponent.html", "classWieselEngine_1_1AudioSourceComponent" ],
     [ "BillboardRendererComponent", "classWieselEngine_1_1BillboardRendererComponent.html", "classWieselEngine_1_1BillboardRendererComponent" ],
     [ "BillboardTextComponent", "classWieselEngine_1_1BillboardTextComponent.html", "classWieselEngine_1_1BillboardTextComponent" ],
+    [ "BoneAttachmentComponent", "classWieselEngine_1_1BoneAttachmentComponent.html", "classWieselEngine_1_1BoneAttachmentComponent" ],
     [ "BoxColliderComponent", "classWieselEngine_1_1BoxColliderComponent.html", "classWieselEngine_1_1BoxColliderComponent" ],
     [ "CameraComponent", "classWieselEngine_1_1CameraComponent.html", "classWieselEngine_1_1CameraComponent" ],
     [ "CanvasComponent", "classWieselEngine_1_1CanvasComponent.html", "classWieselEngine_1_1CanvasComponent" ],
-    [ "ClientRpcAttribute", "classWieselEngine_1_1ClientRpcAttribute.html", null ],
-    [ "CommandContext", "classWieselEngine_1_1CommandContext.html", "classWieselEngine_1_1CommandContext" ],
-    [ "Component", "classWieselEngine_1_1Component.html", "classWieselEngine_1_1Component" ],
-    [ "Entity", "classWieselEngine_1_1Entity.html", "classWieselEngine_1_1Entity" ],
-    [ "Font", "classWieselEngine_1_1Font.html", "classWieselEngine_1_1Font" ],
-    [ "HandledVector2f", "classWieselEngine_1_1HandledVector2f.html", "classWieselEngine_1_1HandledVector2f" ],
-    [ "HandledVector3f", "classWieselEngine_1_1HandledVector3f.html", "classWieselEngine_1_1HandledVector3f" ],
-    [ "HandledVector4f", "classWieselEngine_1_1HandledVector4f.html", "classWieselEngine_1_1HandledVector4f" ],
-    [ "Input", "classWieselEngine_1_1Input.html", null ],
+    [ "CapsuleColliderComponent", "classWieselEngine_1_1CapsuleColliderComponent.html", "classWieselEngine_1_1CapsuleColliderComponent" ],
+    [ "CharacterControllerComponent", "classWieselEngine_1_1CharacterControllerComponent.html", "classWieselEngine_1_1CharacterControllerComponent" ],
+    [ "ConstraintComponent", "classWieselEngine_1_1ConstraintComponent.html", "classWieselEngine_1_1ConstraintComponent" ],
+    [ "FogVolumeComponent", "classWieselEngine_1_1FogVolumeComponent.html", "classWieselEngine_1_1FogVolumeComponent" ],
     [ "LightDirectComponent", "classWieselEngine_1_1LightDirectComponent.html", "classWieselEngine_1_1LightDirectComponent" ],
     [ "LightPointComponent", "classWieselEngine_1_1LightPointComponent.html", "classWieselEngine_1_1LightPointComponent" ],
-    [ "Mathf", "classWieselEngine_1_1Mathf.html", null ],
-    [ "MonoBehavior", "classWieselEngine_1_1MonoBehavior.html", "classWieselEngine_1_1MonoBehavior" ],
+    [ "LineRendererComponent", "classWieselEngine_1_1LineRendererComponent.html", "classWieselEngine_1_1LineRendererComponent" ],
+    [ "MeshRendererBase", "classWieselEngine_1_1MeshRendererBase.html", "classWieselEngine_1_1MeshRendererBase" ],
+    [ "MeshRendererComponent", "classWieselEngine_1_1MeshRendererComponent.html", "classWieselEngine_1_1MeshRendererComponent" ],
+    [ "SkinnedMeshRendererComponent", "classWieselEngine_1_1SkinnedMeshRendererComponent.html", "classWieselEngine_1_1SkinnedMeshRendererComponent" ],
     [ "NetworkIdentityComponent", "classWieselEngine_1_1NetworkIdentityComponent.html", "classWieselEngine_1_1NetworkIdentityComponent" ],
-    [ "NetworkVariable", "classWieselEngine_1_1NetworkVariable.html", "classWieselEngine_1_1NetworkVariable" ],
-    [ "Param", "structWieselEngine_1_1Param.html", "structWieselEngine_1_1Param" ],
-    [ "Prefab", "classWieselEngine_1_1Prefab.html", "classWieselEngine_1_1Prefab" ],
-    [ "RaycastHit", "structWieselEngine_1_1RaycastHit.html", "structWieselEngine_1_1RaycastHit" ],
+    [ "ParticleEmitterComponent", "classWieselEngine_1_1ParticleEmitterComponent.html", "classWieselEngine_1_1ParticleEmitterComponent" ],
     [ "RectTransformComponent", "classWieselEngine_1_1RectTransformComponent.html", "classWieselEngine_1_1RectTransformComponent" ],
     [ "RigidBodyComponent", "classWieselEngine_1_1RigidBodyComponent.html", "classWieselEngine_1_1RigidBodyComponent" ],
-    [ "Scene", "classWieselEngine_1_1Scene.html", "classWieselEngine_1_1Scene" ],
-    [ "ServerRpcAttribute", "classWieselEngine_1_1ServerRpcAttribute.html", null ],
     [ "SphereColliderComponent", "classWieselEngine_1_1SphereColliderComponent.html", "classWieselEngine_1_1SphereColliderComponent" ],
     [ "SpriteRendererComponent", "classWieselEngine_1_1SpriteRendererComponent.html", "classWieselEngine_1_1SpriteRendererComponent" ],
     [ "TagComponent", "classWieselEngine_1_1TagComponent.html", "classWieselEngine_1_1TagComponent" ],
     [ "TransformComponent", "classWieselEngine_1_1TransformComponent.html", "classWieselEngine_1_1TransformComponent" ],
     [ "UIDocumentComponent", "classWieselEngine_1_1UIDocumentComponent.html", "classWieselEngine_1_1UIDocumentComponent" ],
+    [ "Param", "structWieselEngine_1_1Param.html", "structWieselEngine_1_1Param" ],
+    [ "CommandContext", "classWieselEngine_1_1CommandContext.html", "classWieselEngine_1_1CommandContext" ],
+    [ "Entity", "classWieselEngine_1_1Entity.html", "classWieselEngine_1_1Entity" ],
+    [ "Font", "classWieselEngine_1_1Font.html", "classWieselEngine_1_1Font" ],
+    [ "Input", "classWieselEngine_1_1Input.html", null ],
+    [ "MatchAttributes", "classWieselEngine_1_1MatchAttributes.html", "classWieselEngine_1_1MatchAttributes" ],
+    [ "MatchPlayer", "classWieselEngine_1_1MatchPlayer.html", "classWieselEngine_1_1MatchPlayer" ],
+    [ "Match", "classWieselEngine_1_1Match.html", "classWieselEngine_1_1Match" ],
+    [ "Lobby", "classWieselEngine_1_1Lobby.html", "classWieselEngine_1_1Lobby" ],
+    [ "MatchmakingEvent", "classWieselEngine_1_1MatchmakingEvent.html", "classWieselEngine_1_1MatchmakingEvent" ],
+    [ "Material", "classWieselEngine_1_1Material.html", null ],
+    [ "Mathf", "classWieselEngine_1_1Mathf.html", null ],
+    [ "Pose", "structWieselEngine_1_1Pose.html", "structWieselEngine_1_1Pose" ],
+    [ "Ray", "structWieselEngine_1_1Ray.html", "structWieselEngine_1_1Ray" ],
     [ "Vector2f", "classWieselEngine_1_1Vector2f.html", "classWieselEngine_1_1Vector2f" ],
+    [ "HandledVector2f", "classWieselEngine_1_1HandledVector2f.html", "classWieselEngine_1_1HandledVector2f" ],
     [ "Vector3f", "classWieselEngine_1_1Vector3f.html", "classWieselEngine_1_1Vector3f" ],
+    [ "HandledVector3f", "classWieselEngine_1_1HandledVector3f.html", "classWieselEngine_1_1HandledVector3f" ],
     [ "Vector4f", "classWieselEngine_1_1Vector4f.html", "classWieselEngine_1_1Vector4f" ],
+    [ "HandledVector4f", "classWieselEngine_1_1HandledVector4f.html", "classWieselEngine_1_1HandledVector4f" ],
+    [ "Model", "classWieselEngine_1_1Model.html", "classWieselEngine_1_1Model" ],
+    [ "MonoBehavior", "classWieselEngine_1_1MonoBehavior.html", "classWieselEngine_1_1MonoBehavior" ],
+    [ "ServerRpcAttribute", "classWieselEngine_1_1ServerRpcAttribute.html", "classWieselEngine_1_1ServerRpcAttribute" ],
+    [ "ClientRpcAttribute", "classWieselEngine_1_1ClientRpcAttribute.html", "classWieselEngine_1_1ClientRpcAttribute" ],
+    [ "NetworkVariable&lt; T &gt;", "classWieselEngine_1_1NetworkVariable-1-g.html", "classWieselEngine_1_1NetworkVariable-1-g" ],
+    [ "ParticleEffect", "classWieselEngine_1_1ParticleEffect.html", null ],
+    [ "EmitParams", "classWieselEngine_1_1EmitParams.html", "classWieselEngine_1_1EmitParams" ],
+    [ "RaycastHit", "structWieselEngine_1_1RaycastHit.html", "structWieselEngine_1_1RaycastHit" ],
+    [ "Prefab", "classWieselEngine_1_1Prefab.html", "classWieselEngine_1_1Prefab" ],
+    [ "RpcPolicy", "structWieselEngine_1_1RpcPolicy.html", "structWieselEngine_1_1RpcPolicy" ],
+    [ "Scene", "classWieselEngine_1_1Scene.html", "classWieselEngine_1_1Scene" ],
+    [ "SceneAsset", "classWieselEngine_1_1SceneAsset.html", null ],
+    [ "SceneFog", "classWieselEngine_1_1SceneFog.html", "classWieselEngine_1_1SceneFog" ],
+    [ "Skybox", "classWieselEngine_1_1Skybox.html", null ],
+    [ "TextAsset", "classWieselEngine_1_1TextAsset.html", "classWieselEngine_1_1TextAsset" ],
+    [ "Trail", "structWieselEngine_1_1Trail.html", "structWieselEngine_1_1Trail" ],
     [ "AnchorPreset", "namespaceWieselEngine.html#ad4145da98b70dabe43b1653b02d874e0", [
       [ "TopLeft", "namespaceWieselEngine.html#ad4145da98b70dabe43b1653b02d874e0ab32beb056fbfe36afbabc6c88c81ab36", null ],
       [ "TopCenter", "namespaceWieselEngine.html#ad4145da98b70dabe43b1653b02d874e0a91b8ede24b7f93a98ae4dcaade15d468", null ],
@@ -66,16 +94,33 @@ var namespaceWieselEngine =
       [ "Faded", "namespaceWieselEngine.html#afcf529606443c755126c4ff43a13d4d7a2716c1e477a70de6b2508c5ccd8c2588", null ],
       [ "AlwaysVisible", "namespaceWieselEngine.html#afcf529606443c755126c4ff43a13d4d7acd1810dcd59004d43111b80b7bad31cb", null ]
     ] ],
+    [ "CapsuleAxis", "namespaceWieselEngine.html#ac5a2e440aa8226b4987dacae34aaa268", [
+      [ "X", "namespaceWieselEngine.html#ac5a2e440aa8226b4987dacae34aaa268a02129bb861061d1a052c592e2dc6b383", null ],
+      [ "Y", "namespaceWieselEngine.html#ac5a2e440aa8226b4987dacae34aaa268a57cec4137b614c87cb4e24a3d003a3e0", null ],
+      [ "Z", "namespaceWieselEngine.html#ac5a2e440aa8226b4987dacae34aaa268a21c2e59531c8710156d34a3c30ac81d5", null ]
+    ] ],
     [ "ChildAlignment", "namespaceWieselEngine.html#a9316eedef9c9a99ae7ff37f2bf9c56f0", [
       [ "Start", "namespaceWieselEngine.html#a9316eedef9c9a99ae7ff37f2bf9c56f0aa6122a65eaa676f700ae68d393054a37", null ],
       [ "Center", "namespaceWieselEngine.html#a9316eedef9c9a99ae7ff37f2bf9c56f0a4f1f6016fc9f3f2353c0cc7c67b292bd", null ],
       [ "End", "namespaceWieselEngine.html#a9316eedef9c9a99ae7ff37f2bf9c56f0a87557f11575c0ad78e4e28abedc13b6e", null ]
+    ] ],
+    [ "ConstraintType", "namespaceWieselEngine.html#a1973f752495b3f7ad945ddfe06cf5560", [
+      [ "Fixed", "namespaceWieselEngine.html#a1973f752495b3f7ad945ddfe06cf5560a4457d440870ad6d42bab9082d9bf9b61", null ],
+      [ "Point", "namespaceWieselEngine.html#a1973f752495b3f7ad945ddfe06cf5560a2a3cd5946cfd317eb99c3d32e35e2d4c", null ],
+      [ "Distance", "namespaceWieselEngine.html#a1973f752495b3f7ad945ddfe06cf5560a0aa6f4210bf373c95eda00232e93cd98", null ],
+      [ "Hinge", "namespaceWieselEngine.html#a1973f752495b3f7ad945ddfe06cf5560a18205404fe6507d42b3b2d25aaf62f21", null ],
+      [ "Slider", "namespaceWieselEngine.html#a1973f752495b3f7ad945ddfe06cf5560a2d9b9a764fb0be4be10e1b2fce63f561", null ]
     ] ],
     [ "CursorMode", "namespaceWieselEngine.html#afcb39fbae314e1f32b0aa5b8b6675e55", [
       [ "Normal", "namespaceWieselEngine.html#afcb39fbae314e1f32b0aa5b8b6675e55a960b44c579bc2f6818d2daaf9e4c16f0", null ],
       [ "Hidden", "namespaceWieselEngine.html#afcb39fbae314e1f32b0aa5b8b6675e55a7acdf85c69cc3c5305456a293524386e", null ],
       [ "Relative", "namespaceWieselEngine.html#afcb39fbae314e1f32b0aa5b8b6675e55a2ca9469819fb0fb61ff98e914a7ccca0", null ],
       [ "Unlocked", "namespaceWieselEngine.html#afcb39fbae314e1f32b0aa5b8b6675e55ac76fd517e45cc95709f4ac106efa4a94", null ]
+    ] ],
+    [ "FogQuality", "namespaceWieselEngine.html#a957d2444882779a88ae35b137d7c0c25", [
+      [ "Off", "namespaceWieselEngine.html#a957d2444882779a88ae35b137d7c0c25ad15305d7a4e34e02489c74a5ef542f36", null ],
+      [ "Low", "namespaceWieselEngine.html#a957d2444882779a88ae35b137d7c0c25a28d0edd045e05cf5af64e35ae0c4c6ef", null ],
+      [ "High", "namespaceWieselEngine.html#a957d2444882779a88ae35b137d7c0c25a655d20c1ca69519ca647684edbb2db35", null ]
     ] ],
     [ "GamepadAxis", "namespaceWieselEngine.html#a0a0f93884c8b0095f7aa4c5f47853a50", [
       [ "LeftX", "namespaceWieselEngine.html#a0a0f93884c8b0095f7aa4c5f47853a50acc8c4dd7729fa8d6a4a56bdb6109b480", null ],
@@ -234,6 +279,24 @@ var namespaceWieselEngine =
       [ "Single", "namespaceWieselEngine.html#ab242f143e6e1cc8c9e1ac70528f37ed1a66ba162102bbf6ae31b522aec561735e", null ],
       [ "Additive", "namespaceWieselEngine.html#ab242f143e6e1cc8c9e1ac70528f37ed1a3f7b3d8ee7bf0d542bd50821c083888f", null ]
     ] ],
+    [ "MatchmakingEventType", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876", [
+      [ "Online", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876a54f664c70c22054ea0d8d26fc3997ce7", null ],
+      [ "Offline", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876a8d9da4bc0e49a50e09ac9f7e56789d39", null ],
+      [ "Searching", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876a843627586c62e389041a4d8800143974", null ],
+      [ "SearchEnded", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876a04c1c6f2495bb24c98229a921d63ec88", null ],
+      [ "MatchFound", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876a92271f4f9c07ea24540bdb9cd1d08da8", null ],
+      [ "MatchEnded", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876a99b347193f560d01e859ea4bce41a200", null ],
+      [ "LobbyChanged", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876aa9c7f2917c1951a76d6889f9849db3e1", null ],
+      [ "LobbyEnded", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876a1c7afa456af6082f21b38f668459de09", null ],
+      [ "Refused", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876af48b206184b7442983452ea4c3e88a3a", null ],
+      [ "PeerConnected", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876a82d9592d2d0858dce232831b13c0cec7", null ],
+      [ "PeerLost", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876a310cd1dc90a84093a3d7eb410f134d3d", null ],
+      [ "MatchReady", "namespaceWieselEngine.html#ad5e6f2ea9e5f1b67f1c51f09f142a876a165d53d9068b7a9f038a6023ae51ee97", null ]
+    ] ],
+    [ "MotionQuality", "namespaceWieselEngine.html#abe82ce41874c2320cd37ee63bd7657c6", [
+      [ "Discrete", "namespaceWieselEngine.html#abe82ce41874c2320cd37ee63bd7657c6a4984667940802dedc139aa7a430a6553", null ],
+      [ "LinearCast", "namespaceWieselEngine.html#abe82ce41874c2320cd37ee63bd7657c6a38f63d197afcc4a4965d98f9401c36e0", null ]
+    ] ],
     [ "NetworkAuthority", "namespaceWieselEngine.html#af8b409c6cf06a88d30dfa2f9c2193a92", [
       [ "None", "namespaceWieselEngine.html#af8b409c6cf06a88d30dfa2f9c2193a92a6adf97f83acf6453d4a6a4b1070f3754", null ],
       [ "Server", "namespaceWieselEngine.html#af8b409c6cf06a88d30dfa2f9c2193a92a9aa1b03934893d7134a660af4204f2a9", null ],
@@ -258,6 +321,12 @@ var namespaceWieselEngine =
       [ "Perspective", "namespaceWieselEngine.html#ab3ab8c15a6025f036215693065b27eddaa80420eef88d11f77532f1b9cb467fa3", null ],
       [ "Orthographic", "namespaceWieselEngine.html#ab3ab8c15a6025f036215693065b27edda03424250432f2aa71de95579d2c0eaeb", null ]
     ] ],
+    [ "QualityPreset", "namespaceWieselEngine.html#a6fc81fb3f28ebc19ad62f61c5451e44a", [
+      [ "Low", "namespaceWieselEngine.html#a6fc81fb3f28ebc19ad62f61c5451e44aa28d0edd045e05cf5af64e35ae0c4c6ef", null ],
+      [ "Medium", "namespaceWieselEngine.html#a6fc81fb3f28ebc19ad62f61c5451e44aa87f8a6ab85c9ced3702b4ea641ad4bb5", null ],
+      [ "High", "namespaceWieselEngine.html#a6fc81fb3f28ebc19ad62f61c5451e44aa655d20c1ca69519ca647684edbb2db35", null ],
+      [ "Ultra", "namespaceWieselEngine.html#a6fc81fb3f28ebc19ad62f61c5451e44aa7057376a419b3334cc7b8b7a9f064abb", null ]
+    ] ],
     [ "RigidBodyType", "namespaceWieselEngine.html#a398156c62d105541e492fad49f24e0cf", [
       [ "Static", "namespaceWieselEngine.html#a398156c62d105541e492fad49f24e0cfa84a8921b25f505d0d2077aeb5db4bc16", null ],
       [ "Kinematic", "namespaceWieselEngine.html#a398156c62d105541e492fad49f24e0cfa40c78b58b86002ee38fad2d3c9dd787e", null ],
@@ -275,5 +344,9 @@ var namespaceWieselEngine =
       [ "Left", "namespaceWieselEngine.html#a054936c63abd0eceac689b01847e9de8a945d5e233cf7d6240f6b783b36a374ff", null ],
       [ "Center", "namespaceWieselEngine.html#a054936c63abd0eceac689b01847e9de8a4f1f6016fc9f3f2353c0cc7c67b292bd", null ],
       [ "Right", "namespaceWieselEngine.html#a054936c63abd0eceac689b01847e9de8a92b09c7c48c520c3c55e497875da437c", null ]
+    ] ],
+    [ "WindowMode", "namespaceWieselEngine.html#a8b962f16b5a68462ff20c3a8dd8e690a", [
+      [ "Windowed", "namespaceWieselEngine.html#a8b962f16b5a68462ff20c3a8dd8e690aab13311ab51c4c34757f67f26580018dd", null ],
+      [ "Fullscreen", "namespaceWieselEngine.html#a8b962f16b5a68462ff20c3a8dd8e690aa0829ea6734059d66e6bf87096b215dc1", null ]
     ] ]
 ];

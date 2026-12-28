@@ -1,15 +1,26 @@
 var classWieselEngine_1_1AnimatorComponent =
 [
     [ "AnimatorComponent", "classWieselEngine_1_1AnimatorComponent.html#a4acbca56299868cd7ffba44c2fabbfb2", null ],
+    [ "ClearBoneRotation", "classWieselEngine_1_1AnimatorComponent.html#ad4d6a20b4ff98ec016001b76da01711e", null ],
+    [ "ClearBoneRotations", "classWieselEngine_1_1AnimatorComponent.html#a6111588b781fc92a260d0bc5391fd5ce", null ],
+    [ "ClearReachTarget", "classWieselEngine_1_1AnimatorComponent.html#a51c11a3763116f47a4a26112d1c9b57c", null ],
+    [ "GetBoneIndex", "classWieselEngine_1_1AnimatorComponent.html#a33c1cd8ddfd2b8ca290dfb6f52467f62", null ],
     [ "GetBool", "classWieselEngine_1_1AnimatorComponent.html#aff7ce2f056666129c2d460edb171e833", null ],
     [ "GetFloat", "classWieselEngine_1_1AnimatorComponent.html#a031bd136c65c00b2cc6fb0d2ac3bc00f", null ],
     [ "GetInt", "classWieselEngine_1_1AnimatorComponent.html#af9f7f814a109e2323d7005a8ee72cf9f", null ],
-    [ "Play", "classWieselEngine_1_1AnimatorComponent.html#a6ae18ee30cbfcd8cfde936607e294dca", null ],
+    [ "GetState", "classWieselEngine_1_1AnimatorComponent.html#a1c22660e000c9009b559f3b3da1fa7d9", null ],
+    [ "GetStateTime", "classWieselEngine_1_1AnimatorComponent.html#a4e880952d0588efdc418e2b6af2eabe4", null ],
+    [ "Play", "classWieselEngine_1_1AnimatorComponent.html#a4f90b39cdeb424277b9b00f2a3cbe7da", null ],
+    [ "SetBoneRotation", "classWieselEngine_1_1AnimatorComponent.html#a8d5f8a45c8f9e2694ad456e35f1886b4", null ],
+    [ "SetBoneRotations", "classWieselEngine_1_1AnimatorComponent.html#ab3601d3d451647e7d05ec35985690ffe", null ],
     [ "SetBool", "classWieselEngine_1_1AnimatorComponent.html#a59694418cdf3df02b629e9b94099f999", null ],
     [ "SetFloat", "classWieselEngine_1_1AnimatorComponent.html#acde8837e56db9f438ba14bb072d09366", null ],
     [ "SetInt", "classWieselEngine_1_1AnimatorComponent.html#a2c9e44947ba7602ffbca0981c5615081", null ],
+    [ "SetReachTarget", "classWieselEngine_1_1AnimatorComponent.html#a91e9e92ae634d1c29d5d3450e1dd31e4", null ],
+    [ "SetReachTarget", "classWieselEngine_1_1AnimatorComponent.html#a4a31f73dc2225eabed32059bded963a8", null ],
     [ "SetTrigger", "classWieselEngine_1_1AnimatorComponent.html#a766cde927ed29e63f7eff38d7a22a563", null ],
-    [ "Stop", "classWieselEngine_1_1AnimatorComponent.html#a1137e7edc598348aef50852178efe163", null ],
+    [ "TryGetBonePose", "classWieselEngine_1_1AnimatorComponent.html#ac059f170f9686b4258ed65571bf69fbc", null ],
     [ "CurrentState", "classWieselEngine_1_1AnimatorComponent.html#aff6d2679797b5abea0d639c11dac517b", null ],
-    [ "IsPlaying", "classWieselEngine_1_1AnimatorComponent.html#a6d86fa5640d0f2e598d7d0a21427151a", null ]
+    [ "IsPlaying", "classWieselEngine_1_1AnimatorComponent.html#a6d86fa5640d0f2e598d7d0a21427151a", null ],
+    [ "Speed", "classWieselEngine_1_1AnimatorComponent.html#a2038ab6a820afac278f28aeed3fc168a", null ]
 ];

@@ -1,8 +1,7 @@
 var structwiesel_1_1AnimationController =
 [
-    [ "FindState", "structwiesel_1_1AnimationController.html#a2b3bae67c65e63fd8139e7d8538a92d3", null ],
-    [ "IsEmpty", "structwiesel_1_1AnimationController.html#a8b834a063a1c44e1e4e5036626c43085", null ],
-    [ "default_state", "structwiesel_1_1AnimationController.html#a4a16b324a1357087c38a370da3114b70", null ],
-    [ "states", "structwiesel_1_1AnimationController.html#aa6696eb14f8bb59db9e9aee5ecb0d9fb", null ],
-    [ "transitions", "structwiesel_1_1AnimationController.html#aca033be8d24a7bda4e199ea82160122e", null ]
+    [ "FindLayer", "structwiesel_1_1AnimationController.html#a7364b38c4129dad576d60a86eaf593f7", null ],
+    [ "constraints", "structwiesel_1_1AnimationController.html#aad162d4912fed308a07e02d680d30f38", null ],
+    [ "layers", "structwiesel_1_1AnimationController.html#a9f8b23c81bd6f2ed777aa83ae90f6f4b", null ],
+    [ "parameters", "structwiesel_1_1AnimationController.html#ac53e7c8588e241f7bced9b8c07f7eba7", null ]
 ];

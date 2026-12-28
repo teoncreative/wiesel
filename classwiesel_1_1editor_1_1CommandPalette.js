@@ -1,6 +1,6 @@
 var classwiesel_1_1editor_1_1CommandPalette =
 [
-    [ "ResultProvider", "classwiesel_1_1editor_1_1CommandPalette.html#a44125a90af552733a3888ce95b98281c", null ],
+    [ "ResultProvider", "classwiesel_1_1editor_1_1CommandPalette.html#a206b8025cd013ebad69fa954887ed37e", null ],
     [ "CommandPalette", "classwiesel_1_1editor_1_1CommandPalette.html#ace3105bbdb4c15a7af711220ef929c1c", null ],
     [ "AddResultProvider", "classwiesel_1_1editor_1_1CommandPalette.html#a2acc7f5edc85cf247be558c7d46a2f05", null ],
     [ "DispatchShortcuts", "classwiesel_1_1editor_1_1CommandPalette.html#a6fc6761e87777a2a95a62d8a2547eb73", null ],

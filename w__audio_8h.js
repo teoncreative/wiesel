@@ -5,9 +5,9 @@ var w__audio_8h =
     [ "wiesel::AudioManager", "classwiesel_1_1AudioManager.html", "classwiesel_1_1AudioManager" ],
     [ "wiesel::AudioSourceComponent", "structwiesel_1_1AudioSourceComponent.html", "structwiesel_1_1AudioSourceComponent" ],
     [ "wiesel::ReverbZoneComponent", "structwiesel_1_1ReverbZoneComponent.html", "structwiesel_1_1ReverbZoneComponent" ],
-    [ "AudioBus", "w__audio_8h.html#a4b575ce9b36b9dd93020864e85d1ed6c", [
-      [ "Master", "w__audio_8h.html#a4b575ce9b36b9dd93020864e85d1ed6caf03bde11d261f185cbacfa32c1c6538c", null ],
-      [ "SFX", "w__audio_8h.html#a4b575ce9b36b9dd93020864e85d1ed6cada101052f6ba998ab41d571a6fff1708", null ],
-      [ "Music", "w__audio_8h.html#a4b575ce9b36b9dd93020864e85d1ed6ca47dcbd834e669233d7eb8a51456ed217", null ]
+    [ "wiesel::AudioBus", "namespacewiesel.html#a4b575ce9b36b9dd93020864e85d1ed6c", [
+      [ "wiesel::AudioBus::Master", "namespacewiesel.html#a4b575ce9b36b9dd93020864e85d1ed6caf03bde11d261f185cbacfa32c1c6538c", null ],
+      [ "wiesel::AudioBus::SFX", "namespacewiesel.html#a4b575ce9b36b9dd93020864e85d1ed6cada101052f6ba998ab41d571a6fff1708", null ],
+      [ "wiesel::AudioBus::Music", "namespacewiesel.html#a4b575ce9b36b9dd93020864e85d1ed6ca47dcbd834e669233d7eb8a51456ed217", null ]
     ] ]
 ];

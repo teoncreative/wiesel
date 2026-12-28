@@ -7,6 +7,7 @@ var classwiesel_1_1editor_1_1EditorLayer =
     [ "OnBeginPresent", "classwiesel_1_1editor_1_1EditorLayer.html#ab4ba9b4d6f2f4e7b7020027c34d85465", null ],
     [ "OnDetach", "classwiesel_1_1editor_1_1EditorLayer.html#a3d4b833bc98fd3c7c21570d3b253e020", null ],
     [ "OnEvent", "classwiesel_1_1editor_1_1EditorLayer.html#adbccc7787209df12a21e4d5d4e4042aa", null ],
+    [ "OnFrameEnd", "classwiesel_1_1editor_1_1EditorLayer.html#aba8e58a5a423c47e2f18aa17d495a5b3", null ],
     [ "OnMouseMoved", "classwiesel_1_1editor_1_1EditorLayer.html#adea854e0c4f23e7529aa6e0a6659ccb3", null ],
     [ "OnPostPresent", "classwiesel_1_1editor_1_1EditorLayer.html#a46a4e8b0c8f87c6786dd21ce34f1ad5c", null ],
     [ "OnPrePresent", "classwiesel_1_1editor_1_1EditorLayer.html#a5957883c09ea7c53d3b73fbf84326438", null ],

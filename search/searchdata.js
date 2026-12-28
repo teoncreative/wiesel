@@ -5,16 +5,16 @@ var indexSectionsWithContent =
   2: "ijrswz",
   3: "abcdefilmnprstuvw",
   4: "abcdefghijklmnopqrstuvw~",
-  5: "_abcdefghijklmnopqrstuvwyz",
-  6: "acdgijkmnprsvw",
-  7: "abcefghiklmnprstuv",
+  5: "_abcdefghijklmnopqrstuvwxyz",
+  6: "abcdgijklmnprsvw",
+  7: "abcefghiklmnpqrstuw",
   8: "abcdefghijklmnopqrstuvwxyz",
-  9: "abcdefhilmnoprstvwxyz",
+  9: "abcdefghijlmnopqrstuvwxyz",
   10: "o",
-  11: "acdimors",
+  11: "acdimorst",
   12: "bdefilnpuw",
   13: "aces",
-  14: "dew"
+  14: "acdeloprsw"
 };
 
 var indexSectionNames =

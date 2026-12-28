@@ -16,6 +16,7 @@ var structwiesel_1_1RigidBodyComponent =
     [ "SetLinearDampingRuntime", "structwiesel_1_1RigidBodyComponent.html#ad96aad01bcbce408c32a0bb49f2f17d2", null ],
     [ "SetLinearVelocity", "structwiesel_1_1RigidBodyComponent.html#a6fd6f2606568029c2679a46cd73670b1", null ],
     [ "SetMassRuntime", "structwiesel_1_1RigidBodyComponent.html#aa1f8b89846684eca78fbed7a1d7c003b", null ],
+    [ "SetMotionQualityRuntime", "structwiesel_1_1RigidBodyComponent.html#a179a70b2a3f9b5be20e21409feccf753", null ],
     [ "SetRestitutionRuntime", "structwiesel_1_1RigidBodyComponent.html#a6c583a3b18396bb21d0c114e11d2231f", null ],
     [ "angular_damping", "structwiesel_1_1RigidBodyComponent.html#a3e3e0b8f9f7a1ecb5cb2a7402324f5ce", null ],
     [ "body_id_raw", "structwiesel_1_1RigidBodyComponent.html#a654336d4fe489cf6a42947cb4dc68d5f", null ],
@@ -28,8 +29,13 @@ var structwiesel_1_1RigidBodyComponent =
     [ "lock_rotation_y", "structwiesel_1_1RigidBodyComponent.html#a4e985446243d1de7abf28fd3f986f7cb", null ],
     [ "lock_rotation_z", "structwiesel_1_1RigidBodyComponent.html#a5bb6807f32d3ca595dee2375d08c428e", null ],
     [ "mass", "structwiesel_1_1RigidBodyComponent.html#a53857ff9f9b7e0b7deb92dcd4f7bd6ed", null ],
+    [ "motion_quality", "structwiesel_1_1RigidBodyComponent.html#a01f1df1dd8e9cf4688dce55c1d720dcb", null ],
     [ "needs_recreate", "structwiesel_1_1RigidBodyComponent.html#a3a1b7fdf6ccc19b00aefc1c5d97964e7", null ],
     [ "physics_system_ptr", "structwiesel_1_1RigidBodyComponent.html#ac22afd937f43d1bdb52ca81963dfa334", null ],
     [ "restitution", "structwiesel_1_1RigidBodyComponent.html#ab02ca76e39faf3d9cf8e12a538bc2f78", null ],
+    [ "start_angular_velocity", "structwiesel_1_1RigidBodyComponent.html#a6a4afa2e58578210489aa1a9b0cfc8c4", null ],
+    [ "start_linear_velocity", "structwiesel_1_1RigidBodyComponent.html#a4f4acb4a6c52a55f6446002fc07f1fd8", null ],
+    [ "start_point_impulse", "structwiesel_1_1RigidBodyComponent.html#ab6630f5310db0b97b688927ba17ab5f8", null ],
+    [ "start_point_moment", "structwiesel_1_1RigidBodyComponent.html#ae692987817fb17ee0f1d161abea82c8c", null ],
     [ "type", "structwiesel_1_1RigidBodyComponent.html#a2398521f6f1667372902e46b73de5557", null ]
 ];

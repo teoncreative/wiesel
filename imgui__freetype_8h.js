@@ -24,7 +24,7 @@ var imgui__freetype_8h =
       [ "ImGuiFreeTypeBuilderFlags_LoadColor", "imgui__freetype_8h.html#ae4638626618a00186bcedf096a86c90da3e8f934193f620e7d22f6ac6bcb6f672", null ],
       [ "ImGuiFreeTypeBuilderFlags_Bitmap", "imgui__freetype_8h.html#ae4638626618a00186bcedf096a86c90dae702702a6daebee9c8fa84e1f304dfac", null ]
     ] ],
-    [ "DebugEditFontLoaderFlags", "imgui__freetype_8h.html#a26412c5968f87ec70cea0807b4af3187", null ],
-    [ "GetFontLoader", "imgui__freetype_8h.html#a275b7295bb0f0812651ae68d1d707089", null ],
-    [ "SetAllocatorFunctions", "imgui__freetype_8h.html#ac5664fcbd54e94bf447fc7c651d5697d", null ]
+    [ "ImGuiFreeType::DebugEditFontLoaderFlags", "namespaceImGuiFreeType.html#a26412c5968f87ec70cea0807b4af3187", null ],
+    [ "ImGuiFreeType::GetFontLoader", "namespaceImGuiFreeType.html#a275b7295bb0f0812651ae68d1d707089", null ],
+    [ "ImGuiFreeType::SetAllocatorFunctions", "namespaceImGuiFreeType.html#ac5664fcbd54e94bf447fc7c651d5697d", null ]
 ];

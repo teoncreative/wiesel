@@ -1,7 +1,7 @@
 var classwiesel_1_1Pipeline =
 [
-    [ "ShaderInfo", "structwiesel_1_1Pipeline_1_1ShaderInfo.html", "structwiesel_1_1Pipeline_1_1ShaderInfo" ],
     [ "SpecializationData", "structwiesel_1_1Pipeline_1_1SpecializationData.html", "structwiesel_1_1Pipeline_1_1SpecializationData" ],
+    [ "ShaderInfo", "structwiesel_1_1Pipeline_1_1ShaderInfo.html", "structwiesel_1_1Pipeline_1_1ShaderInfo" ],
     [ "Pipeline", "classwiesel_1_1Pipeline.html#a41938f813b00e21a94f2ad7cb4d5a3bc", null ],
     [ "~Pipeline", "classwiesel_1_1Pipeline.html#a879ad977c19b35d9615c6a21445c7f68", null ],
     [ "AddColorAttachment", "classwiesel_1_1Pipeline.html#a4c4ec7621af1e1813749422b00945389", null ],

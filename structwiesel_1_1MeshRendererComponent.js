@@ -1,5 +1,7 @@
 var structwiesel_1_1MeshRendererComponent =
 [
+    [ "descriptor_generation", "structwiesel_1_1MeshRendererComponent.html#ab0e0d9ffdd18dbaf73cc715db43d4562", null ],
+    [ "descriptor_material", "structwiesel_1_1MeshRendererComponent.html#a270fecc6e70bff0a59ce3bff5e2fa1d4", null ],
     [ "enable_rendering", "structwiesel_1_1MeshRendererComponent.html#a7ab002a4af40f36a0ad77b74b7ce647c", null ],
     [ "geometry_descriptor", "structwiesel_1_1MeshRendererComponent.html#a55fb6d7b1f7fc3a4c622908337bfce4e", null ],
     [ "gpu_allocated", "structwiesel_1_1MeshRendererComponent.html#a4c1a817cb7235db4c82f01b6efc5bcb7", null ],

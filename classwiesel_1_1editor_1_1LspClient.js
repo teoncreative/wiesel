@@ -12,7 +12,7 @@ var classwiesel_1_1editor_1_1LspClient =
     [ "HasCompletions", "classwiesel_1_1editor_1_1LspClient.html#aff89438b82e06223414941ee092f8cbe", null ],
     [ "HasDiagnostics", "classwiesel_1_1editor_1_1LspClient.html#ab778baec173bd7568e77ca4b347b343b", null ],
     [ "HasHover", "classwiesel_1_1editor_1_1LspClient.html#a536fba9a584a5ef4e9d2bd29487483dc", null ],
-    [ "HasSemanticTokens", "classwiesel_1_1editor_1_1LspClient.html#a006635318ba04965c46ff596118e1d82", null ],
+    [ "HasSemanticTokens", "classwiesel_1_1editor_1_1LspClient.html#a5a50ef19ad99084d3207f6b91db23b16", null ],
     [ "HasSignatureHelp", "classwiesel_1_1editor_1_1LspClient.html#af1f1b2c8e9fc1945c1b95a38a1855b0b", null ],
     [ "Initialize", "classwiesel_1_1editor_1_1LspClient.html#a0e1151e5cbece735f79850bc60ac5612", null ],
     [ "IsRunning", "classwiesel_1_1editor_1_1LspClient.html#a9d239befbfbe42cd03867a12c9472e9e", null ],

@@ -6,6 +6,7 @@ var classwiesel_1_1Layer =
     [ "OnBeginPresent", "classwiesel_1_1Layer.html#a17eed71dc2fbe3e404dcd0c6fad90e23", null ],
     [ "OnDetach", "classwiesel_1_1Layer.html#aaa591b1c54f8b3ebe4e86c57ed2fe04c", null ],
     [ "OnEvent", "classwiesel_1_1Layer.html#a7830b1f143831132dc0e7169c320406d", null ],
+    [ "OnFrameEnd", "classwiesel_1_1Layer.html#a442b33a2697549cf10d1efae5039346a", null ],
     [ "OnPostPresent", "classwiesel_1_1Layer.html#aa8947316f8f1c371703c102e2606d448", null ],
     [ "OnPrePresent", "classwiesel_1_1Layer.html#a559dda1140e76f58a740d9c9f16abd1f", null ],
     [ "OnPresent", "classwiesel_1_1Layer.html#a3730fde06935edd39b166e06686e6856", null ],

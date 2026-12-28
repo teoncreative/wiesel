@@ -5,5 +5,6 @@ var structwiesel_1_1NodeInfo =
     [ "local_transform", "structwiesel_1_1NodeInfo.html#ab0727986a5848f323eda53a8ffa4adca", null ],
     [ "mesh_indices", "structwiesel_1_1NodeInfo.html#a6c2a5bf2ad404f3b4cfb9f4df3bd95b1", null ],
     [ "name", "structwiesel_1_1NodeInfo.html#a73afc1363eb99f7139665058292d3d80", null ],
-    [ "parent_index", "structwiesel_1_1NodeInfo.html#a07f57cbf5adbe93576c1124b5dcc9fe8", null ]
+    [ "parent_index", "structwiesel_1_1NodeInfo.html#a07f57cbf5adbe93576c1124b5dcc9fe8", null ],
+    [ "reference", "structwiesel_1_1NodeInfo.html#a90c6ce2092777041cf5a2987892d38b7", null ]
 ];

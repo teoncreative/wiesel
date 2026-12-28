@@ -11,7 +11,5 @@ var namespaces_dup =
     [ "std", "namespacestd.html", "namespacestd" ],
     [ "wiesel", "namespacewiesel.html", "namespacewiesel" ],
     [ "WieselEngine", "namespaceWieselEngine.html", "namespaceWieselEngine" ],
-    [ "znet", "namespaceznet.html", [
-      [ "PacketId", "namespaceznet.html#aad9cba034711499c62fb6b7e25be3de6", null ]
-    ] ]
+    [ "znet", "namespaceznet.html", "namespaceznet" ]
 ];
