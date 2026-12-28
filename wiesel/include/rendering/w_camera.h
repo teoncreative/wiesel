@@ -87,6 +87,7 @@ struct CameraComponent {
   // when the pipeline is recreated or viewport changes.
   uint32_t resource_pipeline_version = 0;
   glm::vec2 resource_viewport_size = {0.0f, 0.0f};
+  glm::vec2 resource_scene_size = {0.0f, 0.0f};
   glm::mat4 inv_view_matrix;
   bool enabled = true;
 
@@ -137,6 +138,7 @@ struct CameraData {
   glm::mat4 view_matrix;
   glm::mat4 projection;
   glm::mat4 inv_projection;
+  // What the scene is drawn at, see ScaledSceneSize.
   glm::vec2 viewport_size;
   float near_plane = 0.01f;
   float far_plane = 1000.0f;
@@ -152,12 +154,13 @@ struct CameraData {
 
   glm::mat4 prev_view_projection{1.0f};
 
-  void TransferFrom(CameraComponent& camera, TransformComponent& transform) {
+  void TransferFrom(CameraComponent& camera, TransformComponent& transform,
+                    glm::vec2 scene_size) {
     position = transform.GetWorldPosition();
     view_matrix = camera.view_matrix;
     projection = camera.projection;
     inv_projection = camera.inv_projection;
-    viewport_size = camera.viewport_size;
+    viewport_size = scene_size;
     near_plane = camera.near_plane;
     far_plane = camera.far_plane;
     planes = camera.planes;
@@ -169,6 +172,10 @@ struct CameraData {
     prev_view_projection = camera.prev_view_projection;
   }
 };
+
+// The size the scene is drawn at for a view of `viewport` pixels under
+// RendererOptions::render_scale.
+glm::vec2 ScaledSceneSize(glm::vec2 viewport, float render_scale);
 
 // The world matrix a camera on an entity looks from: the entity's, without
 // its scale, which must not stretch the view.

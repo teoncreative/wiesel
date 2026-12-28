@@ -68,6 +68,11 @@ class AppWindow {
   virtual void SetTitle(const std::string& title);
   virtual void SetIcon(const uint8_t* pixels, int width, int height);
 
+  // Covers the whole screen without changing its resolution.
+  virtual void SetFullscreen(bool fullscreen) {}
+
+  virtual bool IsFullscreen() const { return false; }
+
   virtual void SetCursorMode(CursorMode mouse_mode);
   WIESEL_GETTER_FN virtual CursorMode GetCursorMode();
 

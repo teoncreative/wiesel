@@ -211,6 +211,9 @@ class SceneManager {
   // Fills `position` and returns it, or null with no enabled camera.
   const glm::vec3* FindFirstCameraPosition(glm::vec3& position);
   void EnsureDefaultResources();
+  // Builds the targets of a camera again when the pipeline or a size has
+  // changed, and tells whether it did.
+  bool SetupCameraResources(RenderPipeline& pipeline, RenderContext& ctx) const;
   void CreateDefaultPipeline();
 
   // Fills an empty scene from its asset. False when that does not exist or

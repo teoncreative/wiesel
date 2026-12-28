@@ -77,7 +77,13 @@ struct RenderContext {
   MultiScene& scenes;
   CameraComponent& camera;
   CameraResourcePool& resources;
+  // The size of the scene and of what works on its pixels, up to FXAA. Passes
+  // that test against the G-buffer's depth draw at this size too, even when
+  // they come later.
   glm::vec2 viewport_size;
+  // The size of the finished picture. The first pass that lays something over
+  // the scene scales it to this.
+  glm::vec2 output_size;
   bool is_external = false;
   bool show_grid = false;
   entt::entity camera_entity = entt::null;

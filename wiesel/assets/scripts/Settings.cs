@@ -2,11 +2,61 @@ namespace WieselEngine
 {
     public enum AntiAliasingMode { None = 0, FXAA = 1, TAA = 2 }
 
+    /// <summary>Fullscreen covers the screen at its own resolution.</summary>
+    public enum WindowMode { Windowed = 0, Fullscreen = 1 }
+
+    public enum QualityPreset { Low = 0, Medium = 1, High = 2, Ultra = 3 }
+
     /// <summary>
     /// Static API for reading and writing engine settings at runtime.
     /// </summary>
     public static class Settings
     {
+        // -- Presets --
+
+        /// <summary>
+        /// Sets every setting that trades looks for speed: RenderScale,
+        /// TextureQuality, Shadows, ShadowQuality, RTShadows,
+        /// AnisotropicFiltering, AAMode, SSAO, Reflections, ParticleLights.
+        /// All of them can be changed afterwards.
+        /// </summary>
+        public static void ApplyPreset(QualityPreset preset)
+        {
+            Internals.Settings_ApplyPreset((int)preset);
+        }
+
+        /// <summary>A guess for this machine, from its graphics card.</summary>
+        public static QualityPreset RecommendedPreset
+        {
+            get { return (QualityPreset)Internals.Settings_GetRecommendedPreset(); }
+        }
+
+        // -- Display --
+
+        /// <summary>Does nothing in the editor.</summary>
+        public static WindowMode WindowMode
+        {
+            get { return (WindowMode)Internals.Settings_GetWindowMode(); }
+            set { Internals.Settings_SetWindowMode((int)value); }
+        }
+
+        /// <summary>Most frames per second, 0 is no limit.</summary>
+        public static int FrameLimit
+        {
+            get { return Internals.Settings_GetFrameLimit(); }
+            set { Internals.Settings_SetFrameLimit(value); }
+        }
+
+        /// <summary>
+        /// Size of the scene relative to the screen, from 0.25 to 2. The UI
+        /// stays sharp.
+        /// </summary>
+        public static float RenderScale
+        {
+            get { return Internals.Settings_GetRenderScale(); }
+            set { Internals.Settings_SetRenderScale(value); }
+        }
+
         // -- Graphics --
 
         public static bool VSync
@@ -98,7 +148,11 @@ namespace WieselEngine
             set { Internals.Settings_SetAnisotropicFiltering(value); }
         }
 
-        /// <summary>Texture quality: 0=Full, 1=Half, 2=Quarter, 3=Eighth (mip bias)</summary>
+        /// <summary>
+        /// Texture quality: 0=Full, 1=Half, 2=Quarter, 3=Eighth. Textures load
+        /// again in the background when it changes. Textures without mipmaps
+        /// always keep their size.
+        /// </summary>
         public static int TextureQuality
         {
             get { return Internals.Settings_GetTextureQuality(); }

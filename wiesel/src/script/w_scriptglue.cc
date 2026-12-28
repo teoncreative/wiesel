@@ -36,6 +36,7 @@
 #include "rendering/w_billboard_text.h"
 #include "rendering/w_mesh.h"
 #include "rendering/w_model_node.h"
+#include "rendering/w_quality_preset.h"
 #include "rendering/w_sprite.h"
 #include "scene/w_entity.h"
 #include "scene/w_prefab.h"
@@ -3971,13 +3972,54 @@ int Internals_Settings_GetTextureQuality() {
 }
 
 void Internals_Settings_SetTextureQuality(int value) {
-  int old_value = RenderOptions().texture_quality;
-  RenderOptions().texture_quality = value;
-  if (old_value != value) {
-    // Reload all textures at the new quality level
-    Engine::app().SubmitToMainThread(
-        []() { Engine::asset_manager().ReloadAllOfType(AssetType::Texture); });
+  RenderOptions().texture_quality = std::max(value, 0);
+}
+
+float Internals_Settings_GetRenderScale() {
+  return RenderOptions().render_scale;
+}
+
+void Internals_Settings_SetRenderScale(float value) {
+  RenderOptions().render_scale = value;
+}
+
+int Internals_Settings_GetFrameLimit() {
+  return static_cast<int>(Engine::app().GetMaxFPS());
+}
+
+void Internals_Settings_SetFrameLimit(int value) {
+  Engine::app().SetMaxFPS(static_cast<float>(std::max(value, 0)));
+}
+
+// The window belongs to the editor while a game is played in it, and a
+// headless run has none.
+static AppWindow* GameWindow() {
+  return Engine::properties().editor_enabled ? nullptr : Engine::window().get();
+}
+
+int Internals_Settings_GetWindowMode() {
+  AppWindow* window = GameWindow();
+  return window && window->IsFullscreen() ? 1 : 0;
+}
+
+void Internals_Settings_SetWindowMode(int mode) {
+  if (AppWindow* window = GameWindow()) {
+    window->SetFullscreen(mode == 1);
   }
+}
+
+void Internals_Settings_ApplyPreset(int preset) {
+  ApplyQualityPreset(RenderOptions(), static_cast<QualityPreset>(preset));
+}
+
+int Internals_Settings_GetRecommendedPreset() {
+  auto renderer = Engine::renderer();
+  if (!renderer) {
+    return static_cast<int>(QualityPreset::High);
+  }
+  return static_cast<int>(RecommendQualityPreset(
+      renderer->GetPhysicalDeviceProperties().deviceType,
+      renderer->GetDeviceMemorySize()));
 }
 
 // --- Network bindings ---
@@ -4941,6 +4983,14 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Settings_SetAnisotropicFiltering);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetTextureQuality);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetTextureQuality);
+  WIESEL_ADD_INTERNAL_CALL(Settings_GetRenderScale);
+  WIESEL_ADD_INTERNAL_CALL(Settings_SetRenderScale);
+  WIESEL_ADD_INTERNAL_CALL(Settings_GetFrameLimit);
+  WIESEL_ADD_INTERNAL_CALL(Settings_SetFrameLimit);
+  WIESEL_ADD_INTERNAL_CALL(Settings_GetWindowMode);
+  WIESEL_ADD_INTERNAL_CALL(Settings_SetWindowMode);
+  WIESEL_ADD_INTERNAL_CALL(Settings_ApplyPreset);
+  WIESEL_ADD_INTERNAL_CALL(Settings_GetRecommendedPreset);
 
   // Networking
   WIESEL_ADD_INTERNAL_CALL(Network_StartServer);

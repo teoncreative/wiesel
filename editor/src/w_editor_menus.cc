@@ -441,15 +441,14 @@ void EditorLayer::RenderProjectSettingsPopup() {
         int tex_quality = settings.texture_quality;
         if (ImGui::Combo(PrefixLabel("Texture Quality").c_str(), &tex_quality,
                          tex_labels, IM_ARRAYSIZE(tex_labels))) {
-          int old_quality = settings.texture_quality;
           settings.texture_quality = tex_quality;
-          if (old_quality != tex_quality) {
-            Engine::app().SubmitToMainThread([]() {
-              Engine::asset_manager().ReloadAllOfType(AssetType::Texture);
-            });
-          }
         }
       }
+      ImGui::SliderFloat(PrefixLabel("Render Scale").c_str(),
+                         &settings.render_scale, 0.25f, 2.0f, "%.2f");
+      ImGui::SetItemTooltip(
+          "Size of the scene in the game view relative to the screen. The UI "
+          "keeps its size.");
 
       ImGui::SeparatorText("Post Processing");
       ImGui::SliderFloat(PrefixLabel("Exposure").c_str(), &settings.exposure,

@@ -1166,6 +1166,22 @@ namespace WieselEngine
         public static extern int Settings_GetTextureQuality();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetTextureQuality(int value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Settings_GetRenderScale();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Settings_SetRenderScale(float value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Settings_GetFrameLimit();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Settings_SetFrameLimit(int value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Settings_GetWindowMode();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Settings_SetWindowMode(int mode);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Settings_ApplyPreset(int preset);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Settings_GetRecommendedPreset();
 
         // Files
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

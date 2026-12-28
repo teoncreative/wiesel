@@ -175,7 +175,12 @@ struct RendererOptions {
   // Quality
   Setting<int> shadow_map_resolution = WIESEL_SHADOWMAP_DIM;
   Setting<int> anisotropic_filtering = 16;
-  Setting<int> texture_quality = 0;  // 0=Full, 1=Half, 2=Quarter, 3=Eighth
+  // How many of the largest mip levels of a texture stay out of memory. 0 is
+  // the whole texture. Only for textures that have mip levels.
+  Setting<int> texture_quality = 0;
+  // Size of the scene relative to the screen, per axis. The UI keeps the size
+  // of the screen.
+  Setting<float> render_scale = 1.0f;
 };
 
 struct RendererProperties {};
@@ -429,6 +434,9 @@ class Renderer {
   }
 
   WIESEL_GETTER_FN bool IsRayTracingSupported() const { return rt_supported_; }
+
+  // Size in bytes of the largest memory heap on the device.
+  uint64_t GetDeviceMemorySize() const;
 
   WIESEL_GETTER_FN const VkPhysicalDeviceRayTracingPipelinePropertiesKHR&
   GetRTProperties() const {
@@ -905,6 +913,7 @@ class Renderer {
   bool recreate_pipeline_;
   bool recreate_swap_chain_;
   bool recreate_resources_ = false;
+  bool reload_textures_ = false;
   uint32_t instance_buffer_generation_ = 0;
 
   std::shared_ptr<CameraData> camera_;

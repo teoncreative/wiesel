@@ -140,8 +140,8 @@ void CanvasFeature::SetupResources(RenderContext& ctx) {
   PROFILE_ZONE_SCOPED_N("CanvasFeature::SetupResources");
   auto& pool = ctx.resources;
   auto& renderer = *renderer_;
-  uint32_t rw = static_cast<uint32_t>(ctx.viewport_size.x);
-  uint32_t rh = static_cast<uint32_t>(ctx.viewport_size.y);
+  uint32_t rw = static_cast<uint32_t>(ctx.output_size.x);
+  uint32_t rh = static_cast<uint32_t>(ctx.output_size.y);
 
   // Overlay canvas offscreen
   pool.SetTexture("canvas.color", renderer.CreateAttachmentTexture(
@@ -224,7 +224,7 @@ void CanvasFeature::AddPasses(RenderGraph& graph,
 
   // Compute effective screen size for canvas rendering.
   // If any canvas has a scaler, use its reference resolution.
-  glm::vec2 effective_screen = ctx.viewport_size;
+  glm::vec2 effective_screen = ctx.output_size;
   bool found_scaler = false;
   ctx.scenes.ForEach<CanvasComponent, CanvasScalerComponent>(
       [&](Scene& scene, entt::entity e) {
@@ -233,11 +233,11 @@ void CanvasFeature::AddPasses(RenderGraph& graph,
         }
         auto& scaler = scene.GetComponent<CanvasScalerComponent>(e);
         if (scaler.scale_mode == ScaleMode::ScaleWithScreenSize) {
-          float scale_w = ctx.viewport_size.x / scaler.reference_resolution.x;
-          float scale_h = ctx.viewport_size.y / scaler.reference_resolution.y;
+          float scale_w = ctx.output_size.x / scaler.reference_resolution.x;
+          float scale_h = ctx.output_size.y / scaler.reference_resolution.y;
           float t = scaler.match_width_or_height;
           float scale_factor = scale_w * (1.0f - t) + scale_h * t;
-          effective_screen = ctx.viewport_size / scale_factor;
+          effective_screen = ctx.output_size / scale_factor;
           found_scaler = true;
         }
       });
@@ -363,10 +363,10 @@ void CanvasFeature::AddPasses(RenderGraph& graph,
       // Render at actual viewport resolution for crisp output, but use
       // DPI ratio so dp-based layouts match the canvas scaler's reference.
       float dpi_ratio = 1.0f;
-      if (size.x > 0 && effective_screen.x > 0 && ctx.viewport_size.x > 0 &&
-          ctx.viewport_size.y > 0 && ctx.viewport_size.x < 16384 &&
-          ctx.viewport_size.y < 16384) {
-        dpi_ratio = ctx.viewport_size.x / effective_screen.x;
+      if (size.x > 0 && effective_screen.x > 0 && ctx.output_size.x > 0 &&
+          ctx.output_size.y > 0 && ctx.output_size.x < 16384 &&
+          ctx.output_size.y < 16384) {
+        dpi_ratio = ctx.output_size.x / effective_screen.x;
       }
 
       // Use full viewport-scaled size for the offscreen texture
@@ -534,10 +534,10 @@ void CanvasFeature::AddPasses(RenderGraph& graph,
         if (scaler.scale_mode == ScaleMode::ScaleWithScreenSize) {
           info.texture_size = scaler.reference_resolution;
         } else {
-          info.texture_size = ctx.viewport_size;
+          info.texture_size = ctx.output_size;
         }
       } else {
-        info.texture_size = ctx.viewport_size;
+        info.texture_size = ctx.output_size;
       }
     }
 
@@ -882,7 +882,7 @@ void CanvasFeature::AddPasses(RenderGraph& graph,
   for (const auto& rml_tex : rml_offscreen_textures) {
     graph.PassReadsTexture(world_canvas_pass, rml_tex);
   }
-  graph.SetPassViewport(world_canvas_pass, ctx.viewport_size);
+  graph.SetPassViewport(world_canvas_pass, ctx.output_size);
   graph.SetPassClearColor(world_canvas_pass, {0, 0, 0, 0});
 
   registry.Register("CanvasWorldOut", canvas_world_out);
@@ -1079,7 +1079,7 @@ void CanvasFeature::AddPasses(RenderGraph& graph,
   }
   graph.PassWritesColor(camera_quad_pass, canvas_camera_out);
   graph.PassWritesColor(camera_quad_pass, canvas_camera_entity_id);
-  graph.SetPassViewport(camera_quad_pass, ctx.viewport_size);
+  graph.SetPassViewport(camera_quad_pass, ctx.output_size);
   graph.SetPassClearColor(camera_quad_pass, {0, 0, 0, 0});
 
   // ---- Overlay canvas pass ----
@@ -1111,14 +1111,14 @@ void CanvasFeature::AddPasses(RenderGraph& graph,
   for (const auto& rml_tex : rml_offscreen_textures) {
     graph.PassReadsTexture(canvas_pass, rml_tex);
   }
-  graph.SetPassViewport(canvas_pass, ctx.viewport_size);
+  graph.SetPassViewport(canvas_pass, ctx.output_size);
   graph.SetPassClearColor(canvas_pass, {0, 0, 0, 0});
 
   registry.Register("CanvasOut", canvas_out);
 
   // ---- Composite pass: blend all canvas layers onto PipelineOutput ----
-  uint32_t rw = static_cast<uint32_t>(ctx.viewport_size.x);
-  uint32_t rh = static_cast<uint32_t>(ctx.viewport_size.y);
+  uint32_t rw = static_cast<uint32_t>(ctx.output_size.x);
+  uint32_t rh = static_cast<uint32_t>(ctx.output_size.y);
   RGResource canvas_comp_out = graph.DeclareTransient(RGTextureDesc{
       .name = "canvas_comp.color",
       .width = rw,
@@ -1152,7 +1152,7 @@ void CanvasFeature::AddPasses(RenderGraph& graph,
   graph.PassReadsTexture(canvas_comp, canvas_camera_out);
   graph.PassReadsTexture(canvas_comp, canvas_out);
   graph.PassWritesColor(canvas_comp, canvas_comp_out);
-  graph.SetPassViewport(canvas_comp, ctx.viewport_size);
+  graph.SetPassViewport(canvas_comp, ctx.output_size);
   graph.SetPassClearColor(canvas_comp, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       canvas_comp,

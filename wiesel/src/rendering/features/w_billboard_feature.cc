@@ -291,7 +291,8 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
   float fov = ctx.camera.field_of_view;
   bool is_ortho = ctx.camera.projection_mode == ProjectionMode::Orthographic;
   float ortho_size = ctx.camera.ortho_size;
-  glm::vec2 viewport = ctx.viewport_size;
+  // Sizes in pixels are meant on the screen.
+  glm::vec2 viewport = ctx.output_size;
 
   // Extract camera axes from view matrix for billboarding
   glm::mat4 view = ctx.camera.view_matrix;
@@ -827,8 +828,8 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
   RGResource pipeline_out = registry.Get("PipelineOutput");
   RGResource comp_out = graph.DeclareTransient(RGTextureDesc{
       .name = "billboard_comp.color",
-      .width = rw,
-      .height = rh,
+      .width = static_cast<uint32_t>(ctx.output_size.x),
+      .height = static_cast<uint32_t>(ctx.output_size.y),
       .format = renderer_->GetSwapChainImageFormat(),
       .samples = SamplingMode::DISABLED,
       .type = AttachmentTextureType::Offscreen,
@@ -851,7 +852,7 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
   }
   graph.PassReadsTexture(comp_pass, billboard_out);
   graph.PassWritesColor(comp_pass, comp_out);
-  graph.SetPassViewport(comp_pass, ctx.viewport_size);
+  graph.SetPassViewport(comp_pass, ctx.output_size);
   graph.SetPassClearColor(comp_pass, {0, 0, 0, 1});
   graph.SetPassResolveFn(
       comp_pass,

@@ -935,8 +935,8 @@ void DebugColliderFeature::AddPasses(RenderGraph& graph,
   RGResource pipeline_out = registry.Get("PipelineOutput");
   RGResource comp_out = graph.DeclareTransient(RGTextureDesc{
       .name = "debug_collider_comp.color",
-      .width = rw,
-      .height = rh,
+      .width = static_cast<uint32_t>(ctx.output_size.x),
+      .height = static_cast<uint32_t>(ctx.output_size.y),
       .format = renderer_->GetSwapChainImageFormat(),
       .samples = SamplingMode::DISABLED,
       .type = AttachmentTextureType::Offscreen,
@@ -954,7 +954,7 @@ void DebugColliderFeature::AddPasses(RenderGraph& graph,
   graph.PassReadsTexture(comp_pass, pipeline_out);
   graph.PassReadsTexture(comp_pass, debug_out);
   graph.PassWritesColor(comp_pass, comp_out);
-  graph.SetPassViewport(comp_pass, ctx.viewport_size);
+  graph.SetPassViewport(comp_pass, ctx.output_size);
   graph.SetPassClearColor(comp_pass, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       comp_pass,

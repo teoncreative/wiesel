@@ -422,6 +422,17 @@ void SdlAppWindow::SetIcon(const uint8_t* pixels, int width, int height) {
   }
 }
 
+// TOCHECK: switching has not been seen on a real desktop.
+void SdlAppWindow::SetFullscreen(bool fullscreen) {
+  if (!SDL_SetWindowFullscreen(handle_, fullscreen)) {
+    LOG_WARN("Could not switch fullscreen: {}", SDL_GetError());
+  }
+}
+
+bool SdlAppWindow::IsFullscreen() const {
+  return (SDL_GetWindowFlags(handle_) & SDL_WINDOW_FULLSCREEN) != 0;
+}
+
 void SdlAppWindow::SetCursorMode(CursorMode cursor_mode) {
   cursor_mode_ = cursor_mode;
   switch (cursor_mode) {

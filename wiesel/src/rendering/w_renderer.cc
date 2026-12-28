@@ -127,7 +127,7 @@ void Renderer::Initialize(const RendererProperties&& properties) {
   options_.aa_mode.SetHook(&recreate_resources_);
   options_.shadow_map_resolution.SetHook(&recreate_resources_);
   options_.anisotropic_filtering.SetHook(&recreate_resources_);
-  options_.texture_quality.SetHook(&recreate_resources_);
+  options_.texture_quality.SetHook(&reload_textures_);
   CreateVulkanInstance();
   LoadInstanceExtensions();
 #ifdef VULKAN_VALIDATION
@@ -3196,6 +3196,23 @@ void Renderer::BeginRender() {
     PipelineRecreatedEvent event{};
     Engine::window()->GetEventHandler()(event);
   }
+  if (reload_textures_) {
+    reload_textures_ = false;
+    Engine::app().SubmitToMainThread(
+        []() { Engine::asset_manager().ReloadAllOfType(AssetType::Texture); });
+  }
+}
+
+uint64_t Renderer::GetDeviceMemorySize() const {
+  VkPhysicalDeviceMemoryProperties memory;
+  vkGetPhysicalDeviceMemoryProperties(physical_device_, &memory);
+  uint64_t largest = 0;
+  for (uint32_t i = 0; i < memory.memoryHeapCount; i++) {
+    if (memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
+      largest = std::max<uint64_t>(largest, memory.memoryHeaps[i].size);
+    }
+  }
+  return largest;
 }
 
 bool Renderer::BeginPresent() {

@@ -370,6 +370,21 @@ const glm::vec3* SceneManager::FindFirstCameraPosition(glm::vec3& position) {
   return nullptr;
 }
 
+bool SceneManager::SetupCameraResources(RenderPipeline& pipeline,
+                                        RenderContext& ctx) const {
+  CameraComponent& camera = ctx.camera;
+  if (camera.resource_pipeline_version == pipeline_version_ &&
+      camera.resource_viewport_size == ctx.output_size &&
+      camera.resource_scene_size == ctx.viewport_size) {
+    return false;
+  }
+  pipeline.SetupResources(ctx);
+  camera.resource_pipeline_version = pipeline_version_;
+  camera.resource_viewport_size = ctx.output_size;
+  camera.resource_scene_size = ctx.viewport_size;
+  return true;
+}
+
 void SceneManager::EnsureDefaultResources() {
   if (!active_scene_) {
     return;
@@ -478,26 +493,25 @@ bool SceneManager::RenderGameView() {
         }
       }
 
-      // Rebuild resources if pipeline version or viewport changed
-      if (camera.resource_pipeline_version != pipeline_version_ ||
-          camera.resource_viewport_size != camera.viewport_size) {
-        RenderContext ctx{*renderer,
-                          multi_scene_,
-                          camera,
-                          camera.resource_pool,
-                          camera.viewport_size,
-                          false,
-                          false,
-                          camera_entity};
-        auto& pipeline =
-            camera.render_pipeline ? *camera.render_pipeline : default_pipeline;
-        pipeline.SetupResources(ctx);
-        camera.resource_pipeline_version = pipeline_version_;
-        camera.resource_viewport_size = camera.viewport_size;
+      const glm::vec2 scene_size = ScaledSceneSize(
+          camera.viewport_size, renderer->options().render_scale);
+      RenderContext ctx{*renderer,
+                        multi_scene_,
+                        camera,
+                        camera.resource_pool,
+                        scene_size,
+                        camera.viewport_size,
+                        false,
+                        false,
+                        camera_entity};
+      auto& pipeline =
+          camera.render_pipeline ? *camera.render_pipeline : default_pipeline;
+      if (SetupCameraResources(pipeline, ctx)) {
         camera.render_graph = nullptr;
       }
 
-      scene->GetCurrentCamera()->TransferFrom(camera, camera_transform);
+      scene->GetCurrentCamera()->TransferFrom(camera, camera_transform,
+                                              scene_size);
       renderer->SetCameraData(scene->GetCurrentCamera());
       renderer->UpdateUniformData();
 
@@ -507,20 +521,8 @@ bool SceneManager::RenderGameView() {
       } else {
         camera.render_graph->Clear();
       }
-      {
-        RenderContext graph_ctx{*renderer,
-                                multi_scene_,
-                                camera,
-                                camera.resource_pool,
-                                camera.viewport_size,
-                                false,
-                                false,
-                                camera_entity};
-        auto& pipeline =
-            camera.render_pipeline ? *camera.render_pipeline : default_pipeline;
-        pipeline.BuildRenderGraph(*camera.render_graph, graph_ctx);
-        camera.render_graph->Compile();
-      }
+      pipeline.BuildRenderGraph(*camera.render_graph, ctx);
+      camera.render_graph->Compile();
       camera.render_graph->Execute(renderer->GetCommandBuffer().handle_);
       // The camera's final pipeline output is about to be sampled by the
       // compositor (ImGui editor viewport or the renderer's present blit).
@@ -601,26 +603,24 @@ bool SceneManager::RenderExternalView(MultiScene& scenes, Scene& camera_scene,
     camera.does_shadow_pass = false;
   }
 
-  // Rebuild resources if pipeline version or viewport changed
-  if (camera.resource_pipeline_version != pipeline_version_ ||
-      camera.resource_viewport_size != camera.viewport_size) {
-    RenderContext ctx{*renderer,
-                      scenes,
-                      camera,
-                      camera.resource_pool,
-                      camera.viewport_size,
-                      true,
-                      options.show_grid};
-    ctx.show_icons = options.show_icons;
-    auto& pipeline =
-        camera.render_pipeline ? *camera.render_pipeline : default_pipeline;
-    pipeline.SetupResources(ctx);
-    camera.resource_pipeline_version = pipeline_version_;
-    camera.resource_viewport_size = camera.viewport_size;
+  // Always at full size: the editor picks entities by pixel in these views.
+  RenderContext ctx{*renderer,
+                    scenes,
+                    camera,
+                    camera.resource_pool,
+                    camera.viewport_size,
+                    camera.viewport_size,
+                    true,
+                    options.show_grid};
+  ctx.show_icons = options.show_icons;
+  auto& pipeline =
+      camera.render_pipeline ? *camera.render_pipeline : default_pipeline;
+  if (SetupCameraResources(pipeline, ctx)) {
     graph = nullptr;
   }
 
-  camera_scene.GetCurrentCamera()->TransferFrom(camera, transform);
+  camera_scene.GetCurrentCamera()->TransferFrom(camera, transform,
+                                                camera.viewport_size);
   renderer->SetCameraData(camera_scene.GetCurrentCamera());
   renderer->UpdateUniformData();
 
@@ -629,16 +629,6 @@ bool SceneManager::RenderExternalView(MultiScene& scenes, Scene& camera_scene,
   } else {
     graph->Clear();
   }
-  RenderContext ctx{*renderer,
-                    scenes,
-                    camera,
-                    camera.resource_pool,
-                    camera.viewport_size,
-                    true,
-                    options.show_grid};
-  ctx.show_icons = options.show_icons;
-  auto& pipeline =
-      camera.render_pipeline ? *camera.render_pipeline : default_pipeline;
   pipeline.BuildRenderGraph(*graph, ctx);
   graph->Compile();
   graph->Execute(renderer->GetCommandBuffer().handle_);

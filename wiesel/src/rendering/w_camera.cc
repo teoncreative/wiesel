@@ -42,6 +42,13 @@ glm::mat4 CameraComponent::BuildProjection(float z_near, float z_far) const {
   return result;
 }
 
+glm::vec2 ScaledSceneSize(glm::vec2 viewport, float render_scale) {
+  // Below a quarter nothing can be made out, and above twice the size a large
+  // screen runs into the limits of the device.
+  const float scale = glm::clamp(render_scale, 0.25f, 2.0f);
+  return glm::max(glm::round(viewport * scale), glm::vec2(1.0f));
+}
+
 glm::mat4 CameraWorldMatrix(const TransformComponent& transform) {
   glm::mat4 world = transform.GetTransformMatrix();
   glm::vec3 scale = transform.GetWorldScale();

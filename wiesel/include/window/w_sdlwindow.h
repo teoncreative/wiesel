@@ -36,6 +36,8 @@ class SdlAppWindow : public AppWindow {
 
   void SetTitle(const std::string& title) override;
   void SetIcon(const uint8_t* pixels, int width, int height) override;
+  void SetFullscreen(bool fullscreen) override;
+  bool IsFullscreen() const override;
   void SetCursorMode(CursorMode cursor_mode) override;
   void WarpCursor(double x, double y) override;
   void GetCursorDelta(double& dx, double& dy) override;

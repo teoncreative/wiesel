@@ -56,6 +56,7 @@ struct RenderOptionsSerialized {
   int shadow_resolution = 4096;
   int anisotropic_filtering = 16;
   int texture_quality = 0;  // mip bias: 0=Full, 1=Half, 2=Quarter, 3=Eighth
+  float render_scale = 1.0f;
 };
 
 // Input action: a named action mapped to keyboard keys and/or gamepad buttons
