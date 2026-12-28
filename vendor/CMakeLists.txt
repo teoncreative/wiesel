@@ -51,6 +51,20 @@ set(BUILD_LUA_BINDINGS OFF CACHE BOOL "" FORCE)
 set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(NO_FONT_INTERFACE_DEFAULT ON CACHE BOOL "" FORCE)
 add_subdirectory(${VENDOR_DIR}/RmlUi)
+# Baking assets: simplified meshes and block compressed textures. Built with
+# optimization in every configuration, a debug build bakes for minutes
+# otherwise.
+set(MESHOPT_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory(${VENDOR_DIR}/meshoptimizer)
+add_library(bc7enc STATIC
+        ${VENDOR_DIR}/bc7enc_rdo/bc7enc.cpp
+        ${VENDOR_DIR}/bc7enc_rdo/bc7decomp.cpp
+)
+target_include_directories(bc7enc PUBLIC ${VENDOR_DIR}/bc7enc_rdo)
+if (NOT MSVC)
+    target_compile_options(meshoptimizer PRIVATE -O2)
+    target_compile_options(bc7enc PRIVATE -O2 -w)
+endif ()
 # Discord RPC
 if (WIESEL_ENABLE_DISCORD_RPC)
     set(DISCORD_RPC_SOURCES

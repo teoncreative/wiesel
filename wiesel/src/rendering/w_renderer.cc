@@ -11,6 +11,7 @@
 
 #include "rendering/w_renderer.h"
 #include "asset/w_asset_properties.h"
+#include "asset/w_image_file.h"
 #include "rendering/features/w_billboard_feature.h"
 #include "rendering/features/w_canvas_feature.h"
 #include "rendering/features/w_debug_collider_feature.h"
@@ -21,6 +22,7 @@
 #include "rendering/w_perf_marker.h"
 #include "rendering/w_sampler.h"
 #include "rendering/w_transient_resource_pool.h"
+#include "rendering/w_texture_image.h"
 #include "util/w_spirv.h"
 #include "w_engine.h"
 
@@ -126,7 +128,8 @@ void Renderer::Initialize(const RendererProperties&& properties) {
   options_.rt_shadows_enabled.SetHook(&recreate_resources_);
   options_.aa_mode.SetHook(&recreate_resources_);
   options_.shadow_map_resolution.SetHook(&recreate_resources_);
-  options_.anisotropic_filtering.SetHook(&recreate_resources_);
+  // A texture has its own sampler, so it is loaded again for a new one.
+  options_.anisotropic_filtering.SetHook(&reload_textures_);
   options_.texture_quality.SetHook(&reload_textures_);
   CreateVulkanInstance();
   LoadInstanceExtensions();
@@ -529,53 +532,53 @@ std::shared_ptr<Texture> Renderer::CreateTexture(
     const std::string& path, const TextureProps& texture_props,
     const SamplerProps& sampler_props) {
   PROFILE_ZONE_SCOPED();
-  std::shared_ptr<Texture> texture =
-      std::make_shared<Texture>(texture_props.type, path);
-
-  VfsFile vfs_file = Engine::vfs()->Open(path);
-  if (!vfs_file) {
-    LOG_WARN("Attempted to load a texture that does not exist {}", path);
-    return nullptr;
-  }
-  stbi_uc* pixels =
-      stbi_load_from_memory(vfs_file.Data(), static_cast<int>(vfs_file.Size()),
-                            reinterpret_cast<int*>(&texture->width_),
-                            reinterpret_cast<int*>(&texture->height_),
-                            &texture->channels_, STBI_rgb_alpha);
-
-  if (!pixels) {
+  const DecodedTextureData decoded = ReadImageFile(path);
+  if (!decoded) {
     LOG_WARN("Failed to load texture from {}", path);
     return nullptr;
   }
+  TextureProps props = texture_props;
+  props.width = static_cast<uint32_t>(decoded.width);
+  props.height = static_cast<uint32_t>(decoded.height);
+  std::shared_ptr<Texture> texture =
+      CreateTexture(decoded.pixels, STBI_rgb_alpha, props, sampler_props);
+  texture->path_ = path;
+  texture->channels_ = decoded.channels;
+  return texture;
+}
 
-  // Downscale based on texture quality setting
-  uint8_t* upload_pixels = pixels;
-  std::unique_ptr<uint8_t[]> resized;
-  int quality = options_.texture_quality.Get();
-  if (quality > 0 && texture_props.generate_mipmaps && texture->width_ > 4 &&
-      texture->height_ > 4) {
-    uint32_t new_w = std::max(texture->width_ >> quality, 1u);
-    uint32_t new_h = std::max(texture->height_ >> quality, 1u);
-    if (new_w < texture->width_ || new_h < texture->height_) {
-      resized = std::make_unique<uint8_t[]>(new_w * new_h * STBI_rgb_alpha);
-      stbir_resize_uint8_linear(
-          pixels, texture->width_, texture->height_,
-          texture->width_ * STBI_rgb_alpha, resized.get(), new_w, new_h,
-          new_w * STBI_rgb_alpha,
-          static_cast<stbir_pixel_layout>(STBI_rgb_alpha));
-      texture->width_ = new_w;
-      texture->height_ = new_h;
-      upload_pixels = resized.get();
-    }
+std::shared_ptr<Texture> Renderer::CreateTexture(
+    const TextureImage& image, bool srgb, uint32_t first_level,
+    const SamplerProps& sampler_props) {
+  PROFILE_ZONE_SCOPED();
+  if (image.format == TextureImage::Format::kBc7 &&
+      !physical_device_features_.textureCompressionBC) {
+    return CreateTexture(Decompress(image), srgb, first_level, sampler_props);
   }
+  const std::span<const TextureImage::Level> levels =
+      std::span(image.levels).subspan(first_level);
+  const VkFormat format = image.VulkanFormat(srgb);
+  auto texture = std::make_shared<Texture>(TextureTypeDiffuse, "");
+  texture->width_ = levels[0].width;
+  texture->height_ = levels[0].height;
+  texture->channels_ = STBI_rgb_alpha;
+  texture->format_ = format;
+  texture->mip_levels_ = static_cast<uint32_t>(levels.size());
+  texture->has_semi_transparency_ = image.has_semi_transparency;
 
-  texture->size_ = texture->width_ * texture->height_ * STBI_rgb_alpha;
-  if (texture_props.generate_mipmaps) {
-    texture->mip_levels_ = static_cast<uint32_t>(std::floor(std::log2(
-                               std::max(texture->width_, texture->height_)))) +
-                           1;
-  } else {
-    texture->mip_levels_ = 1;
+  // The levels lie one after another, from the first that is wanted to the
+  // end of the data.
+  const uint64_t base = levels[0].offset;
+  texture->size_ = levels.back().offset + levels.back().size - base;
+  std::vector<VkBufferImageCopy> regions;
+  for (const TextureImage::Level& level : levels) {
+    VkBufferImageCopy region{};
+    region.bufferOffset = level.offset - base;
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.mipLevel = static_cast<uint32_t>(regions.size());
+    region.imageSubresource.layerCount = 1;
+    region.imageExtent = {level.width, level.height, 1};
+    regions.push_back(region);
   }
 
   VkBuffer staging_buffer;
@@ -584,39 +587,33 @@ std::shared_ptr<Texture> Renderer::CreateTexture(
                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                    VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                staging_buffer, staging_alloc);
-
-  void* data;
-  WIESEL_CHECK_VKRESULT(vmaMapMemory(vma_allocator_, staging_alloc, &data));
-  memcpy(data, upload_pixels, static_cast<size_t>(texture->size_));
+  void* mapped;
+  WIESEL_CHECK_VKRESULT(vmaMapMemory(vma_allocator_, staging_alloc, &mapped));
+  memcpy(mapped, image.data.data() + base, texture->size_);
   vmaUnmapMemory(vma_allocator_, staging_alloc);
 
-  stbi_image_free(pixels);
-
-  VkImage image;
+  VkImage vk_image;
   VmaAllocation image_alloc;
   CreateImage(texture->width_, texture->height_, texture->mip_levels_,
-              SamplingMode::DISABLED, texture_props.image_format,
-              VK_IMAGE_TILING_OPTIMAL,
-              VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
-                  VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-              VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, image, image_alloc);
-  texture->image_ = image;
-  texture->vma_image_ =
-      std::make_unique<VmaImage>(vma_allocator_, image, image_alloc, "Image");
+              SamplingMode::DISABLED, format, VK_IMAGE_TILING_OPTIMAL,
+              VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+              VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, vk_image, image_alloc);
+  texture->image_ = vk_image;
+  texture->vma_image_ = std::make_unique<VmaImage>(vma_allocator_, vk_image,
+                                                   image_alloc, "Image");
 
-  {
-    VkCommandBuffer cmd = BeginSingleTimeCommands();
-    TransitionImageLayout(cmd, texture->image_, texture_props.image_format,
-                          VK_IMAGE_LAYOUT_UNDEFINED,
-                          VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                          texture->mip_levels_, 0, 1);
-    CopyBufferToImage(cmd, staging_buffer, texture->image_,
-                      static_cast<uint32_t>(texture->width_),
-                      static_cast<uint32_t>(texture->height_));
-    GenerateMipmaps(cmd, texture->image_, texture_props.image_format,
-                    texture->width_, texture->height_, texture->mip_levels_);
-    EndSingleTimeCommands(cmd);
-  }
+  VkCommandBuffer cmd = BeginSingleTimeCommands();
+  TransitionImageLayout(cmd, vk_image, format, VK_IMAGE_LAYOUT_UNDEFINED,
+                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                        texture->mip_levels_, 0, 1);
+  vkCmdCopyBufferToImage(cmd, staging_buffer, vk_image,
+                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                         static_cast<uint32_t>(regions.size()), regions.data());
+  TransitionImageLayout(cmd, vk_image, format,
+                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                        texture->mip_levels_, 0, 1);
+  EndSingleTimeCommands(cmd);
 
   if (tl_batch_active_) {
     DeferStagingCleanup(staging_buffer, staging_alloc);
@@ -626,10 +623,8 @@ std::shared_ptr<Texture> Renderer::CreateTexture(
 
   texture->sampler_ =
       std::make_shared<Sampler>(texture->mip_levels_, sampler_props);
-  texture->image_view_ =
-      CreateImageView(texture->image_, texture_props.image_format,
-                      VK_IMAGE_ASPECT_COLOR_BIT, texture->mip_levels_);
-
+  texture->image_view_ = CreateImageView(
+      vk_image, format, VK_IMAGE_ASPECT_COLOR_BIT, texture->mip_levels_);
   texture->MarkAllocated();
   return texture;
 }
@@ -648,7 +643,8 @@ std::shared_ptr<Texture> Renderer::CreateTexture(
   std::unique_ptr<uint8_t[]> resized_pixels;
 
   int quality = options_.texture_quality.Get();
-  if (quality > 0 && texture_props.generate_mipmaps && w > 4 && h > 4) {
+  if (quality > 0 && texture_props.follow_texture_quality &&
+      texture_props.generate_mipmaps && w > 4 && h > 4) {
     uint32_t new_w = std::max(w >> quality, 1u);
     uint32_t new_h = std::max(h >> quality, 1u);
     if (new_w < w || new_h < h) {
@@ -742,21 +738,14 @@ std::shared_ptr<Texture> Renderer::CreateCubemapTexture(
 
   // Load all 6 faces
   for (size_t i = 0; i < 6; ++i) {
-    int w, h, channels;
-    VfsFile vfs_face = Engine::vfs()->Open(paths[i]);
-    if (!vfs_face) {
-      LOG_ERROR("Cubemap face not found: {}", paths[i]);
-      delete[] all_pixels;
-      return nullptr;
-    }
-    stbi_uc* pixels = stbi_load_from_memory(vfs_face.Data(),
-                                            static_cast<int>(vfs_face.Size()),
-                                            &w, &h, &channels, STBI_rgb_alpha);
-    if (!pixels) {
+    const DecodedTextureData face = ReadImageFile(paths[i]);
+    if (!face) {
       LOG_ERROR("Failed to load cubemap face: {}", paths[i]);
       delete[] all_pixels;
       return nullptr;
     }
+    const int w = face.width;
+    const int h = face.height;
 
     if (i == 0) {
       texture->width_ = w;
@@ -771,13 +760,11 @@ std::shared_ptr<Texture> Renderer::CreateCubemapTexture(
         h != static_cast<int>(texture->height_)) {
       LOG_ERROR("Cubemap face size mismatch: {} (expected {}x{}, got {}x{})",
                 paths[i], texture->width_, texture->height_, w, h);
-      stbi_image_free(pixels);
       delete[] all_pixels;
       return nullptr;
     }
 
-    memcpy(all_pixels + i * texture->size_, pixels, texture->size_);
-    stbi_image_free(pixels);
+    memcpy(all_pixels + i * texture->size_, face.pixels, texture->size_);
   }
   VkBuffer staging_buffer;
   VmaAllocation staging_alloc;
@@ -844,19 +831,14 @@ std::shared_ptr<Texture> Renderer::CreateCubemapTextureFromSingle(
   std::shared_ptr<Texture> texture =
       std::make_shared<Texture>(texture_props.type, "");
 
-  int w, h, channels;
-  VfsFile vfs_cubemap = Engine::vfs()->Open(virtual_path);
-  if (!vfs_cubemap) {
-    LOG_ERROR("Cubemap file not found: {}", virtual_path);
-    return nullptr;
-  }
-  stbi_uc* pixels = stbi_load_from_memory(vfs_cubemap.Data(),
-                                          static_cast<int>(vfs_cubemap.Size()),
-                                          &w, &h, &channels, STBI_rgb_alpha);
-  if (!pixels) {
+  const DecodedTextureData cubemap = ReadImageFile(virtual_path);
+  if (!cubemap) {
     LOG_ERROR("Failed to load cubemap image: {}", virtual_path);
     return nullptr;
   }
+  const stbi_uc* pixels = cubemap.pixels;
+  const int w = cubemap.width;
+  const int h = cubemap.height;
   const bool is_horizontal_strip = (w % 6 == 0) && (h > 0) && (h == w / 6);
   const bool is_vertical_cross =
       (w % 4 == 0) && (h % 3 == 0) && (w / 4 == h / 3);
@@ -864,7 +846,6 @@ std::shared_ptr<Texture> Renderer::CreateCubemapTextureFromSingle(
   const bool is_equirectangular = (w == h * 2) && !is_horizontal_strip;
 
   if (!is_horizontal_strip && !is_vertical_cross && !is_equirectangular) {
-    stbi_image_free(pixels);
     throw std::runtime_error("Unsupported cubemap layout: " + virtual_path);
   }
 
@@ -1000,7 +981,6 @@ std::shared_ptr<Texture> Renderer::CreateCubemapTextureFromSingle(
     copy_face(5, 3, 1);  // -Z
   }
 
-  stbi_image_free(pixels);
 
   // Create staging buffer
   VkBuffer staging_buffer;
@@ -1863,6 +1843,8 @@ void Renderer::CreateLogicalDevice() {
   device_features2.features.samplerAnisotropy = VK_TRUE;
   device_features2.features.wideLines = VK_TRUE;
   device_features2.features.independentBlend = VK_TRUE;
+  device_features2.features.textureCompressionBC =
+      physical_device_features_.textureCompressionBC;
 
   VkPhysicalDeviceVulkan11Features vulkan11_features{};
   vulkan11_features.sType =

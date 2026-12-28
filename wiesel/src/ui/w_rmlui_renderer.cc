@@ -10,8 +10,9 @@
 
 #include "ui/w_rmlui_renderer.h"
 
-#include <stb_image.h>
-
+#include "asset/w_asset_manager.h"
+#include "asset/w_image_file.h"
+#include "asset/w_texture_loader.h"
 #include "rendering/w_pipeline.h"
 #include "rendering/w_renderer.h"
 #include "util/w_logger.h"
@@ -246,30 +247,22 @@ void RmlRenderInterface::ReleaseGeometry(Rml::CompiledGeometryHandle geometry) {
 
 Rml::TextureHandle RmlRenderInterface::LoadTexture(
     Rml::Vector2i& texture_dimensions, const Rml::String& source) {
-  auto file = Engine::vfs()->Open(source);
-  if (!file) {
+  // RmlUi blends colors as they are on the screen, whatever the asset says.
+  std::shared_ptr<Texture> texture;
+  const AssetHandle asset = Engine::asset_manager().FindBySourcePath(source);
+  if (std::optional<TextureImage> image = LoadTextureImage(asset)) {
+    texture = renderer_->CreateTexture(*image, false, 0, {});
+  } else if (const DecodedTextureData decoded = ReadImageFile(source)) {
+    TextureProps props;
+    props.width = static_cast<uint32_t>(decoded.width);
+    props.height = static_cast<uint32_t>(decoded.height);
+    props.image_format = VK_FORMAT_R8G8B8A8_UNORM;
+    props.generate_mipmaps = true;
+    texture = renderer_->CreateTexture(decoded.pixels, 4, props, {});
+  } else {
     LOG_WARN("[RmlUi] Failed to load texture: {}", source);
     return 0;
   }
-
-  int w = 0;
-  int h = 0;
-  int channels = 0;
-  stbi_uc* pixels =
-      stbi_load_from_memory(file.Data(), static_cast<int>(file.Size()), &w, &h,
-                            &channels, STBI_rgb_alpha);
-  if (!pixels) {
-    return 0;
-  }
-
-  TextureProps props;
-  props.width = w;
-  props.height = h;
-  props.image_format = VK_FORMAT_R8G8B8A8_UNORM;
-  props.generate_mipmaps = true;
-
-  auto texture = renderer_->CreateTexture(pixels, 4, props, {});
-  stbi_image_free(pixels);
 
   if (!texture || !texture->is_allocated_) {
     return 0;
@@ -277,8 +270,8 @@ Rml::TextureHandle RmlRenderInterface::LoadTexture(
 
   Rml::TextureHandle handle = next_texture_id_++;
   loaded_textures_[handle] = texture;
-  texture_dimensions.x = w;
-  texture_dimensions.y = h;
+  texture_dimensions.x = static_cast<int>(texture->width_);
+  texture_dimensions.y = static_cast<int>(texture->height_);
   return handle;
 }
 

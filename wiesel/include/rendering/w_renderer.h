@@ -183,6 +183,8 @@ struct RendererOptions {
   Setting<float> render_scale = 1.0f;
 };
 
+struct TextureImage;
+
 struct RendererProperties {};
 
 struct RenderStats {
@@ -301,6 +303,11 @@ class Renderer {
                                          const SamplerProps& sampler_props);
   std::shared_ptr<Texture> CreateTexture(void* buffer, size_t size_per_pixel,
                                          const TextureProps& texture_props,
+                                         const SamplerProps& sampler_props);
+  // From `first_level` on. A device that cannot read the compressed format
+  // gets the picture without compression.
+  std::shared_ptr<Texture> CreateTexture(const TextureImage& image, bool srgb,
+                                         uint32_t first_level,
                                          const SamplerProps& sampler_props);
   std::shared_ptr<Texture> CreateCubemapTexture(
       const std::array<std::string, 6>& paths,

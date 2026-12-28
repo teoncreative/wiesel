@@ -14,13 +14,14 @@
 
 #include "game/w_game_loader.h"
 
-#include <stb_image.h>
 #include <nlohmann/json.hpp>
 
 #include "asset/w_asset_manager.h"
 #include "asset/w_asset_properties.h"
 #include "asset/w_asset_registry.h"
 #include "asset/w_asset_utils.h"
+#include "asset/w_bake_cache.h"
+#include "asset/w_image_file.h"
 #include "input/w_input.h"
 #include "rendering/w_renderer.h"
 #include "scene/w_scene_manager.h"
@@ -93,6 +94,7 @@ bool GameLoader::MountAssets(const std::filesystem::path& assets_dir) {
   if (fs::exists(assets_dir) && fs::is_directory(assets_dir)) {
     vfs->Unmount("app://");
     vfs->Mount("app://", fs::absolute(assets_dir).string());
+    BakeCache::MountFor(assets_dir);
     return true;
   }
   return false;
@@ -390,18 +392,10 @@ bool GameLoader::LoadAll(const GameInfo& info,
     if (info.icon.IsValid()) {
       const auto* meta = Engine::asset_manager().GetMetadata(info.icon);
       if (meta) {
-        auto file = Engine::vfs()->Open(meta->virtual_source_path);
-        if (file) {
-          int w = 0;
-          int h = 0;
-          int channels = 0;
-          stbi_uc* pixels =
-              stbi_load_from_memory(file.Data(), static_cast<int>(file.Size()),
-                                    &w, &h, &channels, STBI_rgb_alpha);
-          if (pixels) {
-            Engine::window()->SetIcon(pixels, w, h);
-            stbi_image_free(pixels);
-          }
+        const DecodedTextureData icon =
+            ReadImageFile(meta->virtual_source_path);
+        if (icon) {
+          Engine::window()->SetIcon(icon.pixels, icon.width, icon.height);
         }
       }
     }

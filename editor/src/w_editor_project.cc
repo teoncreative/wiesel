@@ -84,9 +84,7 @@ void EditorLayer::NewProject() {
         auto project = active_project_;
 
         // Mount project assets
-        auto* vfs = Engine::vfs().get();
-        vfs->Unmount("app://");
-        vfs->Mount("app://", project->GetAssetsDirectory().string());
+        GameLoader::MountAssets(project->GetAssetsDirectory());
 
         // Create the default scene file
         current_scene_path_ = "app://scenes/main.wscene";

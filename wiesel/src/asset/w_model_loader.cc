@@ -24,9 +24,13 @@
 #include "asset/w_asset_manager.h"
 #include "asset/w_asset_properties.h"
 #include "asset/w_asset_registry.h"
+#include "asset/w_asset_upload.h"
+#include "asset/w_bake_cache.h"
+#include "asset/w_model_bake.h"
 #include "game/w_game_loader.h"
 #include "rendering/w_mesh.h"
 #include "rendering/w_renderer.h"
+#include "rendering/w_texture_image.h"
 #include "w_engine.h"
 
 namespace wiesel {
@@ -98,9 +102,13 @@ class VfsAssimpIOSystem : public Assimp::IOSystem {
     if (!vfs_->FileExists(resolved)) {
       return nullptr;
     }
+    opened_.insert(resolved);
     VfsFile file = vfs_->Open(resolved);
     return new VfsAssimpIOStream(std::move(file));
   }
+
+  // Every file that was read: the model and what it keeps beside itself.
+  const std::set<std::string>& Opened() const { return opened_; }
 
   void Close(Assimp::IOStream* pFile) override { delete pFile; }
 
@@ -121,6 +129,7 @@ class VfsAssimpIOSystem : public Assimp::IOSystem {
 
   std::shared_ptr<VirtualFileSystem> vfs_;
   std::string base_dir_;
+  std::set<std::string> opened_;
 };
 
 // Populated by PreDecodeTextures before calling LoadSync on child textures,
@@ -129,26 +138,33 @@ static thread_local std::unordered_map<std::string,
                                        std::shared_ptr<DecodedTextureData>>
     tl_decoded_texture_cache;
 
-static unsigned char* ConvertBGRAtoRGBA(void* bgra_data, int width,
-                                        int height) {
-  aiTexel* texels = reinterpret_cast<aiTexel*>(bgra_data);
-  int size = width * height;
-
-  unsigned char* rgba_data =
-      static_cast<unsigned char*>(malloc(size * 4 * sizeof(unsigned char)));
-
-  if (!rgba_data) {
-    return nullptr;
+static DecodedTextureData DecodeTexture(const aiTexture& texture) {
+  DecodedTextureData out;
+  if (texture.mHeight == 0) {
+    // A picture file inside the model, mWidth bytes of it.
+    out.pixels = stbi_load_from_memory(
+        reinterpret_cast<const stbi_uc*>(texture.pcData),
+        static_cast<int>(texture.mWidth), &out.width, &out.height,
+        &out.channels, STBI_rgb_alpha);
+  } else {
+    out.width = static_cast<int>(texture.mWidth);
+    out.height = static_cast<int>(texture.mHeight);
+    out.channels = STBI_rgb_alpha;
+    const size_t count = static_cast<size_t>(out.width) * out.height;
+    out.pixels = static_cast<stbi_uc*>(std::malloc(count * STBI_rgb_alpha));
+    for (size_t i = 0; out.pixels && i < count; i++) {
+      const aiTexel& texel = texture.pcData[i];
+      out.pixels[i * 4 + 0] = texel.r;
+      out.pixels[i * 4 + 1] = texel.g;
+      out.pixels[i * 4 + 2] = texel.b;
+      out.pixels[i * 4 + 3] = texel.a;
+    }
   }
-
-  for (int i = 0; i < size; i++) {
-    rgba_data[i * 4 + 0] = texels[i].r;
-    rgba_data[i * 4 + 1] = texels[i].g;
-    rgba_data[i * 4 + 2] = texels[i].b;
-    rgba_data[i * 4 + 3] = texels[i].a;
+  if (out.pixels) {
+    out.has_semi_transparency = HasSemiTransparency(
+        out.pixels, static_cast<size_t>(out.width) * out.height);
   }
-
-  return rgba_data;
+  return out;
 }
 
 static glm::mat4 ConvertMatrix(const aiMatrix4x4& from) {
@@ -175,6 +191,8 @@ static std::string RelativeTextureName(const std::string& raw) {
 }
 
 static void PreDecodeTextures(Model& model, const aiScene& scene);
+static AssetHandle LoadModelTexture(const Model& model, AssetLinks& links,
+                                    const ModelTexture& texture);
 static bool LoadTexture(Model& model, AssetLinks& links,
                         std::shared_ptr<Mesh> mesh, aiMaterial* mat,
                         aiTextureType type, const aiScene& scene);
@@ -190,7 +208,8 @@ static void LinkBones(Model& model);
 static void ExtractAnimations(Model& model, const aiScene& scene);
 
 std::unique_ptr<aiScene> LoadAssimpScene(const std::string& path,
-                                         bool convert_to_left_handed) {
+                                         bool convert_to_left_handed,
+                                         std::vector<std::string>* files) {
   LOG_INFO("Loading model: {}", path);
 
   std::string base_dir = path;
@@ -200,7 +219,8 @@ std::unique_ptr<aiScene> LoadAssimpScene(const std::string& path,
   }
 
   Assimp::Importer importer;
-  importer.SetIOHandler(new VfsAssimpIOSystem(Engine::vfs(), base_dir));
+  auto* io = new VfsAssimpIOSystem(Engine::vfs(), base_dir);
+  importer.SetIOHandler(io);  // which owns it from here on
   importer.SetPropertyInteger(AI_CONFIG_PP_SBP_REMOVE,
                               aiPrimitiveType_LINE | aiPrimitiveType_POINT);
   // Normalize FBX scale (Blender exports in cm, we use meters)
@@ -213,6 +233,9 @@ std::unique_ptr<aiScene> LoadAssimpScene(const std::string& path,
     flags |= aiProcess_ConvertToLeftHanded;
   }
   importer.ReadFile(path.c_str(), flags);
+  if (files) {
+    files->assign(io->Opened().begin(), io->Opened().end());
+  }
   aiScene* scene = importer.GetOrphanedScene();
 
   if (!scene || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) ||
@@ -227,218 +250,37 @@ std::unique_ptr<aiScene> LoadAssimpScene(const std::string& path,
   return std::unique_ptr<aiScene>(scene);
 }
 
-// Gathers the GPU uploads a loader makes on its thread into one submission,
-// through a command pool of the thread's own. Inside another upload on the
-// same thread it joins that one. Without a renderer, as in a headless run,
-// it does nothing: the loader then stops at the CPU side of the asset.
-// TOCHECK: every texture and model upload goes through this, and it has only
-// run headless, where it does nothing. Check a cold load with validation on.
-class ScopedAssetUpload {
- public:
-  ScopedAssetUpload() : renderer_(Engine::renderer()) {
-    if (!renderer_ || Renderer::HasThreadCommandPool()) {
-      return;
-    }
-    pool_ = renderer_->CreateTransientCommandPool();
-    Renderer::SetThreadCommandPool(pool_);
-    renderer_->BeginBatchUpload();
-  }
-
-  ~ScopedAssetUpload() { Submit(); }
-
-  ScopedAssetUpload(const ScopedAssetUpload&) = delete;
-  ScopedAssetUpload& operator=(const ScopedAssetUpload&) = delete;
-
-  // Sends what was gathered and waits for it. The destructor does the same.
-  void Submit() {
-    if (pool_ == VK_NULL_HANDLE) {
-      return;
-    }
-    renderer_->EndBatchUpload();
-    Renderer::SetThreadCommandPool(VK_NULL_HANDLE);
-    vkDestroyCommandPool(renderer_->GetLogicalDevice(), pool_, nullptr);
-    pool_ = VK_NULL_HANDLE;
-  }
-
- private:
-  std::shared_ptr<Renderer> renderer_;
-  VkCommandPool pool_ = VK_NULL_HANDLE;
-};
-
-bool LoadTextureAsset(AssetHandle handle) {
-  auto& asset_manager = Engine::asset_manager();
-  auto renderer = Engine::renderer();
-  auto vfs = Engine::vfs();
-
-  const AssetMetadata* meta = asset_manager.GetMetadata(handle);
-  if (!meta) {
-    return false;
-  }
-
-  meta->load_progress.store(0.1f);
-
-  std::string path = meta->virtual_source_path;
-  int w = 0;
-  int h = 0;
-  int channels = 0;
-  stbi_uc* pixels = nullptr;
-  bool free_pixels = true;
-
-  // Check for embedded texture fragment URI: "path/to/model.glb#texture_N"
-  size_t hash_pos = path.find('#');
-  if (hash_pos != std::string::npos) {
-    // First check the thread-local decoded cache (populated by model loader)
-    auto cache_it = tl_decoded_texture_cache.find(path);
-    if (cache_it != tl_decoded_texture_cache.end() && cache_it->second &&
-        cache_it->second->pixels) {
-      auto& decoded = cache_it->second;
-      w = decoded->width;
-      h = decoded->height;
-      pixels = decoded->pixels;
-      // Take ownership - null out source so DecodedTextureData destructor
-      // doesn't free it
-      decoded->pixels = nullptr;
-      tl_decoded_texture_cache.erase(cache_it);
-    } else {
-      // Cold reload path: re-import via Assimp and extract the texture
-      std::string model_path = path.substr(0, hash_pos);
-      std::string fragment = path.substr(hash_pos + 1);
-      int embedded_index = -1;
-      if (fragment.starts_with("texture_")) {
-        embedded_index = std::atoi(fragment.c_str() + 8);
-      }
-      if (embedded_index < 0) {
-        DCON_LOG_ERROR("LoadTextureAsset: invalid fragment URI: {}", path);
-        return false;
-      }
-
-      std::string base_dir = model_path;
-      size_t slash = base_dir.rfind('/');
-      if (slash != std::string::npos) {
-        base_dir = base_dir.substr(0, slash);
-      }
-
-      Assimp::Importer importer;
-      importer.SetIOHandler(new VfsAssimpIOSystem(vfs, base_dir));
-      importer.ReadFile(model_path.c_str(), aiProcess_Triangulate);
-      const aiScene* scene = importer.GetScene();
-      if (!scene || embedded_index >= static_cast<int>(scene->mNumTextures)) {
-        DCON_LOG_ERROR(
-            "LoadTextureAsset: failed to extract embedded texture {} "
-            "from {}",
-            embedded_index, model_path);
-        return false;
-      }
-
-      aiTexture* ai_tex = scene->mTextures[embedded_index];
-      if (ai_tex->mHeight == 0) {
-        pixels = stbi_load_from_memory(
-            reinterpret_cast<unsigned char*>(ai_tex->pcData), ai_tex->mWidth,
-            &w, &h, &channels, STBI_rgb_alpha);
-      } else {
-        w = ai_tex->mWidth;
-        h = ai_tex->mHeight;
-        pixels = ConvertBGRAtoRGBA(ai_tex->pcData, w, h);
-      }
-    }
-  } else {
-    // Standalone or external texture: load from VFS path
-    VfsFile file = vfs->Open(path);
-    if (!file) {
-      DCON_LOG_ERROR("LoadTextureAsset: file not found: {}", path);
-      return false;
-    }
-    pixels = stbi_load_from_memory(file.Data(), static_cast<int>(file.Size()),
-                                   &w, &h, &channels, STBI_rgb_alpha);
-  }
-
-  if (!pixels) {
-    DCON_LOG_ERROR("LoadTextureAsset: decode failed for {}", path);
-    return false;
-  }
-
-  // Scan for semi-transparent pixels (0 < alpha < 255)
-  bool has_semi_transparency = false;
-  int pixel_count = w * h;
-  for (int p = 0; p < pixel_count; p++) {
-    uint8_t a = pixels[p * 4 + 3];
-    if (a > 0 && a < 255) {
-      has_semi_transparency = true;
-      break;
+DecodedTextureData DecodeEmbeddedTexture(const std::string& path) {
+  // Loading the model has just decoded its textures.
+  auto cached = tl_decoded_texture_cache.find(path);
+  if (cached != tl_decoded_texture_cache.end()) {
+    std::shared_ptr<DecodedTextureData> decoded = std::move(cached->second);
+    tl_decoded_texture_cache.erase(cached);
+    if (decoded && decoded->pixels) {
+      return std::move(*decoded);
     }
   }
 
-  meta->load_progress.store(0.5f);
-
-  // Read asset properties (filtering, mipmaps, etc.)
-  const auto* tex_props = meta->GetProperties<TextureAssetProperties>();
-  TextureAssetProperties defaults;
-  const auto& ap = tex_props ? *tex_props : defaults;
-
-  if (!renderer) {
-    // Nothing draws headless. The texture still counts as loaded, with its
-    // size, so whatever waits on it or reads its size carries on.
-    auto texture = std::make_shared<Texture>(TextureTypeDiffuse, path);
-    texture->width_ = static_cast<uint32_t>(w);
-    texture->height_ = static_cast<uint32_t>(h);
-    texture->channels_ = 4;
-    texture->has_semi_transparency_ = has_semi_transparency;
-    if (free_pixels) {
-      stbi_image_free(pixels);
-    }
-    meta->load_progress.store(0.95f);
-    asset_manager.Store<Texture>(handle, texture);
-    return true;
+  // The texture alone is loaded again.
+  const size_t hash = path.find('#');
+  const std::string model_path = path.substr(0, hash);
+  const std::string fragment = path.substr(hash + 1);
+  constexpr std::string_view kPrefix = "texture_";
+  if (!fragment.starts_with(kPrefix)) {
+    DCON_LOG_ERROR("Not a texture inside a model: {}", path);
+    return {};
   }
-
-  ScopedAssetUpload upload;
-
-  TextureProps props;
-  props.width = w;
-  props.height = h;
-  props.image_format =
-      ap.IsSrgb() ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
-  props.generate_mipmaps = ap.generate_mipmaps;
-
-  VkFilter vk_filter = (ap.filter_mode == TextureFilterMode::Nearest)
-                           ? VK_FILTER_NEAREST
-                           : VK_FILTER_LINEAR;
-  VkSamplerAddressMode vk_wrap;
-  switch (ap.wrap_mode) {
-    case TextureWrapMode::Clamp:
-      vk_wrap = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-      break;
-    case TextureWrapMode::Mirror:
-      vk_wrap = VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
-      break;
-    default:
-      vk_wrap = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-      break;
+  const int index = std::atoi(fragment.c_str() + kPrefix.size());
+  Assimp::Importer importer;
+  importer.SetIOHandler(new VfsAssimpIOSystem(
+      Engine::vfs(), VirtualFileSystem::Parent(model_path)));
+  importer.ReadFile(model_path.c_str(), aiProcess_Triangulate);
+  const aiScene* scene = importer.GetScene();
+  if (!scene || index < 0 || index >= static_cast<int>(scene->mNumTextures)) {
+    DCON_LOG_ERROR("There is no texture {} in {}", index, model_path);
+    return {};
   }
-  SamplerProps sampler;
-  sampler.mag_filter = vk_filter;
-  sampler.min_filter = vk_filter;
-  sampler.address_mode = vk_wrap;
-
-  auto texture = renderer->CreateTexture(pixels, 4, props, sampler);
-  if (texture) {
-    texture->asset_handle_ = handle;
-    texture->has_semi_transparency_ = has_semi_transparency;
-  }
-
-  if (free_pixels) {
-    stbi_image_free(pixels);
-  }
-
-  upload.Submit();
-
-  if (!texture) {
-    return false;
-  }
-
-  meta->load_progress.store(0.95f);
-  asset_manager.Store<Texture>(handle, texture);
-  return true;
+  return DecodeTexture(*scene->mTextures[index]);
 }
 
 // Where the files made from a model go, without what tells them apart.
@@ -471,6 +313,10 @@ static AssetHandle LinkExtracted(
   return handle;
 }
 
+static std::string MaterialName(const std::string& name, size_t mesh_index) {
+  return name.empty() ? "Material_" + std::to_string(mesh_index) : name;
+}
+
 // Gives each mesh the material asset that stands for its material, which is
 // where edits are kept.
 static void LinkMaterials(Model& model, AssetLinks& links) {
@@ -480,8 +326,7 @@ static void LinkMaterials(Model& model, AssetLinks& links) {
     if (!mesh.mat) {
       continue;
     }
-    std::string name = mesh.mat->name.empty() ? "Material_" + std::to_string(i)
-                                              : mesh.mat->name;
+    std::string name = MaterialName(mesh.mat->name, i);
     std::string vfs_path = ExtractedPathBase(model) + name + ".wmat";
     bool created = false;
     AssetHandle handle = LinkExtracted(
@@ -591,208 +436,267 @@ bool AreModelLinksComplete(AssetHandle handle) {
   return true;
 }
 
-bool LoadModelAsset(AssetHandle handle) {
-  auto& asset_manager = Engine::asset_manager();
+// The cameras and lights in the file of a model.
+static void ImportCamerasAndLights(Model& model, const aiScene& scene) {
+  // FBX files store properties in scene units (often centimeters).
+  // aiProcess_GlobalScale scales geometry but not camera/light values,
+  // so we read the unit scale factor and apply it manually.
+  float unit_scale = 0.01f;  // default: assume FBX cm -> meters
+  if (scene.mMetaData) {
+    // UnitScaleFactor tells us how many cm one FBX unit is.
+    // e.g. 1.0 means 1 unit = 1 cm, 2.54 means 1 unit = 1 inch
+    float float_val = 0.0f;
+    double double_val = 0.0;
+    if (scene.mMetaData->Get("UnitScaleFactor", double_val) &&
+        double_val > 0.0) {
+      unit_scale = static_cast<float>(double_val) * 0.01f;
+    } else if (scene.mMetaData->Get("UnitScaleFactor", float_val) &&
+               float_val > 0.0f) {
+      unit_scale = float_val * 0.01f;
+    }
+  }
 
+  // Extract cameras from the scene
+  for (unsigned int i = 0; i < scene.mNumCameras; i++) {
+    const aiCamera* cam = scene.mCameras[i];
+    Model::ImportedCamera ic;
+    ic.node_name = cam->mName.C_Str();
+    ic.fov = glm::degrees(cam->mHorizontalFOV * 2.0f);
+    ic.near_plane = cam->mClipPlaneNear * unit_scale;
+    ic.far_plane = cam->mClipPlaneFar * unit_scale;
+    ic.aspect_ratio = cam->mAspect;
+    ic.look_at = {cam->mLookAt.x, cam->mLookAt.y, cam->mLookAt.z};
+    ic.up = {cam->mUp.x, cam->mUp.y, cam->mUp.z};
+    model.imported_cameras.push_back(ic);
+  }
+
+  // Extract lights from the scene
+  for (unsigned int i = 0; i < scene.mNumLights; i++) {
+    const aiLight* light = scene.mLights[i];
+    Model::ImportedLight il;
+    il.node_name = light->mName.C_Str();
+
+    // FBX light colors can be unnormalized (e.g. 1000).
+    // Normalize color to 0-1 and store intensity separately.
+    glm::vec3 raw_color = {light->mColorDiffuse.r, light->mColorDiffuse.g,
+                           light->mColorDiffuse.b};
+    float max_channel =
+        glm::max(raw_color.r, glm::max(raw_color.g, raw_color.b));
+    if (max_channel > 0.0f) {
+      il.color = raw_color / max_channel;
+    } else {
+      il.color = {1.0f, 1.0f, 1.0f};
+    }
+    // Store raw intensity but the engine's density is typically 0-10 range,
+    // so we don't pass the raw FBX value directly
+    il.intensity = glm::clamp(max_channel, 0.0f, 10.0f);
+
+    il.attenuation_constant = light->mAttenuationConstant;
+    il.attenuation_linear = light->mAttenuationLinear;
+    il.attenuation_quadratic = light->mAttenuationQuadratic;
+    // FBX often stores no meaningful attenuation. Use sensible defaults
+    // when both falloff terms are effectively zero.
+    if (il.attenuation_linear < 1e-6f && il.attenuation_quadratic < 1e-6f) {
+      il.attenuation_constant = 1.0f;
+      il.attenuation_linear = 0.09f;
+      il.attenuation_quadratic = 0.032f;
+    }
+
+    switch (light->mType) {
+      case aiLightSource_DIRECTIONAL:
+        il.type = Model::ImportedLight::Type::Directional;
+        break;
+      case aiLightSource_POINT:
+        il.type = Model::ImportedLight::Type::Point;
+        break;
+      case aiLightSource_SPOT:
+        il.type = Model::ImportedLight::Type::Spot;
+        il.inner_cone_angle = glm::degrees(light->mAngleInnerCone);
+        il.outer_cone_angle = glm::degrees(light->mAngleOuterCone);
+        break;
+      default:
+        il.type = Model::ImportedLight::Type::Point;
+        break;
+    }
+    model.imported_lights.push_back(il);
+  }
+}
+
+// Reads a model from its file, with the textures it uses. `files` are all the
+// files that took.
+static std::shared_ptr<Model> ImportModel(const std::string& path,
+                                          AssetLinks& links,
+                                          const AssetMetadata& meta,
+                                          std::vector<std::string>& files) {
+  PROFILE_ZONE_SCOPED();
+  std::unique_ptr<aiScene> scene = LoadAssimpScene(path, true, &files);
+  if (!scene) {
+    return nullptr;
+  }
+  meta.load_progress.store(0.2f);
+
+  auto model = std::make_shared<Model>();
+  model->model_path = path;
+  model->textures_path = VirtualFileSystem::Parent(path);
+
+  // Decodes all embedded textures in parallel. Results go into
+  // tl_decoded_texture_cache, where DecodeEmbeddedTexture takes them.
+  PreDecodeTextures(*model, *scene);
+  meta.load_progress.store(0.5f);
+
+  // Cache of aiMesh* -> mesh_index so identical submeshes referenced by
+  // multiple nodes share one wiesel::Mesh (and thus one vertex/index buffer).
+  // This is what lets the GPU instancer batch them at render time.
+  std::unordered_map<aiMesh*, int32_t> mesh_cache;
+  ProcessNode(*model, links, scene->mRootNode, *scene, model->meshes,
+              mesh_cache, -1);
+  tl_decoded_texture_cache.clear();
+
+  model->ComputeMeshNodeTransforms();
+  model->ComputeBounds();
+  ImportCamerasAndLights(*model, *scene);
+  model->node_hierarchy.IndexPlainNames();
+  LinkBones(*model);
+  ExtractAnimations(*model, *scene);
+  if (model->has_animations) {
+    UseBindPoseAsReference(*model);
+  }
+  return model;
+}
+
+// Whether every material and clip of a model has an asset. If not, only the
+// model file can tell what to make of it.
+static bool HasAllLinks(const Model& model, const AssetLinks& links) {
+  const AssetManager& manager = Engine::asset_manager();
+  for (const ModelTexture& texture : model.file_textures) {
+    // One that is not there has nothing to link. It was reported before.
+    if (texture.embedded &&
+        !links.Find(AssetLinks::Kind::kEmbedded, texture.name).IsValid()) {
+      return false;
+    }
+  }
+  for (size_t i = 0; i < model.meshes.size(); i++) {
+    if (!manager.HasAsset(links.Find(
+            AssetLinks::Kind::kMaterial,
+            MaterialName(model.meshes[i]->mat->name, i)))) {
+      return false;
+    }
+  }
+  for (size_t i = 0; i < model.animation_clips.size(); i++) {
+    if (!manager.HasAsset(
+            links.Find(AssetLinks::Kind::kClip,
+                       ClipName(model.animation_clips[i].name, i)))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// The model as it was stored in the bake cache, with its textures. Null when
+// it has to be imported.
+static std::shared_ptr<Model> LoadBakedModel(const AssetHandle& handle,
+                                             const BakeKey& key,
+                                             const std::string& path,
+                                             AssetLinks& links) {
+  std::optional<std::vector<uint8_t>> data = BakeCache::Load(handle, key);
+  std::shared_ptr<Model> model = data ? ParseModel(*data) : nullptr;
+  // An archive cannot get new links, and what it lacks is reported later on.
+  if (!model || (links.IsWritable() && !HasAllLinks(*model, links))) {
+    return nullptr;
+  }
+  model->model_path = path;
+  model->textures_path = VirtualFileSystem::Parent(path);
+  for (const std::shared_ptr<Mesh>& mesh : model->meshes) {
+    mesh->model_path = path;
+  }
+  for (const ModelTexture& texture : model->file_textures) {
+    LoadModelTexture(*model, links, texture);
+  }
+  return model;
+}
+
+std::optional<BakeKey> ModelBakeKey(const AssetMetadata& meta) {
+  const auto* own = meta.GetProperties<ModelAssetProperties>();
+  const ModelAssetProperties properties = own ? *own : ModelAssetProperties{};
+  if (!properties.bake) {
+    return std::nullopt;
+  }
+  return BakeKey{kModelBakeVersion, 0};
+}
+
+bool IsModelBaked(const AssetHandle& handle) {
+  const AssetMetadata* meta = Engine::asset_manager().GetMetadata(handle);
+  const std::optional<BakeKey> key =
+      meta ? ModelBakeKey(*meta) : std::nullopt;
+  if (!key) {
+    return false;
+  }
+  const std::optional<std::vector<uint8_t>> data =
+      BakeCache::Load(handle, *key);
+  const std::shared_ptr<Model> model = data ? ParseModel(*data) : nullptr;
+  return model &&
+         HasAllLinks(*model, AssetLinks::Read(meta->virtual_source_path));
+}
+
+bool LoadModelAsset(AssetHandle handle) {
+  PROFILE_ZONE_SCOPED();
+  AssetManager& asset_manager = Engine::asset_manager();
   const AssetMetadata* meta = asset_manager.GetMetadata(handle);
   if (!meta) {
     DCON_LOG_ERROR("LoadModel: invalid handle");
     return false;
   }
+  using Clock = std::chrono::steady_clock;
+  const Clock::time_point start = Clock::now();
+  const std::string path = meta->virtual_source_path;
+  const std::optional<BakeKey> key = ModelBakeKey(*meta);
+  AssetLinks links = AssetLinks::Read(path);
 
-  std::string path = meta->virtual_source_path;
-  std::string textures_dir = path;
-  size_t last_slash = textures_dir.rfind('/');
-  if (last_slash != std::string::npos) {
-    textures_dir = textures_dir.substr(0, last_slash);
+  // Textures, vertex and index buffers all go up in one submission.
+  ScopedAssetUpload upload;
+  std::shared_ptr<Model> model;
+  if (key) {
+    model = LoadBakedModel(handle, *key, path, links);
   }
-
-  {
-    using Clock = std::chrono::high_resolution_clock;
-    auto t0 = Clock::now();
-
-    auto assimp_scene = LoadAssimpScene(path);
-    meta->load_progress.store(0.2f);
-
-    auto t1 = Clock::now();
-    LOG_INFO("Model import (Assimp): {:.1f}s",
-             std::chrono::duration<double>(t1 - t0).count());
-
-    if (!assimp_scene) {
+  const bool was_baked = model != nullptr;
+  if (!model) {
+    std::vector<std::string> files;
+    model = ImportModel(path, links, *meta, files);
+    if (!model) {
       asset_manager.SetLoadState(handle, AssetLoadState::Loading,
                                  AssetLoadState::Failed);
       return false;
     }
-
-    // Textures, vertex and index buffers all go up in one submission.
-    ScopedAssetUpload upload;
-
-    std::shared_ptr<Model> model = std::make_shared<Model>();
-    model->model_path = path;
-    model->textures_path = textures_dir;
-    model->meshes.clear();
-    model->node_hierarchy.nodes.clear();
-    model->node_hierarchy.node_name_to_index.clear();
-
-    // Pre-decode all embedded textures in parallel (CPU-bound stbi_load).
-    // Results go into tl_decoded_texture_cache, consumed by LoadTextureAsset.
-    auto t_predecode = Clock::now();
-    PreDecodeTextures(*model, *assimp_scene);
-    auto t_predecode_end = Clock::now();
-    LOG_INFO(
-        "Parallel texture decode: {:.1f}s ({} textures)",
-        std::chrono::duration<double>(t_predecode_end - t_predecode).count(),
-        tl_decoded_texture_cache.size());
-    meta->load_progress.store(0.5f);
-
-    auto t2 = Clock::now();
-    // Cache of aiMesh* -> mesh_index so identical submeshes referenced by
-    // multiple nodes share one wiesel::Mesh (and thus one vertex/index buffer).
-    // This is what lets the GPU instancer batch them at render time.
-    std::unordered_map<aiMesh*, int32_t> mesh_cache;
-    AssetLinks links = AssetLinks::Read(path);
-    ProcessNode(*model, links, assimp_scene->mRootNode, *assimp_scene,
-                model->meshes, mesh_cache, -1);
-    auto t3 = Clock::now();
-    LOG_INFO("ProcessNode (meshes + textures): {:.1f}s",
-             std::chrono::duration<double>(t3 - t2).count());
-    meta->load_progress.store(0.8f);
-
-    model->ComputeMeshNodeTransforms();
-    model->ComputeBounds();
-
-    // FBX files store properties in scene units (often centimeters).
-    // aiProcess_GlobalScale scales geometry but not camera/light values,
-    // so we read the unit scale factor and apply it manually.
-    float unit_scale = 0.01f;  // default: assume FBX cm -> meters
-    if (assimp_scene->mMetaData) {
-      // UnitScaleFactor tells us how many cm one FBX unit is.
-      // e.g. 1.0 means 1 unit = 1 cm, 2.54 means 1 unit = 1 inch
-      float float_val = 0.0f;
-      double double_val = 0.0;
-      if (assimp_scene->mMetaData->Get("UnitScaleFactor", double_val) &&
-          double_val > 0.0) {
-        unit_scale = static_cast<float>(double_val) * 0.01f;
-      } else if (assimp_scene->mMetaData->Get("UnitScaleFactor", float_val) &&
-                 float_val > 0.0f) {
-        unit_scale = float_val * 0.01f;
-      }
+    if (key) {
+      BakeCache::Store(handle, *key, files, SerializeModel(*model));
     }
-
-    // Extract cameras from the scene
-    for (unsigned int i = 0; i < assimp_scene->mNumCameras; i++) {
-      const aiCamera* cam = assimp_scene->mCameras[i];
-      Model::ImportedCamera ic;
-      ic.node_name = cam->mName.C_Str();
-      ic.fov = glm::degrees(cam->mHorizontalFOV * 2.0f);
-      ic.near_plane = cam->mClipPlaneNear * unit_scale;
-      ic.far_plane = cam->mClipPlaneFar * unit_scale;
-      ic.aspect_ratio = cam->mAspect;
-      ic.look_at = {cam->mLookAt.x, cam->mLookAt.y, cam->mLookAt.z};
-      ic.up = {cam->mUp.x, cam->mUp.y, cam->mUp.z};
-      model->imported_cameras.push_back(ic);
-    }
-
-    // Extract lights from the scene
-    for (unsigned int i = 0; i < assimp_scene->mNumLights; i++) {
-      const aiLight* light = assimp_scene->mLights[i];
-      Model::ImportedLight il;
-      il.node_name = light->mName.C_Str();
-
-      // FBX light colors can be unnormalized (e.g. 1000).
-      // Normalize color to 0-1 and store intensity separately.
-      glm::vec3 raw_color = {light->mColorDiffuse.r, light->mColorDiffuse.g,
-                             light->mColorDiffuse.b};
-      float max_channel =
-          glm::max(raw_color.r, glm::max(raw_color.g, raw_color.b));
-      if (max_channel > 0.0f) {
-        il.color = raw_color / max_channel;
-      } else {
-        il.color = {1.0f, 1.0f, 1.0f};
-      }
-      // Store raw intensity but the engine's density is typically 0-10 range,
-      // so we don't pass the raw FBX value directly
-      il.intensity = glm::clamp(max_channel, 0.0f, 10.0f);
-
-      il.attenuation_constant = light->mAttenuationConstant;
-      il.attenuation_linear = light->mAttenuationLinear;
-      il.attenuation_quadratic = light->mAttenuationQuadratic;
-      // FBX often stores no meaningful attenuation. Use sensible defaults
-      // when both falloff terms are effectively zero.
-      if (il.attenuation_linear < 1e-6f && il.attenuation_quadratic < 1e-6f) {
-        il.attenuation_constant = 1.0f;
-        il.attenuation_linear = 0.09f;
-        il.attenuation_quadratic = 0.032f;
-      }
-
-      switch (light->mType) {
-        case aiLightSource_DIRECTIONAL:
-          il.type = Model::ImportedLight::Type::Directional;
-          break;
-        case aiLightSource_POINT:
-          il.type = Model::ImportedLight::Type::Point;
-          break;
-        case aiLightSource_SPOT:
-          il.type = Model::ImportedLight::Type::Spot;
-          il.inner_cone_angle = glm::degrees(light->mAngleInnerCone);
-          il.outer_cone_angle = glm::degrees(light->mAngleOuterCone);
-          break;
-        default:
-          il.type = Model::ImportedLight::Type::Point;
-          break;
-      }
-      model->imported_lights.push_back(il);
-    }
-
-    tl_decoded_texture_cache.clear();
-
-    model->node_hierarchy.IndexPlainNames();
-    LinkBones(*model);
-    ExtractAnimations(*model, *assimp_scene);
-    if (model->has_animations) {
-      UseBindPoseAsReference(*model);
-    }
-    uint64_t vertices = 0;
-    for (const std::shared_ptr<Mesh>& item : model->meshes) {
-      item->Allocate();
-      vertices += item->vertices.size();
-    }
-    auto t4 = Clock::now();
-    LOG_INFO("Mesh allocation: {:.1f}s",
-             std::chrono::duration<double>(t4 - t3).count());
-
-    upload.Submit();
-
-    auto t5 = Clock::now();
-    LOG_INFO("Batch GPU upload: {:.1f}s",
-             std::chrono::duration<double>(t5 - t4).count());
-    meta->load_progress.store(0.95f);
-
-    LOG_INFO("Loaded {} meshes!", model->meshes.size());
-    LOG_INFO("Loaded {} vertices!", vertices);
-    if (model->has_skeleton) {
-      LOG_INFO("Loaded {} bones!", model->skeleton.bones.size());
-    }
-    if (model->has_animations) {
-      LOG_INFO("Loaded {} animation clips!", model->animation_clips.size());
-      for (const auto& clip : model->animation_clips) {
-        LOG_INFO("  Clip '{}': {:.1f} ticks, {:.0f} tps, {} channels",
-                 clip.name, clip.duration, clip.ticks_per_second,
-                 clip.channels.size());
-      }
-    }
-
-    // Creating assets tells the editor about them, so on the main thread.
-    Engine::app().SubmitToMainThread([model, handle, links]() mutable {
-      AssetManager& mgr = Engine::asset_manager();
-      LinkMaterials(*model, links);
-      LinkClips(*model, links);
-      links.Save(model->model_path, handle);
-
-      mgr.SetLoadState(handle, AssetLoadState::Loading, AssetLoadState::Loaded);
-      mgr.Store(handle, model);
-    });
   }
+  meta->load_progress.store(0.8f);
+
+  uint64_t vertices = 0;
+  for (const std::shared_ptr<Mesh>& mesh : model->meshes) {
+    mesh->Allocate();
+    vertices += mesh->vertices.size();
+  }
+  upload.Submit();
+  meta->load_progress.store(0.95f);
+  LOG_INFO(
+      "{} {} in {:.0f} ms: {} meshes, {} vertices, {} bones, {} clips",
+      was_baked ? "Loaded" : "Imported", path,
+      std::chrono::duration<double, std::milli>(Clock::now() - start).count(),
+      model->meshes.size(), vertices, model->skeleton.bones.size(),
+      model->animation_clips.size());
+
+  // Creating assets tells the editor about them, so on the main thread.
+  Engine::app().SubmitToMainThread([model, handle, links]() mutable {
+    AssetManager& mgr = Engine::asset_manager();
+    LinkMaterials(*model, links);
+    LinkClips(*model, links);
+    links.Save(model->model_path, handle);
+
+    mgr.SetLoadState(handle, AssetLoadState::Loading, AssetLoadState::Loaded);
+    mgr.Store(handle, model);
+  });
   return true;
 }
 
@@ -841,41 +745,8 @@ static void PreDecodeTextures(Model& model, const aiScene& scene) {
         std::launch::async,
         [task]()
             -> std::pair<std::string, std::shared_ptr<DecodedTextureData>> {
-          auto decoded = std::make_shared<DecodedTextureData>();
-          if (task.tex->mHeight == 0) {
-            decoded->pixels = stbi_load_from_memory(
-                reinterpret_cast<unsigned char*>(task.tex->pcData),
-                task.tex->mWidth, &decoded->width, &decoded->height,
-                &decoded->channels, STBI_rgb_alpha);
-          } else {
-            decoded->width = task.tex->mWidth;
-            decoded->height = task.tex->mHeight;
-            decoded->channels = 4;
-            int size = decoded->width * decoded->height;
-            decoded->pixels = static_cast<stbi_uc*>(malloc(size * 4));
-            if (!decoded->pixels) {
-              return {task.key, nullptr};
-            }
-            aiTexel* texels = task.tex->pcData;
-            for (int i = 0; i < size; i++) {
-              decoded->pixels[i * 4 + 0] = texels[i].r;
-              decoded->pixels[i * 4 + 1] = texels[i].g;
-              decoded->pixels[i * 4 + 2] = texels[i].b;
-              decoded->pixels[i * 4 + 3] = texels[i].a;
-            }
-          }
-          if (!decoded->pixels) {
-            return {task.key, nullptr};
-          }
-          int pixel_count = decoded->width * decoded->height;
-          for (int p = 0; p < pixel_count; p++) {
-            uint8_t a = decoded->pixels[p * 4 + 3];
-            if (a > 0 && a < 255) {
-              decoded->has_semi_transparency = true;
-              break;
-            }
-          }
-          return {task.key, decoded};
+          return {task.key, std::make_shared<DecodedTextureData>(
+                                DecodeTexture(*task.tex))};
         }));
   }
 
@@ -932,11 +803,40 @@ static AssetHandle LinkTexture(const Model& model, AssetLinks& links,
   return handle;
 }
 
+// Links a texture of a model and loads it.
+static AssetHandle LoadModelTexture(const Model& model, AssetLinks& links,
+                                    const ModelTexture& texture) {
+  AssetManager& asset_manager = Engine::asset_manager();
+  const AssetLinks::Kind kind = texture.embedded ? AssetLinks::Kind::kEmbedded
+                                                 : AssetLinks::Kind::kTexture;
+  bool is_new = false;
+  AssetHandle handle = LinkTexture(model, links, kind, texture.name, is_new);
+  if (!handle.IsValid()) {
+    return handle;
+  }
+  // The model knows what the texture is for, so it beats the guess from the
+  // file name. But only on first import, or importing the model again would
+  // discard whatever the user set in the inspector.
+  if (is_new) {
+    auto* meta =
+        const_cast<AssetMetadata*>(asset_manager.GetMetadata(handle));
+    if (meta) {
+      auto& props = meta->GetOrCreateProperties<TextureAssetProperties>();
+      props.asset_type = texture.is_color ? TextureAssetType::Default
+                                          : TextureAssetType::NormalMap;
+      props.color_space = texture.is_color ? TextureColorSpace::Srgb
+                                           : TextureColorSpace::Linear;
+    }
+  }
+  if (asset_manager.GetLoadState(handle) != AssetLoadState::Loaded) {
+    asset_manager.LoadSync(handle);
+  }
+  return handle;
+}
+
 static bool LoadTexture(Model& model, AssetLinks& links,
                         std::shared_ptr<Mesh> mesh, aiMaterial* mat,
                         aiTextureType type, const aiScene& scene) {
-  auto& asset_manager = Engine::asset_manager();
-
   size_t count = mat->GetTextureCount(type);
   if (count > 1) {
     LOG_WARN("Mesh has more than one texture for type {}",
@@ -953,48 +853,28 @@ static bool LoadTexture(Model& model, AssetLinks& links,
       continue;
     }
 
-    AssetLinks::Kind kind = AssetLinks::Kind::kTexture;
-    std::string texture_name;
+    ModelTexture texture;
+    texture.is_color =
+        tex_type == TextureTypeDiffuse || tex_type == TextureTypeBaseColor;
     if (s[0] == '*') {
       int tex_index = std::atoi(s.c_str() + 1);
       if (tex_index < 0 || tex_index >= static_cast<int>(scene.mNumTextures)) {
         continue;
       }
-      kind = AssetLinks::Kind::kEmbedded;
-      texture_name = "texture_" + std::to_string(tex_index);
+      texture.embedded = true;
+      texture.name = "texture_" + std::to_string(tex_index);
     } else {
-      texture_name = RelativeTextureName(s);
+      texture.name = RelativeTextureName(s);
+    }
+    if (std::ranges::find(model.file_textures, texture) ==
+        model.file_textures.end()) {
+      model.file_textures.push_back(texture);
     }
 
-    bool is_new = false;
-    AssetHandle tex_handle =
-        LinkTexture(model, links, kind, texture_name, is_new);
+    AssetHandle tex_handle = LoadModelTexture(model, links, texture);
     if (!tex_handle.IsValid()) {
       continue;
     }
-
-    // Assimp knows the texture's actual semantic, so it beats the filename
-    // guess - but only on first import, or re-importing the model would
-    // discard whatever the user set in the inspector.
-    if (is_new) {
-      auto* meta =
-          const_cast<AssetMetadata*>(asset_manager.GetMetadata(tex_handle));
-      if (meta) {
-        bool is_color =
-            tex_type == TextureTypeDiffuse || tex_type == TextureTypeBaseColor;
-        auto& props = meta->GetOrCreateProperties<TextureAssetProperties>();
-        props.asset_type =
-            is_color ? TextureAssetType::Default : TextureAssetType::NormalMap;
-        props.color_space = is_color ? TextureColorSpace::Srgb
-                                     : TextureColorSpace::Linear;
-      }
-    }
-
-    // Load texture through the unified texture loader
-    if (asset_manager.GetLoadState(tex_handle) != AssetLoadState::Loaded) {
-      asset_manager.LoadSync(tex_handle);
-    }
-
     Material::Set(mesh->mat, tex_handle, tex_type);
     return true;
   }

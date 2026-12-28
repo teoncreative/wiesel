@@ -65,3 +65,9 @@
 [submodule "vendor/zmustr"]
 	path = vendor/zmustr
 	url = git@github.com:teoncreative/zmustr.git
+[submodule "vendor/meshoptimizer"]
+	path = vendor/meshoptimizer
+	url = git@github.com:zeux/meshoptimizer.git
+[submodule "vendor/bc7enc_rdo"]
+	path = vendor/bc7enc_rdo
+	url = git@github.com:richgel999/bc7enc_rdo.git

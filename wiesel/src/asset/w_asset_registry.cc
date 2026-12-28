@@ -16,6 +16,7 @@
 #include "animation/w_animation_controller_serializer.h"
 #include "asset/w_asset_properties.h"
 #include "asset/w_model_loader.h"
+#include "asset/w_texture_loader.h"
 #include "cursor/w_cursor.h"
 #include "particles/w_particle_effect.h"
 #include "particles/w_particle_serializer.h"
@@ -380,6 +381,8 @@ static nlohmann::json SerializeTextureProperties(const void* p) {
   j["filter_mode"] = static_cast<int>(props->filter_mode);
   j["wrap_mode"] = static_cast<int>(props->wrap_mode);
   j["generate_mipmaps"] = props->generate_mipmaps;
+  j["bake"] = props->bake;
+  j["compression"] = static_cast<int>(props->compression);
   if (props->slice_border.x != 0 || props->slice_border.y != 0 ||
       props->slice_border.z != 0 || props->slice_border.w != 0) {
     j["slice_border"] = {props->slice_border.x, props->slice_border.y,
@@ -409,11 +412,28 @@ static std::shared_ptr<void> DeserializeTextureProperties(
   if (j.contains("generate_mipmaps")) {
     props->generate_mipmaps = j["generate_mipmaps"].get<bool>();
   }
+  props->bake = j.value("bake", true);
+  props->compression =
+      static_cast<TextureCompression>(j.value("compression", 0));
   if (j.contains("slice_border") && j["slice_border"].is_array() &&
       j["slice_border"].size() >= 4) {
     props->slice_border = {j["slice_border"][0], j["slice_border"][1],
                            j["slice_border"][2], j["slice_border"][3]};
   }
+  return props;
+}
+
+// --- Model property helpers ---
+
+static nlohmann::json SerializeModelProperties(const void* p) {
+  auto* props = static_cast<const ModelAssetProperties*>(p);
+  return {{"bake", props->bake}};
+}
+
+static std::shared_ptr<void> DeserializeModelProperties(
+    const nlohmann::json& j) {
+  auto props = std::make_shared<ModelAssetProperties>();
+  props->bake = j.value("bake", true);
   return props;
 }
 
@@ -510,6 +530,11 @@ void InitializeAssetRegistry() {
       {
           .Load = [](AssetHandle handle) { return LoadModelAsset(handle); },
           .Unload = nullptr,
+          .CreateProperties = []() -> std::shared_ptr<void> {
+            return std::make_shared<ModelAssetProperties>();
+          },
+          .SerializeProperties = SerializeModelProperties,
+          .DeserializeProperties = DeserializeModelProperties,
       });
 
   // --- Material ---

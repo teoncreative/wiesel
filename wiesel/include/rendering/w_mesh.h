@@ -15,7 +15,6 @@
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
 
-#include <stb_image.h>
 #include <assimp/Importer.hpp>
 
 #include "animation/w_animation.h"
@@ -55,47 +54,13 @@ struct Mesh {
   bool allocated_;
 };
 
-// Pre-decoded texture data for parallel loading
-struct DecodedTextureData {
-  stbi_uc* pixels = nullptr;
-  int width = 0;
-  int height = 0;
-  int channels = 0;
+// A texture the file of a model asks for.
+struct ModelTexture {
+  std::string name;  // as in its AssetLinks
+  bool embedded = false;
+  bool is_color = false;
 
-  bool has_semi_transparency = false;
-
-  ~DecodedTextureData() {
-    if (pixels) {
-      stbi_image_free(pixels);
-    }
-  }
-
-  DecodedTextureData() = default;
-
-  DecodedTextureData(DecodedTextureData&& o) noexcept
-      : pixels(o.pixels),
-        width(o.width),
-        height(o.height),
-        channels(o.channels),
-        has_semi_transparency(o.has_semi_transparency) {
-    o.pixels = nullptr;
-  }
-
-  DecodedTextureData& operator=(DecodedTextureData&& o) noexcept {
-    if (pixels) {
-      stbi_image_free(pixels);
-    }
-    pixels = o.pixels;
-    width = o.width;
-    height = o.height;
-    channels = o.channels;
-    has_semi_transparency = o.has_semi_transparency;
-    o.pixels = nullptr;
-    return *this;
-  }
-
-  DecodedTextureData(const DecodedTextureData&) = delete;
-  DecodedTextureData& operator=(const DecodedTextureData&) = delete;
+  bool operator==(const ModelTexture&) const = default;
 };
 
 struct Model {
@@ -105,6 +70,7 @@ struct Model {
   std::vector<std::shared_ptr<Mesh>> meshes;
   std::string model_path;
   std::string textures_path;
+  std::vector<ModelTexture> file_textures;
 
   // Pre-computed world transform per mesh (from node hierarchy)
   // Used for static models to position each mesh correctly

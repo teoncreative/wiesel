@@ -8,6 +8,7 @@
 //        http://www.apache.org/licenses/LICENSE-2.0
 //
 
+#include "asset/w_asset_baker.h"
 #include "game/w_game_application.h"
 #include "layer/w_layerscene.h"
 #include "util/w_command.h"
@@ -44,6 +45,10 @@ class RuntimeApplication : public GameApplication {
 
     if (!LoadGame(game_info_path, props.app_assets_path)) {
       LOG_ERROR("Failed to load game from: {}", game_info_path.string());
+    }
+    if (props.bake) {
+      BakeAllAssets();
+      Close();
     }
   }
 };

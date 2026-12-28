@@ -10,11 +10,11 @@
 
 #include "cursor/w_cursor.h"
 
-#include <stb_image.h>
 #include <algorithm>
 #include <cstring>
 
 #include "asset/w_asset_manager.h"
+#include "asset/w_image_file.h"
 #include "rendering/w_sprite_asset.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
@@ -61,20 +61,13 @@ static void LoadFramePixels(CursorFrame& frame) {
     return;
   }
 
-  VfsFile file = Engine::vfs()->Open(image_vfs_path);
-  if (!file) {
+  const DecodedTextureData image = ReadImageFile(image_vfs_path);
+  if (!image) {
     return;
   }
-
-  int w = 0;
-  int h = 0;
-  int channels = 0;
-  stbi_uc* px =
-      stbi_load_from_memory(file.Data(), static_cast<int>(file.Size()), &w, &h,
-                            &channels, STBI_rgb_alpha);
-  if (!px) {
-    return;
-  }
+  const stbi_uc* px = image.pixels;
+  const int w = image.width;
+  const int h = image.height;
 
   if (crop.z > 0 && crop.w > 0) {
     int cx = std::clamp(crop.x, 0, w);
@@ -94,7 +87,6 @@ static void LoadFramePixels(CursorFrame& frame) {
     frame.pixel_width = w;
     frame.pixel_height = h;
   }
-  stbi_image_free(px);
 }
 
 void CursorManager::SetCursorSet(AssetHandle handle) {

@@ -34,6 +34,14 @@ enum class TextureColorSpace : uint8_t {
   Linear = 2,  // VK_FORMAT_R8G8B8A8_UNORM
 };
 
+// Whether a baked texture is stored as BC7: a quarter of the memory, and tiny
+// errors in smooth gradients.
+enum class TextureCompression : uint8_t {
+  Auto = 0,  // unless it is a sprite, filtered as Nearest or very small
+  Off = 1,
+  On = 2,
+};
+
 // Resolves TextureColorSpace::Auto against the asset type: only Default
 // textures carry color data, everything else holds raw linear values.
 inline bool IsSrgbColorSpace(TextureColorSpace color_space,
@@ -50,9 +58,21 @@ struct TextureAssetProperties {
   TextureFilterMode filter_mode = TextureFilterMode::Linear;
   TextureWrapMode wrap_mode = TextureWrapMode::Repeat;
   bool generate_mipmaps = true;
+  // Keep the finished picture in the bake cache and in an exported game,
+  // instead of making it from the file on every launch.
+  bool bake = true;
+  TextureCompression compression = TextureCompression::Auto;
   glm::vec4 slice_border = {0, 0, 0, 0};  // 9-slice (L,T,R,B) in pixels
 
   bool IsSrgb() const { return IsSrgbColorSpace(color_space, asset_type); }
+};
+
+// --- Model asset properties ---
+
+struct ModelAssetProperties {
+  // Keep the imported model in the bake cache and in an exported game, instead
+  // of importing the file on every launch.
+  bool bake = true;
 };
 
 // --- Font asset properties ---

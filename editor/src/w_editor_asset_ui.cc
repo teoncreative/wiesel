@@ -249,11 +249,41 @@ static bool RenderTextureProperties(void* p) {
 
   changed |= ImGui::Checkbox("Generate Mipmaps", &props->generate_mipmaps);
 
+  ImGui::SeparatorText("Baking");
+  changed |= ImGui::Checkbox("Bake", &props->bake);
+  ImGui::SetItemTooltip(
+      "Keep the finished picture in the cache and in an exported game, "
+      "instead of making it from the file on every launch.");
+  if (props->bake) {
+    const char* compressions[] = {"Auto", "Off", "On"};
+    int compression = static_cast<int>(props->compression);
+    if (ImGui::Combo(PrefixLabel("Compression").c_str(), &compression,
+                     compressions, IM_ARRAYSIZE(compressions))) {
+      props->compression = static_cast<TextureCompression>(compression);
+      changed = true;
+    }
+    ImGui::SetItemTooltip(
+        "A quarter of the video memory, with tiny errors in smooth gradients. "
+        "Auto leaves out sprites, textures filtered as Nearest and very small "
+        "ones.");
+  }
+
   ImGui::SeparatorText("9-Slice");
   changed |= ImGui::DragFloat4(PrefixLabel("Border (L,T,R,B)").c_str(),
                                reinterpret_cast<float*>(&props->slice_border),
                                1.0f, 0.0f, 500.0f);
 
+  return changed;
+}
+
+// ---- Built-in renderers: model import properties ----
+
+static bool RenderModelProperties(void* p) {
+  auto* props = static_cast<ModelAssetProperties*>(p);
+  bool changed = ImGui::Checkbox("Bake", &props->bake);
+  ImGui::SetItemTooltip(
+      "Keep the imported model in the cache and in an exported game, instead "
+      "of importing the file on every launch.");
   return changed;
 }
 
@@ -955,6 +985,8 @@ static bool RenderMeshColliderAsset(AssetHandle handle) {
 void InstallEditorAssetUI() {
   AssetUiRegistry::SetRenderProperties(AssetType::Texture,
                                        RenderTextureProperties);
+  AssetUiRegistry::SetRenderProperties(AssetType::Model,
+                                       RenderModelProperties);
   AssetUiRegistry::SetRenderProperties(AssetType::Font, RenderFontProperties);
   AssetUiRegistry::SetRenderProperties(AssetType::UIDocument,
                                        RenderUIDocumentProperties);

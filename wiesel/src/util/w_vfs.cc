@@ -10,6 +10,7 @@
 
 #include "util/w_vfs.h"
 
+#include <chrono>
 #include <ranges>
 #include <set>
 
@@ -576,6 +577,40 @@ bool VirtualFileSystem::WriteFile(const std::string& vfs_path,
   return out.good();
 }
 
+bool VirtualFileSystem::WriteFileAtOnce(const std::string& vfs_path,
+                                        const void* data, size_t size) {
+  auto physical = ResolvePhysicalPath(vfs_path);
+  if (!physical) {
+    return false;
+  }
+  std::error_code ec;
+  std::filesystem::create_directories(physical->parent_path(), ec);
+  // A name of its own for every writer. The address differs between threads,
+  // the time between processes.
+  std::filesystem::path temp = *physical;
+  temp += "." +
+          std::to_string(
+              std::chrono::steady_clock::now().time_since_epoch().count()) +
+          "." + std::to_string(reinterpret_cast<uintptr_t>(&temp)) + ".tmp";
+  {
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out.write(static_cast<const char*>(data),
+              static_cast<std::streamsize>(size));
+    out.flush();
+    if (!out.good()) {
+      out.close();
+      std::filesystem::remove(temp, ec);
+      return false;
+    }
+  }
+  std::filesystem::rename(temp, *physical, ec);
+  if (ec) {
+    std::filesystem::remove(temp, ec);
+    return false;
+  }
+  return true;
+}
+
 bool VirtualFileSystem::IsUserPath(const std::string& vfs_path) {
   std::string normalized = NormalizePath(vfs_path);
   std::string_view rest = normalized;
@@ -603,30 +638,7 @@ bool VirtualFileSystem::WriteUserFile(const std::string& vfs_path,
              vfs_path);
     return false;
   }
-  auto physical = ResolvePhysicalPath(normalized);
-  if (!physical) {
-    return false;
-  }
-  std::error_code ec;
-  std::filesystem::create_directories(physical->parent_path(), ec);
-  std::filesystem::path temp = *physical;
-  temp += ".tmp";
-  {
-    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-    out << content;
-    out.flush();
-    if (!out.good()) {
-      out.close();
-      std::filesystem::remove(temp, ec);
-      return false;
-    }
-  }
-  std::filesystem::rename(temp, *physical, ec);
-  if (ec) {
-    std::filesystem::remove(temp, ec);
-    return false;
-  }
-  return true;
+  return WriteFileAtOnce(normalized, content.data(), content.size());
 }
 
 bool VirtualFileSystem::DeleteUserFile(const std::string& vfs_path) {

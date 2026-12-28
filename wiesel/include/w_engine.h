@@ -57,6 +57,9 @@ struct EngineProperties {
   // Scripts, physics, audio and networking all still run.
   bool headless = false;
 
+  // Runtime. Bake every asset of the game and quit, without a window.
+  bool bake = false;
+
   // Headless only. Quit after this many frames; zero runs until something
   // calls Application::Close(). A test harness sets this so a hang shows up
   // as a wrong result rather than as a job that never returns.

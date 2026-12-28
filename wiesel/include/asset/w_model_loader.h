@@ -12,25 +12,41 @@
 #pragma once
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "asset/w_asset_handle.h"
+#include "asset/w_bake_cache.h"
+#include "asset/w_image_file.h"
 
 struct aiScene;
 
 namespace wiesel {
 
+struct AssetMetadata;
+
 // Load a model asset (Assimp import, mesh GPU upload, child texture loading).
 bool LoadModelAsset(AssetHandle handle);
+
+// What the baked form of a model depends on besides its files. Nothing for one
+// that is not to be baked.
+std::optional<BakeKey> ModelBakeKey(const AssetMetadata& meta);
+
+// Whether the bake cache has all of a model, and everything it uses is linked,
+// so loading it does not touch the model file.
+bool IsModelBaked(const AssetHandle& handle);
 
 // Whether every texture, material and clip in the file of a model has its
 // handle in the .meta. Loading the model from a folder adds the missing ones.
 bool AreModelLinksComplete(AssetHandle handle);
 
-// Load a texture asset (standalone, external, or embedded via fragment URI).
-bool LoadTextureAsset(AssetHandle handle);
+// The pixels of a texture inside a model file, "app://hero.glb#texture_0".
+DecodedTextureData DecodeEmbeddedTexture(const std::string& path);
 
-// Import an Assimp scene from a VFS path.
-std::unique_ptr<aiScene> LoadAssimpScene(const std::string& path,
-                                         bool convert_to_left_handed = true);
+// Import an Assimp scene from a VFS path. `files` gets every file that was
+// read for it.
+std::unique_ptr<aiScene> LoadAssimpScene(
+    const std::string& path, bool convert_to_left_handed = true,
+    std::vector<std::string>* files = nullptr);
 
 }  // namespace wiesel

@@ -168,8 +168,8 @@ void Scene::EnsureDefaultSkybox() {
   if (!renderer) {
     return;
   }
-  auto tex = renderer->CreateCubemapTextureFromSingle(
-      "engine://textures/default_skybox.png", {}, {});
+  auto tex =
+      renderer->CreateCubemapTextureFromSingle(kDefaultSkyboxFile, {}, {});
   if (tex) {
     default_skybox_ = std::make_shared<Skybox>(tex);
   }

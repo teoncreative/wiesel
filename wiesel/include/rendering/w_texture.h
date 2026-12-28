@@ -161,6 +161,9 @@ struct TextureProps {
   VkFormat image_format = VK_FORMAT_R8G8B8A8_UNORM;
   uint32_t width;
   uint32_t height;
+  // Made smaller by RendererOptions::texture_quality, if it has mip levels.
+  // For textures of the scene. The UI and what is drawn for it stay sharp.
+  bool follow_texture_quality = false;
 };
 
 class Texture {

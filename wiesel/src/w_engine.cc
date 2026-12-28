@@ -78,6 +78,8 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
       cxxopts::value<bool>()->default_value("false"))(
       "frames", "Headless: quit after N frames (0 = run until closed)",
       cxxopts::value<uint64_t>()->default_value("0"))(
+      "bake", "Bake every asset of the game and quit (runtime)",
+      cxxopts::value<bool>()->default_value("false"))(
       "fixed-delta",
       "Headless: seconds per frame instead of wall clock, for reproducible "
       "runs (0 = wall clock)",
@@ -96,7 +98,8 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
     // Parse flags
     config.editor_enabled = result["editor"].as<bool>();
     config.enable_stdio = result["enable-stdio"].as<bool>();
-    config.headless = result["headless"].as<bool>();
+    config.bake = result["bake"].as<bool>();
+    config.headless = result["headless"].as<bool>() || config.bake;
     config.max_frames = result["frames"].as<uint64_t>();
     config.fixed_delta = result["fixed-delta"].as<float>();
 

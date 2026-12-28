@@ -140,6 +140,11 @@ class VirtualFileSystem {
   // Only works for physical (non-archive) mounts.
   bool WriteFile(const std::string& vfs_path, const std::string& content);
 
+  // The same for bytes, and the old content stays whole until the new one is
+  // fully on disk. Several threads or processes may write the same file.
+  bool WriteFileAtOnce(const std::string& vfs_path, const void* data,
+                       size_t size);
+
   // The game's own writable directory. Engine::SetGameInfo mounts it, at the
   // same place for the editor and for a built game.
   static constexpr const char* kUserMount = "user://";

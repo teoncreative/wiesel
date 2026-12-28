@@ -150,8 +150,8 @@ namespace WieselEngine
 
         /// <summary>
         /// Texture quality: 0=Full, 1=Half, 2=Quarter, 3=Eighth. Textures load
-        /// again in the background when it changes. Textures without mipmaps
-        /// always keep their size.
+        /// again in the background when it changes. Images of the UI and
+        /// textures without mipmaps always keep their size.
         /// </summary>
         public static int TextureQuality
         {
