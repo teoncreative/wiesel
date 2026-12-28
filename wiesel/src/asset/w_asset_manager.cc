@@ -500,6 +500,10 @@ void AssetManager::ClearByPathPrefix(const std::string& prefix) {
   }
 }
 
+// What this thread is loading, outermost first. An asset that needs itself
+// would wait forever.
+static thread_local std::vector<AssetHandle> tl_running_loads;
+
 bool AssetManager::LoadSync(AssetHandle handle) {
   AssetType type;
   {
@@ -522,18 +526,43 @@ bool AssetManager::LoadSync(AssetHandle handle) {
     return false;
   }
 
-  if (!SetLoadState(handle, AssetLoadState::Unloaded,
-                    AssetLoadState::Loading)) {
+  // A load that is still queued is taken over instead of waited for, or the
+  // threads of the pool could all wait for loads behind them in the queue.
+  if (SetLoadState(handle, AssetLoadState::Unloaded,
+                   AssetLoadState::Loading) ||
+      TakeQueuedLoad(handle)) {
+    return RunLoader(handle, desc->Load);
+  }
+  if (std::ranges::find(tl_running_loads, handle) != tl_running_loads.end()) {
     return false;
   }
+  std::unique_lock<std::mutex> lock(in_flight_mutex_);
+  load_finished_cv_.wait(lock, [this, handle]() {
+    return GetLoadState(handle) != AssetLoadState::Loading;
+  });
+  return GetLoadState(handle) == AssetLoadState::Loaded;
+}
 
-  bool success = desc->Load(handle);
-  if (success) {
-    SetLoadState(handle, AssetLoadState::Loading, AssetLoadState::Loaded);
-  } else {
-    SetLoadState(handle, AssetLoadState::Loading, AssetLoadState::Failed);
-  }
+bool AssetManager::RunLoader(AssetHandle handle,
+                             const std::function<bool(AssetHandle)>& loader) {
+  tl_running_loads.push_back(handle);
+  bool success = loader(handle);
+  tl_running_loads.pop_back();
+  FinishLoad(handle, success);
   return success;
+}
+
+void AssetManager::FinishLoad(AssetHandle handle, bool success) {
+  SetLoadState(handle, AssetLoadState::Loading,
+               success ? AssetLoadState::Loaded : AssetLoadState::Failed);
+  // Locked, so that nobody misses it between looking and going to sleep.
+  std::lock_guard<std::mutex> lock(in_flight_mutex_);
+  load_finished_cv_.notify_all();
+}
+
+bool AssetManager::TakeQueuedLoad(AssetHandle handle) {
+  std::lock_guard<std::mutex> lock(in_flight_mutex_);
+  return queued_loads_.erase(handle) > 0;
 }
 
 void AssetManager::LoadAsync(AssetHandle handle) {
@@ -569,20 +598,21 @@ void AssetManager::LoadAsync(AssetHandle handle) {
   }
 
   in_flight_async_loads_.fetch_add(1, std::memory_order_relaxed);
+  {
+    std::lock_guard<std::mutex> lock(in_flight_mutex_);
+    queued_loads_.insert(handle);
+  }
   // Capture the Load function by value for thread safety
   auto load_fn = desc->Load;
   Engine::thread_pool().Submit([this, handle, load_fn]() {
     // If shutdown began after this task was queued but before a worker
     // picked it up, bail without touching any loader code - the loader
     // dereferences Engine::renderer()/vfs() which may already be gone.
-    if (shutting_down_.load(std::memory_order_acquire)) {
-      SetLoadState(handle, AssetLoadState::Loading, AssetLoadState::Failed);
-    } else {
-      bool success = load_fn(handle);
-      if (success) {
-        SetLoadState(handle, AssetLoadState::Loading, AssetLoadState::Loaded);
+    if (TakeQueuedLoad(handle)) {
+      if (shutting_down_.load(std::memory_order_acquire)) {
+        FinishLoad(handle, false);
       } else {
-        SetLoadState(handle, AssetLoadState::Loading, AssetLoadState::Failed);
+        RunLoader(handle, load_fn);
       }
     }
 

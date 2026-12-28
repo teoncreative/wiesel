@@ -149,7 +149,8 @@ class AssetManager {
 
 
   // Unified loading API
-  // Sync: blocks until loaded. Async: returns immediately, loads in background.
+  // Sync: blocks until loaded, also when a load in the background got there
+  // first. Async: returns immediately, loads in background.
   bool LoadSync(AssetHandle handle);
   void LoadAsync(AssetHandle handle);
 
@@ -206,6 +207,18 @@ class AssetManager {
   // maps, and entry fields (resource, version). Loaders and callbacks are
   // accessed outside the lock to avoid deadlocks.
   mutable std::shared_mutex registry_mutex_;
+
+  // Runs the loader of an asset that is in the Loading state on this thread,
+  // and wakes up whoever waits for it.
+  bool RunLoader(AssetHandle handle,
+                 const std::function<bool(AssetHandle)>& loader);
+  void FinishLoad(AssetHandle handle, bool success);
+  // True for the one caller that gets to run a load LoadAsync has queued.
+  bool TakeQueuedLoad(AssetHandle handle);
+
+  // Submitted by LoadAsync and not begun. Guarded by in_flight_mutex_.
+  std::unordered_set<AssetHandle> queued_loads_;
+  std::condition_variable load_finished_cv_;
 
   // Counts async loads that have been submitted to the thread pool but have
   // not returned yet. WaitForAsyncLoads() blocks on in_flight_cv_ until this
