@@ -803,8 +803,7 @@ WIESEL_TEST(PoseBoundsHoldTheMeshInEveryPose) {
   auto mesh = std::make_shared<Mesh>();
   Vertex3D vertex{};
   vertex.ppos = kPerson[kHand].at + glm::vec3(0.1f, 0.02f, 0.0f);
-  vertex.bone_indices[0] = kHand;
-  vertex.bone_weights[0] = 1.0f;
+  vertex.SetBone(0, kHand, 1.0f);
   mesh->vertices.push_back(vertex);
   person->meshes.push_back(mesh);
   SkeletalAnimRuntime rig;

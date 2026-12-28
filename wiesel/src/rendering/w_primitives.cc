@@ -28,11 +28,10 @@ static Vertex3D MakeVertex(glm::vec3 pos, glm::vec3 normal, glm::vec2 uv) {
 
   Vertex3D v{};
   v.ppos = pos;
-  v.color = {1.0f, 1.0f, 1.0f};
+  v.SetColor({1.0f, 1.0f, 1.0f});
   v.uv = uv;
-  v.normal = normal;
-  v.tangent = tangent;
-  v.bi_tangent = bitangent;
+  v.SetNormal(normal);
+  v.SetTangents(tangent, bitangent);
   return v;
 }
 

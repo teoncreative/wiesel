@@ -1092,7 +1092,7 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, AssetLinks& links,
     vector.x = aiMesh->mNormals[i].x;
     vector.y = aiMesh->mNormals[i].y;
     vector.z = aiMesh->mNormals[i].z;
-    vertex.normal = vector;
+    vertex.SetNormal(vector);
 
     if (aiMesh->mTextureCoords[0]) {
       glm::vec2 vec;
@@ -1104,18 +1104,16 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, AssetLinks& links,
     }
 
     if (aiMesh->mColors[0]) {
-      vertex.color = {aiMesh->mColors[0][i].r, aiMesh->mColors[0][i].g,
-                      aiMesh->mColors[0][i].b};
+      vertex.SetColor({aiMesh->mColors[0][i].r, aiMesh->mColors[0][i].g,
+                       aiMesh->mColors[0][i].b});
     } else {
-      vertex.color = {1.0f, 1.0f, 1.0f};
+      vertex.SetColor({1.0f, 1.0f, 1.0f});
     }
 
     if (aiMesh->mTangents) {
-      vertex.tangent = {aiMesh->mTangents[i].x, aiMesh->mTangents[i].y,
-                        aiMesh->mTangents[i].z};
-      // Points up in the texture, like the green of a normal map.
-      vertex.bi_tangent = {aiMesh->mBitangents[i].x, aiMesh->mBitangents[i].y,
-                           aiMesh->mBitangents[i].z};
+      const aiVector3D& along = aiMesh->mTangents[i];
+      const aiVector3D& up = aiMesh->mBitangents[i];
+      vertex.SetTangents({along.x, along.y, along.z}, {up.x, up.y, up.z});
     }
 
     vertices.push_back(vertex);
@@ -1147,9 +1145,8 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, AssetLinks& links,
 
         auto& v = vertices[vid];
         for (int s = 0; s < 4; s++) {
-          if (v.bone_weights[s] == 0.0f) {
-            v.bone_indices[s] = bone_index;
-            v.bone_weights[s] = weight;
+          if (v.bone_weights[s] == 0) {
+            v.SetBone(s, bone_index, weight);
             break;
           }
         }

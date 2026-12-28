@@ -31,6 +31,12 @@ layout(push_constant) uniform Push {
     uint boneWeightsWord;
 } pc;
 
+// Two signed 16 bit numbers, the first in the low bits.
+ivec2 unpackInt16(uint word) {
+    int both = int(word);
+    return ivec2(bitfieldExtract(both, 0, 16), bitfieldExtract(both, 16, 16));
+}
+
 void main() {
     uint index = gl_GlobalInvocationID.x;
     if (index >= pc.vertexCount) {
@@ -45,16 +51,12 @@ void main() {
                          1.0);
 
     uint b = base + pc.boneIndicesWord;
-    ivec4 boneIndices = ivec4(pc.vertices.words[b],
-                              pc.vertices.words[b + 1],
-                              pc.vertices.words[b + 2],
-                              pc.vertices.words[b + 3]);
+    ivec4 boneIndices = ivec4(unpackInt16(pc.vertices.words[b]),
+                              unpackInt16(pc.vertices.words[b + 1]));
 
     uint w = base + pc.boneWeightsWord;
-    vec4 boneWeights = vec4(uintBitsToFloat(pc.vertices.words[w]),
-                            uintBitsToFloat(pc.vertices.words[w + 1]),
-                            uintBitsToFloat(pc.vertices.words[w + 2]),
-                            uintBitsToFloat(pc.vertices.words[w + 3]));
+    vec4 boneWeights = vec4(unpackUnorm2x16(pc.vertices.words[w]),
+                            unpackUnorm2x16(pc.vertices.words[w + 1]));
 
     float totalWeight = boneWeights.x + boneWeights.y
                       + boneWeights.z + boneWeights.w;

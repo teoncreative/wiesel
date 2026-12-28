@@ -14,6 +14,8 @@
 #define PI 3.14159265358979f
 #define BIT(x) (1 << x)
 
+#include <glm/gtc/packing.hpp>
+#include <glm/gtc/type_aligned.hpp>
 #include <glm/gtx/hash.hpp>
 
 #include "w_pch.h"
@@ -58,15 +60,53 @@ enum MaterialTextureFlag {
   MaterialFlagHasOpacityMap = BIT(7),
 };
 
+// A vertex of a mesh, as it is in memory, in the bake cache and on the GPU.
+// The formats convert to the floats and ints the shaders declare. Only
+// skin_positions.comp unpacks it by hand.
 struct Vertex3D {
-  glm::vec3 ppos;
-  glm::vec3 color;
-  glm::vec2 uv;
-  glm::vec3 normal;
-  glm::vec3 tangent;
-  glm::vec3 bi_tangent;
-  glm::ivec4 bone_indices = {0, 0, 0, 0};
-  glm::vec4 bone_weights = {0.0f, 0.0f, 0.0f, 0.0f};
+  glm::packed_vec3 ppos;
+  uint32_t color;  // 10 bits per channel
+  glm::packed_vec2 uv;
+  glm::i16vec4 normal;
+  glm::i16vec4 tangent;
+  glm::i16vec4 bi_tangent;
+  glm::i16vec4 bone_indices;
+  glm::u16vec4 bone_weights;  // 65535 is 1, all 0 without bones
+
+  void SetColor(const glm::vec3& value) {
+    color = glm::packUnorm3x10_1x2(glm::vec4(value, 1.0f));
+  }
+
+  glm::vec3 Color() const { return glm::vec3(glm::unpackUnorm3x10_1x2(color)); }
+
+  void SetNormal(const glm::vec3& value) { normal = PackDirection(value); }
+
+  glm::vec3 Normal() const { return UnpackDirection(normal); }
+
+  // `bi_tangent` points up in the texture, like the green of a normal map.
+  void SetTangents(const glm::vec3& along, const glm::vec3& up) {
+    tangent = PackDirection(along);
+    bi_tangent = PackDirection(up);
+  }
+
+  // Binds one of the four slots to a bone.
+  void SetBone(int slot, int bone, float weight) {
+    bone_indices[slot] = static_cast<int16_t>(bone);
+    bone_weights[slot] = static_cast<uint16_t>(
+        glm::round(glm::clamp(weight, 0.0f, 1.0f) * 65535.0f));
+  }
+
+  // Values are kept from -1 to 1, longer vectors lose their length. What is
+  // zero stays zero, which is how a mesh without tangents says so.
+  static glm::i16vec4 PackDirection(const glm::vec3& value) {
+    const float length = glm::length(value);
+    const glm::vec3 fitting = length > 1.0f ? value / length : value;
+    return glm::i16vec4(glm::round(glm::vec4(fitting, 0.0f) * 32767.0f));
+  }
+
+  static glm::vec3 UnpackDirection(const glm::i16vec4& value) {
+    return glm::vec3(value) / 32767.0f;
+  }
 
   static VkVertexInputBindingDescription GetBindingDescription() {
     VkVertexInputBindingDescription binding_description{};
@@ -79,35 +119,20 @@ struct Vertex3D {
 
   static std::vector<VkVertexInputAttributeDescription>
   GetAttributeDescriptions() {
-    std::vector<VkVertexInputAttributeDescription> attribute_descriptions{};
-
-    attribute_descriptions.push_back(
-        {0, 0, VK_FORMAT_R32G32B32_SFLOAT, (uint32_t)offsetof(Vertex3D, ppos)});
-    attribute_descriptions.push_back({1, 0, VK_FORMAT_R32G32B32_SFLOAT,
-                                      (uint32_t)offsetof(Vertex3D, color)});
-    attribute_descriptions.push_back(
-        {2, 0, VK_FORMAT_R32G32_SFLOAT, (uint32_t)offsetof(Vertex3D, uv)});
-    attribute_descriptions.push_back({3, 0, VK_FORMAT_R32G32B32_SFLOAT,
-                                      (uint32_t)offsetof(Vertex3D, normal)});
-    attribute_descriptions.push_back({4, 0, VK_FORMAT_R32G32B32_SFLOAT,
-                                      (uint32_t)offsetof(Vertex3D, tangent)});
-    attribute_descriptions.push_back(
-        {5, 0, VK_FORMAT_R32G32B32_SFLOAT,
-         (uint32_t)offsetof(Vertex3D, bi_tangent)});
-    attribute_descriptions.push_back(
-        {6, 0, VK_FORMAT_R32G32B32A32_SINT,
-         (uint32_t)offsetof(Vertex3D, bone_indices)});
-    attribute_descriptions.push_back(
-        {7, 0, VK_FORMAT_R32G32B32A32_SFLOAT,
-         (uint32_t)offsetof(Vertex3D, bone_weights)});
-
-    return attribute_descriptions;
-  }
-
-  bool operator==(const Vertex3D& other) const {
-    return ppos == other.ppos && color == other.color && uv == other.uv;
+    return {
+        {0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex3D, ppos)},
+        {1, 0, VK_FORMAT_A2B10G10R10_UNORM_PACK32, offsetof(Vertex3D, color)},
+        {2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Vertex3D, uv)},
+        {3, 0, VK_FORMAT_R16G16B16A16_SNORM, offsetof(Vertex3D, normal)},
+        {4, 0, VK_FORMAT_R16G16B16A16_SNORM, offsetof(Vertex3D, tangent)},
+        {5, 0, VK_FORMAT_R16G16B16A16_SNORM, offsetof(Vertex3D, bi_tangent)},
+        {6, 0, VK_FORMAT_R16G16B16A16_SINT, offsetof(Vertex3D, bone_indices)},
+        {7, 0, VK_FORMAT_R16G16B16A16_UNORM, offsetof(Vertex3D, bone_weights)},
+    };
   }
 };
+
+static_assert(sizeof(Vertex3D) == 64);
 
 struct Vertex2DNoColor {
   glm::vec2 pos;

@@ -494,8 +494,7 @@ WIESEL_TEST(BoundsHoldABoneThatGrows) {
   auto mesh = std::make_shared<Mesh>();
   Vertex3D vertex{};
   vertex.ppos = {0.2f, 0.0f, 0.0f};
-  vertex.bone_indices[0] = kHand;
-  vertex.bone_weights[0] = 1.0f;
+  vertex.SetBone(0, kHand, 1.0f);
   mesh->vertices.push_back(vertex);
   model->meshes.push_back(mesh);
   SkeletalAnimRuntime rig;
