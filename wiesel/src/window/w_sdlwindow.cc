@@ -21,6 +21,18 @@
 
 namespace wiesel {
 
+// SDL counts from one and has the middle button before the right one.
+static MouseCode ToMouseCode(uint8_t sdl_button) {
+  switch (sdl_button) {
+    case SDL_BUTTON_MIDDLE:
+      return kMouseButtonMiddle;
+    case SDL_BUTTON_RIGHT:
+      return kMouseButtonRight;
+    default:
+      return static_cast<MouseCode>(sdl_button - 1);
+  }
+}
+
 // Map SDL3 scancodes to engine KeyCode
 KeyCode SdlAppWindow::TranslateKeyCode(SDL_Scancode scancode) {
   // clang-format off
@@ -268,16 +280,13 @@ void SdlAppWindow::OnUpdate() {
         }
 
         case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-          auto button = static_cast<MouseCode>(e.button.button -
-                                               1);  // SDL buttons are 1-based
-          MouseButtonPressedEvent event(button);
+          MouseButtonPressedEvent event(ToMouseCode(e.button.button));
           GetEventHandler()(event);
           break;
         }
 
         case SDL_EVENT_MOUSE_BUTTON_UP: {
-          auto button = static_cast<MouseCode>(e.button.button - 1);
-          MouseButtonReleasedEvent event(button);
+          MouseButtonReleasedEvent event(ToMouseCode(e.button.button));
           GetEventHandler()(event);
           break;
         }
