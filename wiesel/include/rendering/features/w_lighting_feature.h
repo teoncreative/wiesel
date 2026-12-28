@@ -42,6 +42,7 @@ class LightingFeature : public RenderFeature {
   std::shared_ptr<Pipeline> rt_ibl_lighting_pipeline_;
   std::shared_ptr<DescriptorSetLayout> rt_shadow_desc_layout_;
   std::shared_ptr<Pipeline> skybox_pipeline_;
+  std::shared_ptr<Texture> no_ssao_;  // white, read while SSAO is off
 };
 
 }  // namespace wiesel

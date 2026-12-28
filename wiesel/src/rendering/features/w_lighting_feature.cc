@@ -34,6 +34,8 @@ LightingFeature::LightingFeature(std::shared_ptr<Renderer> renderer)
   skybox_pipeline_->AddShader(skybox_frag);
   skybox_pipeline_->Bake();
 
+  no_ssao_ = renderer_->CreateBlankTexture("No SSAO");
+
   // Lighting pipeline
   auto fullscreen_vert = renderer_->CreateShader(
       {ShaderTypeVertex, ShaderLangGLSL, "main", ShaderSourceSource,
@@ -152,16 +154,11 @@ void LightingFeature::SetupResources(RenderContext& ctx) {
   // so the lighting shader has a valid binding (it checks cam.enableSSAO in
   // the shader and won't sample it, but Vulkan requires a valid descriptor).
   if (!pool.HasDescriptor("ssao.blur_v.output")) {
-    auto fallback_tex = renderer.CreateAttachmentTexture(
-        {1, 1, AttachmentTextureType::Offscreen, 1, VK_FORMAT_R8_UNORM,
-         SamplingMode::DISABLED, true});
-    pool.SetTexture("ssao.blur_v.fallback", fallback_tex);
-
     auto fallback_desc = std::make_shared<DescriptorSet>();
     fallback_desc->SetLayout(renderer.GetDescriptorLayout("SSAOBlur"));
-    fallback_desc->AddCombinedImageSampler(0, fallback_tex->image_views_[0],
+    fallback_desc->AddCombinedImageSampler(0, no_ssao_->image_view_,
                                            renderer.GetDefaultNearestSampler());
-    fallback_desc->AddCombinedImageSampler(1, fallback_tex->image_views_[0],
+    fallback_desc->AddCombinedImageSampler(1, no_ssao_->image_view_,
                                            renderer.GetDefaultNearestSampler());
     fallback_desc->Bake();
     pool.SetDescriptor("ssao.blur_v.output", fallback_desc);
@@ -195,6 +192,7 @@ void LightingFeature::AddPasses(RenderGraph& graph,
   // Get references to geometry and SSAO outputs from the registry
   RGResource geo_view_pos = registry.Get("GeoViewPos");
   RGResource geo_world_pos = registry.Get("GeoWorldPos");
+  RGResource geo_depth = registry.Get("GeoDepth");
   RGResource geo_normal = registry.Get("GeoNormal");
   RGResource geo_albedo = registry.Get("GeoAlbedo");
   RGResource geo_material = registry.Get("GeoMaterial");
@@ -269,6 +267,7 @@ void LightingFeature::AddPasses(RenderGraph& graph,
 
   graph.PassReadsTexture(lighting, geo_view_pos);
   graph.PassReadsTexture(lighting, geo_world_pos);
+  graph.PassReadsTexture(lighting, geo_depth);
   graph.PassReadsTexture(lighting, geo_normal);
   graph.PassReadsTexture(lighting, geo_albedo);
   graph.PassReadsTexture(lighting, geo_material);
