@@ -27,6 +27,10 @@ struct RenderOptionsSerialized {
   float ssao_radius = 1.5f;
   float ssao_bias = 0.01f;
   float ssao_strength = 1.5f;
+  bool reflections_enabled = false;
+  float reflection_distance = 20.0f;
+  float reflection_max_roughness = 0.6f;
+  float reflection_strength = 1.0f;
   bool ibl_enabled = true;
   float exposure = 1.0f;
   bool bloom_enabled = true;

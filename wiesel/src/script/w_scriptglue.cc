@@ -3858,6 +3858,14 @@ void Internals_Settings_SetSSAO(bool value) {
   RenderOptions().ssao_enabled = value;
 }
 
+bool Internals_Settings_GetReflections() {
+  return RenderOptions().reflections_enabled;
+}
+
+void Internals_Settings_SetReflections(bool value) {
+  RenderOptions().reflections_enabled = value;
+}
+
 bool Internals_Settings_GetBloom() {
   return RenderOptions().bloom_enabled;
 }
@@ -4905,6 +4913,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Settings_SetVSync);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetSSAO);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetSSAO);
+  WIESEL_ADD_INTERNAL_CALL(Settings_GetReflections);
+  WIESEL_ADD_INTERNAL_CALL(Settings_SetReflections);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetBloom);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetBloom);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetMotionBlur);

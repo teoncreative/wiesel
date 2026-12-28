@@ -280,6 +280,10 @@ void GameLoader::ApplyRenderOptions(const GameInfo& info) {
   settings.ssao_radius = opts.ssao_radius;
   settings.ssao_bias = opts.ssao_bias;
   settings.ssao_strength = opts.ssao_strength;
+  settings.reflections_enabled = opts.reflections_enabled;
+  settings.reflection_distance = opts.reflection_distance;
+  settings.reflection_max_roughness = opts.reflection_max_roughness;
+  settings.reflection_strength = opts.reflection_strength;
   settings.ibl_enabled = opts.ibl_enabled;
   settings.exposure = opts.exposure;
   settings.bloom_enabled = opts.bloom_enabled;
@@ -318,6 +322,10 @@ void GameLoader::CaptureRenderOptions(RenderOptionsSerialized& out_opts) {
   out_opts.ssao_radius = settings.ssao_radius;
   out_opts.ssao_bias = settings.ssao_bias;
   out_opts.ssao_strength = settings.ssao_strength;
+  out_opts.reflections_enabled = settings.reflections_enabled;
+  out_opts.reflection_distance = settings.reflection_distance;
+  out_opts.reflection_max_roughness = settings.reflection_max_roughness;
+  out_opts.reflection_strength = settings.reflection_strength;
   out_opts.ibl_enabled = settings.ibl_enabled;
   out_opts.exposure = settings.exposure;
   out_opts.bloom_enabled = settings.bloom_enabled;

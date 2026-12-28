@@ -130,6 +130,14 @@ struct RendererOptions {
   Setting<float> ssao_bias = 0.002f;
   Setting<float> ssao_strength = 1.5f;
 
+  // Smooth surfaces mirror what is on the screen: how far away they look, in
+  // world units, up to which roughness, and how strongly. 1 is what the
+  // material asks for.
+  Setting<bool> reflections_enabled = false;
+  Setting<float> reflection_distance = 20.0f;
+  Setting<float> reflection_max_roughness = 0.6f;
+  Setting<float> reflection_strength = 1.0f;
+
   // Effect parameters - push constants, updated every frame
   Setting<float> exposure = 1.0f;
   Setting<float> bloom_threshold = 0.9f;

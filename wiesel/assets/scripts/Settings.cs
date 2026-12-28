@@ -21,6 +21,13 @@ namespace WieselEngine
             set { Internals.Settings_SetSSAO(value); }
         }
 
+        /// <summary>Smooth surfaces mirror what is on the screen.</summary>
+        public static bool Reflections
+        {
+            get { return Internals.Settings_GetReflections(); }
+            set { Internals.Settings_SetReflections(value); }
+        }
+
         public static bool Bloom
         {
             get { return Internals.Settings_GetBloom(); }

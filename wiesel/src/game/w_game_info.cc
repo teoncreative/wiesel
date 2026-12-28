@@ -157,6 +157,10 @@ static void SerializeRenderOptions(nlohmann::json& j,
       {"ssao_radius", opts.ssao_radius},
       {"ssao_bias", opts.ssao_bias},
       {"ssao_strength", opts.ssao_strength},
+      {"reflections_enabled", opts.reflections_enabled},
+      {"reflection_distance", opts.reflection_distance},
+      {"reflection_max_roughness", opts.reflection_max_roughness},
+      {"reflection_strength", opts.reflection_strength},
       {"ibl_enabled", opts.ibl_enabled},
       {"exposure", opts.exposure},
       {"bloom_enabled", opts.bloom_enabled},
@@ -199,6 +203,10 @@ static void DeserializeRenderOptions(const nlohmann::json& j,
   opts.ssao_radius = ro.value("ssao_radius", 1.5f);
   opts.ssao_bias = ro.value("ssao_bias", 0.002f);
   opts.ssao_strength = ro.value("ssao_strength", 1.5f);
+  opts.reflections_enabled = ro.value("reflections_enabled", false);
+  opts.reflection_distance = ro.value("reflection_distance", 20.0f);
+  opts.reflection_max_roughness = ro.value("reflection_max_roughness", 0.6f);
+  opts.reflection_strength = ro.value("reflection_strength", 1.0f);
   opts.ibl_enabled = ro.value("ibl_enabled", true);
   opts.exposure = ro.value("exposure", 1.0f);
   opts.bloom_enabled = ro.value("bloom_enabled", false);

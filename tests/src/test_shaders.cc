@@ -100,6 +100,8 @@ WIESEL_TEST(ShaderVariantsCompile) {
       {"lighting_shader.frag", {"USE_RT_SHADOWS"}},
       {"lighting_shader.frag", {"USE_RT_SHADOWS", "USE_IBL"}},
       {"transparency_shader.frag", {"USE_IBL"}},
+      {"reflection_blur.frag", {"BLUR_VERTICAL"}},
+      {"reflection_apply.frag", {"USE_IBL"}},
       {"particle.frag", {"USE_GLOW_TARGET"}},
       {"transparency_shader.frag", {"USE_GLOW_TARGET"}},
       {"transparency_shader.frag", {"USE_IBL", "USE_GLOW_TARGET"}},

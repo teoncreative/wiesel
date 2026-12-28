@@ -1220,6 +1220,10 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetSSAO(bool value);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Settings_GetReflections();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Settings_SetReflections(bool value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Settings_GetBloom();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetBloom(bool value);

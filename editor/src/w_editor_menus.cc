@@ -350,6 +350,14 @@ void EditorLayer::RenderProjectSettingsPopup() {
                          0.0f, 0.1f, "%.4f");
       ImGui::SliderFloat(PrefixLabel("SSAO Strength").c_str(),
                          &settings.ssao_strength, 0.1f, 4.0f);
+      ImGui::Checkbox(PrefixLabel("Enable Reflections").c_str(),
+                      &settings.reflections_enabled);
+      ImGui::SliderFloat(PrefixLabel("Reflection Distance").c_str(),
+                         &settings.reflection_distance, 1.0f, 100.0f);
+      ImGui::SliderFloat(PrefixLabel("Reflection Max Roughness").c_str(),
+                         &settings.reflection_max_roughness, 0.05f, 1.0f);
+      ImGui::SliderFloat(PrefixLabel("Reflection Strength").c_str(),
+                         &settings.reflection_strength, 0.0f, 4.0f);
       ImGui::Checkbox(PrefixLabel("Enable IBL").c_str(), &settings.ibl_enabled);
       ImGui::Checkbox(PrefixLabel("Enable Vsync").c_str(), &settings.vsync);
       ImGui::Checkbox(PrefixLabel("Shadows").c_str(),

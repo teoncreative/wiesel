@@ -30,6 +30,7 @@
 #include "rendering/features/w_lighting_feature.h"
 #include "rendering/features/w_motion_blur_feature.h"
 #include "rendering/features/w_particle_feature.h"
+#include "rendering/features/w_reflection_feature.h"
 #include "rendering/features/w_rt_shadow_feature.h"
 #include "rendering/features/w_selection_outline_feature.h"
 #include "rendering/features/w_shadow_feature.h"
@@ -433,6 +434,7 @@ void SceneManager::CreateDefaultPipeline() {
   default_pipeline_->AddFeature<SSAOFeature>(renderer);
   default_pipeline_->AddFeature<IBLFeature>(renderer);
   default_pipeline_->AddFeature<LightingFeature>(renderer);
+  default_pipeline_->AddFeature<ReflectionFeature>(renderer);
   default_pipeline_->AddFeature<TransparencyFeature>(renderer);
   default_pipeline_->AddFeature<ParticleFeature>(renderer);
   default_pipeline_->AddFeature<GridFeature>(renderer);
