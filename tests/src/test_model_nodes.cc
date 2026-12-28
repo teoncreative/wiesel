@@ -332,17 +332,17 @@ struct TestRig {
 }  // namespace
 
 // Everything a rig holds by node or bone index belongs to its model, so
-// none of it survives another one. The buffer its meshes draw with does.
+// none of it survives another one. The palette its meshes draw with does.
 WIESEL_TEST(RigOnAnotherModelStartsOver) {
   Model arm = MakeArm();
   Model gun = MakeGun();
   AssetHandle arm_handle = AssetHandle::Generate();
   AssetHandle gun_handle = AssetHandle::Generate();
-  auto buffer = std::make_shared<UniformBuffer>();
+  auto palette = std::make_shared<BonePalette>();
 
   SkeletalAnimRuntime rig;
   rig.SetModel(arm_handle);
-  rig.bone_ubo = buffer;
+  rig.palette = palette;
   rig.BuildRestPose(arm);
   rig.initialized = true;
   rig.model_version = 3;
@@ -362,7 +362,7 @@ WIESEL_TEST(RigOnAnotherModelStartsOver) {
   EXPECT_TRUE(rig.node_transforms.empty());
   EXPECT_TRUE(!rig.initialized);
   EXPECT_TRUE(rig.model_version == 0);
-  EXPECT_TRUE(rig.bone_ubo == buffer);
+  EXPECT_TRUE(rig.palette == palette);
 
   rig.BuildRestPose(gun);
   EXPECT_TRUE(rig.node_transforms.size() == 3);
@@ -416,25 +416,29 @@ WIESEL_TEST(RigStartsOverOnlyWhenItsModelIsLoadedAgain) {
   EXPECT_TRUE(rig.bone_matrices.empty());
 }
 
-WIESEL_TEST(RigUploadsItsPoseToTheBoneBuffer) {
+WIESEL_TEST(RigGivesItsPoseToThePalette) {
   Model arm = MakeArm();
-  BoneMatricesUniformData block{};
-  auto buffer = std::make_shared<UniformBuffer>();
-  buffer->data_ = &block;
-
   SkeletalAnimRuntime rig;
-  rig.bone_ubo = buffer;
+  rig.palette = std::make_shared<BonePalette>();
   rig.BuildRestPose(arm);
-  rig.bone_matrices[2] = Move(0, 5, 0);
-  rig.UploadBones();
-  ExpectSame(block.bone_matrices[1], glm::mat4(1.0f));
-  ExpectSame(block.bone_matrices[2], Move(0, 5, 0));
+  EXPECT_TRUE(rig.palette->bones() == rig.bone_matrices);
 
-  // Without a buffer, as headless, there is nothing to do.
+  // A pose made later replaces it.
+  rig.SetBoneOverride(1, glm::quat_cast(TurnZ(90.0f)), 1.0f);
+  std::vector<glm::mat4> before = rig.palette->bones();
+  rig.FinishPose(arm, nullptr, glm::mat4(1.0f));
+  EXPECT_TRUE(rig.palette->bones() != before);
+  EXPECT_TRUE(rig.palette->bones() == rig.bone_matrices);
+
+  // The buffer has room for so many and no more.
+  std::vector<glm::mat4> many(WIESEL_MAX_BONES + 10, glm::mat4(1.0f));
+  rig.palette->Set(many);
+  EXPECT_TRUE(rig.palette->bones().size() == WIESEL_MAX_BONES);
+
+  // Without a palette, as headless, there is nothing to do.
   SkeletalAnimRuntime headless;
   headless.BuildRestPose(arm);
-  headless.UploadBones();
-  buffer->data_ = nullptr;
+  EXPECT_TRUE(!headless.palette);
 }
 
 WIESEL_TEST(RigIsCreatedOnTheModelItsMeshDraws) {

@@ -524,15 +524,6 @@ class Renderer {
     return lights_uniform_buffer_;
   }
 
-  WIESEL_GETTER_FN std::shared_ptr<UniformBuffer> GetShadowCameraUniformBuffer()
-      const {
-    return shadow_camera_uniform_buffer_;
-  }
-
-  ShadowMapMatricesUniformData& GetShadowCameraUniformData() {
-    return shadow_camera_uniform_data_;
-  }
-
   VkFormat FindDepthFormat();
   VkFormat FindDepthStencilFormat();
 
@@ -592,6 +583,12 @@ class Renderer {
   void SetCurrentSceneIndex(uint8_t index) { current_scene_index_ = index; }
 
   uint8_t GetCurrentSceneIndex() const { return current_scene_index_; }
+
+  // Writes into a buffer when the GPU gets there, so that earlier frames still
+  // read what was in it. Not while rendering, and barriers are up to the
+  // caller.
+  static void RecordBufferWrite(VkCommandBuffer cmd, VkBuffer buffer,
+                                const void* data, VkDeviceSize size);
 
   // Slot of the frame being recorded, below GetMaxFramesInFlight(). Data a
   // feature streams to the GPU each frame needs one copy per slot.

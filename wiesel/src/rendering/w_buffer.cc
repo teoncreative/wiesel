@@ -48,4 +48,27 @@ UniformBuffer::~UniformBuffer() {
   renderer->GetDeletionQueue().Defer(std::move(vma_buffer_));
 }
 
+void BonePalette::Set(const std::vector<glm::mat4>& bones) {
+  bones_ = bones;
+  bones_.resize(std::min<size_t>(bones_.size(), WIESEL_MAX_BONES));
+  version_++;
+}
+
+const std::shared_ptr<DescriptorSet>& BonePalette::Descriptor() {
+  auto renderer = Engine::renderer();
+  copies_.resize(Renderer::GetMaxFramesInFlight());
+  Copy& copy = copies_[renderer->GetCurrentFrameIndex()];
+  if (!copy.buffer) {
+    copy.buffer = renderer->CreateUniformBuffer(
+        "BonePalette", sizeof(BoneMatricesUniformData));
+    copy.descriptor = renderer->CreateBoneDescriptors(copy.buffer);
+  }
+  if (copy.version != version_) {
+    copy.version = version_;
+    memcpy(copy.buffer->data_, bones_.data(),
+           bones_.size() * sizeof(glm::mat4));
+  }
+  return copy.descriptor;
+}
+
 }  // namespace wiesel

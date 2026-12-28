@@ -359,10 +359,9 @@ struct SkeletalAnimRuntime {
   // An empty name clears them all.
   void ClearReachTarget(const std::string& name);
 
-  // GPU resources for bone matrices (shared by all skinned meshes referencing
-  // this entity as skeleton_root). Created once and kept across models.
-  std::shared_ptr<UniformBuffer> bone_ubo;
-  std::shared_ptr<DescriptorSet> bone_descriptor;
+  // What all skinned meshes with this entity as skeleton_root are drawn with.
+  // Exists only with a renderer and is kept across models.
+  std::shared_ptr<BonePalette> palette;
 
   // Holds the mesh as it is posed. Used for frustum culling and debug bounds
   // visualization.
@@ -396,9 +395,6 @@ struct SkeletalAnimRuntime {
   // Cloth moves on by `delta_time`.
   void FinishPose(const Model& model, const AnimationPlayer* player,
                   const glm::mat4& world, float delta_time = 0.0f);
-
-  // Copies the bone matrices into the buffer the skinned meshes draw with.
-  void UploadBones();
 };
 
 // Transient runtime data for sprite animation. Emplaced automatically

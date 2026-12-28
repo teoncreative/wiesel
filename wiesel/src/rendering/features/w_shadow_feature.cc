@@ -337,9 +337,6 @@ void ShadowFeature::AddPasses(RenderGraph& graph,
             vkCmdEndRendering(cmd);
             return;
           }
-          std::memcpy(renderer->GetShadowCameraUniformBuffer()->data_,
-                      &renderer->GetShadowCameraUniformData(),
-                      sizeof(ShadowMapMatricesUniformData));
           push_constant->cascade_index = i;
 
           FrustumPlanes cascade_frustum = ExtractFrustumPlanesFromVP(

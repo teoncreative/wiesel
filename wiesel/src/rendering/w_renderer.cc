@@ -122,6 +122,7 @@ void Renderer::Initialize(const RendererProperties&& properties) {
   options_.bloom_enabled.SetHook(&recreate_resources_);
   options_.motion_blur_enabled.SetHook(&recreate_resources_);
   options_.shadows_enabled.SetHook(&recreate_resources_);
+  options_.rt_shadows_enabled.SetHook(&recreate_resources_);
   options_.aa_mode.SetHook(&recreate_resources_);
   options_.shadow_map_resolution.SetHook(&recreate_resources_);
   options_.anisotropic_filtering.SetHook(&recreate_resources_);
@@ -3576,31 +3577,48 @@ void Renderer::EndPresent() {
   camera_ = nullptr;
 }
 
+void Renderer::RecordBufferWrite(VkCommandBuffer cmd, VkBuffer buffer,
+                                 const void* data, VkDeviceSize size) {
+  constexpr VkDeviceSize kMaxPiece = 65536;
+  for (VkDeviceSize at = 0; at < size; at += kMaxPiece) {
+    vkCmdUpdateBuffer(cmd, buffer, at, std::min(size - at, kMaxPiece),
+                      static_cast<const std::byte*>(data) + at);
+  }
+}
+
 void Renderer::UpdateUniformData() {
   PROFILE_ZONE_SCOPED();
-  // Use vkCmdUpdateBuffer for all UBOs so writes are recorded in the
-  // command buffer and safe with multiple frames in flight.
-  VkCommandBuffer cmd = command_buffers_[current_frame_]->handle_;
-  vkCmdUpdateBuffer(cmd, lights_uniform_buffer_->buffer_handle_, 0,
-                    sizeof(lights_uniform_data_), &lights_uniform_data_);
-  vkCmdUpdateBuffer(cmd, camera_uniform_buffer_->buffer_handle_, 0,
-                    sizeof(camera_uniform_data_), &camera_uniform_data_);
-  vkCmdUpdateBuffer(cmd, shadow_camera_uniform_buffer_->buffer_handle_, 0,
-                    sizeof(shadow_camera_uniform_data_),
-                    &shadow_camera_uniform_data_);
-
-  // Barrier: transfer writes must be visible before shaders read the UBOs.
+  constexpr VkPipelineStageFlags2 kShaders =
+      VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT |
+      VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
   VkMemoryBarrier2 barrier{};
   barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
-  barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
-  barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-  barrier.dstStageMask = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT |
-                         VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
-  barrier.dstAccessMask = VK_ACCESS_2_UNIFORM_READ_BIT;
   VkDependencyInfo dep{};
   dep.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
   dep.memoryBarrierCount = 1;
   dep.pMemoryBarriers = &barrier;
+
+  // A camera drawn before this one still reads the same buffers.
+  VkCommandBuffer cmd = command_buffers_[current_frame_]->handle_;
+  barrier.srcStageMask = kShaders;
+  barrier.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+  vkCmdPipelineBarrier2(cmd, &dep);
+
+  // Recorded in the command buffer, so that it is safe with multiple frames
+  // in flight.
+  RecordBufferWrite(cmd, lights_uniform_buffer_->buffer_handle_,
+                    &lights_uniform_data_, sizeof(lights_uniform_data_));
+  RecordBufferWrite(cmd, camera_uniform_buffer_->buffer_handle_,
+                    &camera_uniform_data_, sizeof(camera_uniform_data_));
+  RecordBufferWrite(cmd, shadow_camera_uniform_buffer_->buffer_handle_,
+                    &shadow_camera_uniform_data_,
+                    sizeof(shadow_camera_uniform_data_));
+
+  // The writes must be visible before shaders read the buffers.
+  barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+  barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+  barrier.dstStageMask = kShaders;
+  barrier.dstAccessMask = VK_ACCESS_2_UNIFORM_READ_BIT;
   vkCmdPipelineBarrier2(cmd, &dep);
 }
 
@@ -3776,8 +3794,8 @@ void Renderer::DrawSkinnedMeshRenderer(
                            current_scene_index_);
 
   std::shared_ptr<DescriptorSet> bone_desc = identity_bone_descriptor_;
-  if (skel && skel->bone_descriptor) {
-    bone_desc = skel->bone_descriptor;
+  if (skel && skel->palette) {
+    bone_desc = skel->palette->Descriptor();
   }
 
   VkCommandBuffer cmd = command_buffers_[current_frame_]->handle_;

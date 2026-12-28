@@ -138,11 +138,10 @@ void SkeletalAnimRuntime::ClearReachTarget(const std::string& name) {
 
 void SkeletalAnimRuntime::SetModel(AssetHandle model) {
   // A fresh runtime, so no field tied to the old model can be forgotten.
-  // TOCHECK: keeping the bone buffer across models is unrun on a gpu.
+  // TOCHECK: keeping the palette across models is unrun on a gpu.
   SkeletalAnimRuntime fresh;
   fresh.model_handle = model;
-  fresh.bone_ubo = std::move(bone_ubo);
-  fresh.bone_descriptor = std::move(bone_descriptor);
+  fresh.palette = std::move(palette);
   *this = std::move(fresh);
 }
 
@@ -169,15 +168,12 @@ void SkeletalAnimRuntime::SyncModel(const Model* model, uint32_t version) {
   BuildRestPose(*model);
   model_version = version;
 
-  // The pose is all a headless run needs: scripts read bones from it. The
-  // buffer the skinned meshes draw with exists only with a renderer.
-  if (auto renderer = Engine::renderer()) {
-    if (!bone_ubo) {
-      bone_ubo = renderer->CreateUniformBuffer("SkeletalAnimRuntime::bone_ubo",
-                                               sizeof(BoneMatricesUniformData));
-      bone_descriptor = renderer->CreateBoneDescriptors(bone_ubo);
+  // The pose is all a headless run needs: scripts read bones from it.
+  if (Engine::renderer()) {
+    if (!palette) {
+      palette = std::make_shared<BonePalette>();
     }
-    UploadBones();
+    palette->Set(bone_matrices);
   }
 
   initialized = true;
@@ -263,20 +259,9 @@ void SkeletalAnimRuntime::FinishPose(const Model& model,
     }
   }
   pose_dirty = false;
-  UploadBones();
-}
-
-void SkeletalAnimRuntime::UploadBones() {
-  if (!bone_ubo || !bone_ubo->data_) {
-    return;
+  if (palette) {
+    palette->Set(bone_matrices);
   }
-  BoneMatricesUniformData gpu_data{};
-  size_t count =
-      std::min(bone_matrices.size(), static_cast<size_t>(WIESEL_MAX_BONES));
-  for (size_t b = 0; b < count; b++) {
-    gpu_data.bone_matrices[b] = bone_matrices[b];
-  }
-  memcpy(bone_ubo->data_, &gpu_data, sizeof(BoneMatricesUniformData));
 }
 
 }  // namespace wiesel

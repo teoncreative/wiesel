@@ -108,10 +108,12 @@ VkAccelerationStructureInstanceKHR MakeInstance(const glm::mat4& world,
   return instance;
 }
 
-// The mesh a renderer component puts in the TLAS, null when it has none yet.
+// The mesh a renderer component puts in the TLAS, null when it has none yet or
+// takes no part in shadows.
 template <typename T>
 std::shared_ptr<Mesh> TraceableMesh(const T& mr) {
-  if (!mr.enable_rendering || !mr.model_handle.IsValid()) {
+  if (!mr.receive_shadows || !mr.enable_rendering ||
+      !mr.model_handle.IsValid()) {
     return nullptr;
   }
   std::shared_ptr<Model> model =
@@ -573,13 +575,13 @@ void AccelerationStructureManager::BuildTLAS(VkCommandBuffer cmd,
     // With bones the mesh gets its own posed BLAS, without it is traced in
     // its bind pose like a static mesh.
     VkDeviceAddress blas_address = 0;
-    SkinnedBlas* skinned = (skel && skel->bone_descriptor)
+    SkinnedBlas* skinned = (skel && skel->palette)
                                ? GetSkinnedBlas(scene, entity, mesh)
                                : nullptr;
     if (skinned) {
       if (skinned->posed_frame != frame) {
         skinned->posed_frame = frame;
-        poses.push_back({skinned, skel->bone_descriptor});
+        poses.push_back({skinned, skel->palette->Descriptor()});
       }
       blas_address = skinned->blas.device_address;
     } else {
@@ -596,9 +598,6 @@ void AccelerationStructureManager::BuildTLAS(VkCommandBuffer cmd,
   // Mesh particles, each an instance of its effect's mesh.
   if (auto* particles = scene.GetSystem<ParticleSystem>()) {
     for (ParticleMeshBatch* batch : particles->GetMeshBatches(scene, frame)) {
-      if (!batch->binding.receive_shadows) {
-        continue;
-      }
       std::shared_ptr<Mesh> mesh = TraceableMesh(batch->binding);
       std::shared_ptr<AccelerationStructure> blas =
           mesh ? GetOrBuildBLAS(mesh) : nullptr;
@@ -628,26 +627,29 @@ void AccelerationStructureManager::BuildTLAS(VkCommandBuffer cmd,
   VkDeviceSize instances_size =
       sizeof(VkAccelerationStructureInstanceKHR) * instances.size();
   if (instances.size() > tlas_instance_capacity_) {
-    if (tlas_instance_buffer_ != VK_NULL_HANDLE) {
-      vmaDestroyBuffer(renderer_->GetAllocator(), tlas_instance_buffer_,
-                       tlas_instance_alloc_);
-    }
+    // Earlier frames may still build from the old one.
+    DeferDestroyBuffer(tlas_instance_buffer_, tlas_instance_alloc_);
     renderer_->CreateBuffer(
         instances_size,
         VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
+            VK_BUFFER_USAGE_TRANSFER_DST_BIT |
             VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR,
-        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-        tlas_instance_buffer_, tlas_instance_alloc_);
+        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, tlas_instance_buffer_,
+        tlas_instance_alloc_);
     tlas_instance_capacity_ = static_cast<uint32_t>(instances.size());
   }
 
-  // Upload instances
-  void* mapped = nullptr;
-  WIESEL_CHECK_VKRESULT(
-      vmaMapMemory(renderer_->GetAllocator(), tlas_instance_alloc_, &mapped));
-  memcpy(mapped, instances.data(), instances_size);
-  vmaUnmapMemory(renderer_->GetAllocator(), tlas_instance_alloc_);
+  // Recorded, so that neither an earlier frame nor another camera of this one
+  // builds from it.
+  MemoryBarrier(cmd, VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                VK_ACCESS_2_SHADER_READ_BIT, VK_PIPELINE_STAGE_2_COPY_BIT,
+                VK_ACCESS_2_TRANSFER_WRITE_BIT);
+  Renderer::RecordBufferWrite(cmd, tlas_instance_buffer_, instances.data(),
+                              instances_size);
+  MemoryBarrier(cmd, VK_PIPELINE_STAGE_2_COPY_BIT,
+                VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                VK_ACCESS_2_SHADER_READ_BIT);
 
   VkBufferDeviceAddressInfo instance_addr_info{};
   instance_addr_info.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
@@ -690,11 +692,8 @@ void AccelerationStructureManager::BuildTLAS(VkCommandBuffer cmd,
 
   // Persistent scratch buffer (grows as needed, survives until next frame)
   if (size_info.buildScratchSize > tlas_scratch_capacity_) {
-    if (tlas_scratch_buffer_ != VK_NULL_HANDLE) {
-      // Previous frame must be done since we're in a new frame's recording
-      vmaDestroyBuffer(renderer_->GetAllocator(), tlas_scratch_buffer_,
-                       tlas_scratch_alloc_);
-    }
+    // The previous frame's build may still be running on the old one.
+    DeferDestroyBuffer(tlas_scratch_buffer_, tlas_scratch_alloc_);
     tlas_scratch_buffer_ =
         CreateScratchBuffer(size_info.buildScratchSize, tlas_scratch_alloc_);
     tlas_scratch_capacity_ = size_info.buildScratchSize;
@@ -718,11 +717,13 @@ void AccelerationStructureManager::BuildTLAS(VkCommandBuffer cmd,
   renderer_->vkCmdBuildAccelerationStructuresKHR()(cmd, 1, &build_info,
                                                    &pRangeInfo);
 
-  // Barrier: AS build -> RT shader read
+  // Rays read it, and the build of another camera uses the same scratch.
   MemoryBarrier(cmd, VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                 VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
-                VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
-                VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR);
+                VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR |
+                    VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR |
+                    VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR);
 }
 
 VkAccelerationStructureKHR AccelerationStructureManager::GetTLAS() const {

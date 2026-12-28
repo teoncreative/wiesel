@@ -195,7 +195,9 @@ void SelectionOutlineFeature::AddPasses(RenderGraph& graph,
             loaded[si]->HasComponent<SkeletalAnimRuntime>(smr.skeleton_root)) {
           auto& runtime =
               loaded[si]->GetComponent<SkeletalAnimRuntime>(smr.skeleton_root);
-          bone_desc = runtime.bone_descriptor;
+          if (runtime.palette) {
+            bone_desc = runtime.palette->Descriptor();
+          }
         }
         try_add_mesh(smr.model_handle, smr.mesh_index, bone_desc);
       }

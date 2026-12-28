@@ -50,4 +50,31 @@ class UniformBuffer : public MemoryBuffer {
   void* data_ = nullptr;
 };
 
+class DescriptorSet;
+
+// The bones of a rig as shaders read them. A rig is posed while the frames
+// before are still being drawn, so every frame in flight has its own copy.
+class BonePalette {
+ public:
+  // Keeps the matrices for the frames to come.
+  void Set(const std::vector<glm::mat4>& bones);
+
+  const std::vector<glm::mat4>& bones() const { return bones_; }
+
+  // The copy of the frame being recorded, brought up to date. Only between
+  // Renderer::BeginRender and the end of that frame.
+  const std::shared_ptr<DescriptorSet>& Descriptor();
+
+ private:
+  struct Copy {
+    std::shared_ptr<UniformBuffer> buffer;
+    std::shared_ptr<DescriptorSet> descriptor;
+    uint64_t version = 0;
+  };
+
+  std::vector<glm::mat4> bones_;
+  uint64_t version_ = 0;
+  std::vector<Copy> copies_;
+};
+
 }  // namespace wiesel
