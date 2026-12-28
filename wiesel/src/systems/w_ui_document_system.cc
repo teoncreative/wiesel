@@ -58,8 +58,12 @@ void UIDocumentSystem::Update(Scene& scene, float delta_time) {
 
       auto doc_asset = assets.GetOrStartLoad<UIDocumentAsset>(doc.document_handle);
       if (doc_asset && !doc_asset->vfs_path.empty()) {
+        // Numbered, since a scene that is loaded again has the same ids while
+        // the old one is still around.
+        static uint64_t created = 0;
         IdComponent id_component = registry.get<IdComponent>(entity);
-        rt2.context_name = "ui_" + id_component.Id.ToString();
+        rt2.context_name = "ui_" + id_component.Id.ToString() + "_" +
+                           std::to_string(created++);
 
         glm::vec2 vp = scene.GetRenderResolution();
         if (vp.x < 1 || vp.y < 1) {

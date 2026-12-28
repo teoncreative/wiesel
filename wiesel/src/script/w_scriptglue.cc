@@ -3708,10 +3708,11 @@ void Internals_Debug_LogError(MonoString* message) {
   VALIDATE_SCENE_OR_RETURN(scene_ptr, entity_id, retval);          \
   if (!scene->HasComponent<UIDocumentComponent>(handle))           \
     return retval;                                                 \
-  auto& ui_doc = scene->GetComponent<UIDocumentComponent>(handle); \
-  auto* ui_rt = scene->GetRegistry().try_get<UIDocumentRuntime>(handle); \
-  if (!ui_rt)                                                      \
-    return retval
+  [[maybe_unused]] auto& ui_doc =                                  \
+      scene->GetComponent<UIDocumentComponent>(handle);            \
+  /* A script can be here before the document's first frame. */    \
+  [[maybe_unused]] auto* ui_rt =                                   \
+      &scene->GetRegistry().get_or_emplace<UIDocumentRuntime>(handle)
 
 void Internals_UIDocument_SetInt(uint64_t scene_ptr, uint64_t entity_id,
                                  MonoString* name, int value) {
