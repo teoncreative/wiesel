@@ -149,6 +149,8 @@ class VirtualFileSystem {
   // new one is fully on disk.
   bool WriteUserFile(const std::string& vfs_path, const std::string& content);
   bool DeleteUserFile(const std::string& vfs_path);
+  // Whether a path is one of those.
+  static bool IsUserPath(const std::string& vfs_path);
 
   // Register a virtual file entry so ListDirectory can show assets that
   // only exist in memory (e.g. built-in primitives). Creates intermediate

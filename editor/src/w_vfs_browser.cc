@@ -451,6 +451,8 @@ ImVec4 VfsBrowser::GetAssetColor(AssetType type) {
       return {0.50f, 0.72f, 0.50f, 1.0f};
     case AssetType::ParticleEffect:
       return {0.85f, 0.55f, 0.25f, 1.0f};
+    case AssetType::Text:
+      return {0.55f, 0.55f, 0.55f, 1.0f};
     default:
       return {0.40f, 0.40f, 0.40f, 1.0f};
   }
@@ -494,6 +496,8 @@ const char* VfsBrowser::GetAssetAbbrev(AssetType type) {
       return "COL";
     case AssetType::ParticleEffect:
       return "FX";
+    case AssetType::Text:
+      return "TXT";
     default:
       return "?";
   }

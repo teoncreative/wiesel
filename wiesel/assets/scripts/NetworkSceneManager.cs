@@ -2,14 +2,14 @@ namespace WieselEngine
 {
     public static class NetworkSceneManager
     {
-        public static void LoadScene(string name, LoadSceneMode mode = LoadSceneMode.Additive)
+        public static void LoadScene(SceneAsset scene, LoadSceneMode mode = LoadSceneMode.Additive)
         {
-            Internals.NetworkSceneManager_LoadScene(name, (int)mode);
+            Internals.NetworkSceneManager_LoadScene(scene.Handle, (int)mode);
         }
 
-        public static void LoadSceneWithLoading(string targetScene, string loadingScene)
+        public static void LoadSceneWithLoading(SceneAsset targetScene, SceneAsset loadingScene)
         {
-            Internals.NetworkSceneManager_LoadSceneWithLoading(targetScene, loadingScene);
+            Internals.NetworkSceneManager_LoadSceneWithLoading(targetScene.Handle, loadingScene.Handle);
         }
     }
 }

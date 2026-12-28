@@ -174,8 +174,6 @@ void GameLoader::ScanVfsPrefix(const std::string& prefix,
     }
 
     if (type == AssetType::Scene) {
-      Engine::scene_manager().RegisterScene(name, vfs_path);
-
       try {
         VfsFile file = Engine::vfs()->Open(vfs_path);
         if (file) {
@@ -199,7 +197,6 @@ void GameLoader::ScanVfsPrefix(const std::string& prefix,
 }
 
 void GameLoader::ScanAssets() {
-  Engine::scene_manager().ClearRegisteredScenes();
   std::vector<std::string> scenes_to_preload;
 
   // Scan engine assets first, then project assets.
@@ -343,6 +340,8 @@ bool GameLoader::LoadStartScene(const GameInfo& info) {
   // carried on when it did not. The caller discards the result, which is why it
   // went unnoticed; what it actually cost was the camera setup below, skipped
   // on every successful load. A scene with no authored camera never noticed.
+  scene->SetAssetHandle(info.start_scene);
+  scene->SetName(meta->name);
   if (!scene_serializer::DeserializeFromFile(*scene,
                                              meta->virtual_source_path)) {
     return false;

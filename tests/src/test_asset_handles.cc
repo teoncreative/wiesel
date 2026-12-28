@@ -12,6 +12,8 @@
 #include <fstream>
 
 #include "asset/w_asset_links.h"
+#include "networking/w_replication_packets.h"
+#include "script/w_asset_catalog.h"
 #include "util/w_vfs.h"
 #include "w_test.h"
 
@@ -28,6 +30,10 @@ const AssetHandle kSecond =
 void WriteText(const std::filesystem::path& path, const std::string& text) {
   std::filesystem::create_directories(path.parent_path());
   std::ofstream(path) << text;
+}
+
+bool Has(const std::string& text, const std::string& part) {
+  return text.find(part) != std::string::npos;
 }
 
 // A mounted folder of its own that is gone after the test.
@@ -111,4 +117,64 @@ WIESEL_TEST(CopiedFolderGetsHandlesOfItsOwn) {
   EXPECT_TRUE(folder.vfs.FileExists("app://set_copy/deep/a.wav"));
   EXPECT_TRUE(!folder.vfs.FileExists("app://set_copy/deep/a.wav.meta"));
   EXPECT_TRUE(folder.vfs.FileExists("app://set/deep/a.wav.meta"));
+}
+
+WIESEL_TEST(AssetCatalogNamesFoldersAndAssets) {
+  std::string source = GenerateAssetCatalog({
+      {"audio/boss_roar_0.wav", AssetType::Audio, kFirst},
+      {"scenes/2nd level.wscene", AssetType::Scene, kSecond},
+      {"readme.txt", AssetType::Text, kSecond},
+      {"textures/skin.png", AssetType::Texture, kFirst},
+  });
+  EXPECT_TRUE(Has(source, "public static class Assets\n"));
+  EXPECT_TRUE(Has(source, "    public static class Audio\n"));
+  EXPECT_TRUE(Has(source,
+                  "        public static readonly AudioClip BossRoar0 = new "
+                  "AudioClip { Handle = \"" +
+                      kFirst.ToString() + "\" };\n"));
+  EXPECT_TRUE(Has(source, "SceneAsset _2ndLevel = "));
+  EXPECT_TRUE(Has(source, "    public static readonly TextAsset Readme = "));
+  // Scripts have no type for a texture.
+  EXPECT_TRUE(!Has(source, "Skin"));
+}
+
+WIESEL_TEST(AssetCatalogNamesDoNotClash) {
+  std::string source = GenerateAssetCatalog({
+      {"props/gun.glb", AssetType::Model, kFirst},
+      {"props/gun.wprefab", AssetType::Prefab, kSecond},
+      {"props/a-b.wav", AssetType::Audio, kFirst},
+      {"props/a_b.wav", AssetType::Audio, kSecond},
+      // Neither the class it is in nor a folder next to it.
+      {"props/props.wprefab", AssetType::Prefab, kFirst},
+      {"props/old.wmat", AssetType::Material, kFirst},
+      {"props/old/x.wmat", AssetType::Material, kFirst},
+  });
+  EXPECT_TRUE(Has(source, " Model GunModel = "));
+  EXPECT_TRUE(Has(source, " Prefab GunPrefab = "));
+  EXPECT_TRUE(Has(source, " AudioClip ABAudioClip = "));
+  EXPECT_TRUE(Has(source, " AudioClip ABAudioClip_2 = "));
+  EXPECT_TRUE(Has(source, " Prefab PropsPrefab = "));
+  EXPECT_TRUE(Has(source, " class Old\n"));
+  EXPECT_TRUE(Has(source, " Material OldMaterial = "));
+}
+
+WIESEL_TEST(AssetCatalogDoesNotDependOnTheOrder) {
+  AssetCatalogEntry a = {"x/a.wav", AssetType::Audio, kFirst};
+  AssetCatalogEntry b = {"b.wav", AssetType::Audio, kSecond};
+  EXPECT_TRUE(GenerateAssetCatalog({a, b}) == GenerateAssetCatalog({b, a}));
+}
+
+WIESEL_TEST(SceneLoadPacketKeepsBothScenes) {
+  auto packet = std::make_shared<SceneLoadPacket>();
+  packet->scene = kFirst;
+  packet->loading_scene = kSecond;
+  packet->load_mode = 1;
+
+  SceneLoadPacketSerializer serializer;
+  auto buffer = serializer.SerializeTyped(packet,
+                                          std::make_shared<znet::Buffer>());
+  auto read = serializer.DeserializeTyped(buffer);
+  EXPECT_TRUE(read->scene == kFirst);
+  EXPECT_TRUE(read->loading_scene == kSecond);
+  EXPECT_TRUE(read->load_mode == 1);
 }

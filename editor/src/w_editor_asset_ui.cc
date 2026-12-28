@@ -987,6 +987,7 @@ const char* AssetTypeIcon(AssetType type) {
     case AssetType::CursorSet:      return ICON_LC_MOUSE_POINTER;
     case AssetType::MeshCollider:   return ICON_LC_BOX;
     case AssetType::ParticleEffect: return ICON_LC_SPARKLES;
+    case AssetType::Text:           return ICON_LC_FILE_TEXT;
     default:                        return "";
   }
 }

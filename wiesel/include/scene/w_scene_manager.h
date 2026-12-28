@@ -78,39 +78,24 @@ class SceneManager {
 
   MultiScene& GetMultiScene() { return multi_scene_; }
 
-  // Find a loaded scene by name or raw pointer
-  WIESEL_GETTER_FN Scene* FindScene(const std::string& name) const;
-
-  // Register a scene file path with a name (e.g. "MainMenu", "Level1")
-  void RegisterScene(const std::string& name, const std::string& vfs_path);
-  void UnregisterScene(const std::string& name);
-
-  void ClearRegisteredScenes() { registered_scenes_.clear(); }
-
-  const std::map<std::string, std::string>& GetRegisteredScenes() const {
-    return registered_scenes_;
-  }
+  // The first loaded scene that came from the given scene asset.
+  WIESEL_GETTER_FN Scene* FindScene(const AssetHandle& scene_asset) const;
 
   // Synchronous scene loading - loads immediately and returns the scene.
   // Single: replaces all loaded scenes with the new one.
   // Additive: loads on top of existing scenes.
-  Scene* LoadScene(const std::string& name,
+  Scene* LoadScene(const AssetHandle& scene_asset,
                    LoadSceneMode mode = LoadSceneMode::Single);
-  Scene* LoadSceneFromPath(const std::string& vfs_path,
-                           LoadSceneMode mode = LoadSceneMode::Single);
 
   // Async scene loading - queued for next BeginFrame.
   // Safe to call from scripts during update.
-  void LoadSceneAsync(const std::string& name,
+  void LoadSceneAsync(const AssetHandle& scene_asset,
                       LoadSceneMode mode = LoadSceneMode::Single);
-  void LoadSceneAsyncFromPath(const std::string& vfs_path,
-                              LoadSceneMode mode = LoadSceneMode::Single);
 
   // Unloads an additively loaded scene. Queued: the scene stays loaded for
   // the rest of the frame and leaves before the next one begins, so this is
   // safe to call from scripts during update.
   void UnloadScene(Scene* scene);
-  void UnloadScene(const std::string& name);
   // At once, at the end of the program.
   void UnloadAll();
 
@@ -123,8 +108,8 @@ class SceneManager {
                            bool move_children = true);
 
   // Load with an intermediate loading screen scene
-  void LoadSceneWithLoading(const std::string& target_scene,
-                            const std::string& loading_scene);
+  void LoadSceneWithLoading(const AssetHandle& target_scene,
+                            const AssetHandle& loading_scene);
 
   // Query async loading state (for loading screen scripts)
   float GetLoadProgress() const { return load_progress_; }
@@ -167,7 +152,7 @@ class SceneManager {
     pending_async_loads_.clear();
     unload_requests_.clear();
     pending_unloads_.clear();
-    target_scene_path_.clear();
+    target_scene_asset_ = {};
     target_scene_.reset();
     scene_ready_ = false;
     load_progress_ = 0.0f;
@@ -228,11 +213,12 @@ class SceneManager {
   void EnsureDefaultResources();
   void CreateDefaultPipeline();
 
-  Scene* LoadAdditiveFromPath(const std::string& vfs_path,
-                              const std::string& name);
-  bool ReplacePrimaryScene(const std::string& vfs_path);
+  // Fills an empty scene from its asset. False when that does not exist or
+  // is broken.
+  bool ReadScene(Scene& scene, const AssetHandle& scene_asset);
+  Scene* LoadAdditive(const AssetHandle& scene_asset);
+  bool ReplacePrimaryScene(const AssetHandle& scene_asset);
 
-  static std::string DeriveNameFromPath(const std::string& vfs_path);
   void UnloadUnusedAssetsForScene(const std::vector<AssetHandle>& scene_assets);
 
   // Handle ID counter
@@ -242,11 +228,9 @@ class SceneManager {
   Scene* active_scene_ = nullptr;
   std::vector<std::unique_ptr<Scene>> loaded_scenes_;
   MultiScene multi_scene_{loaded_scenes_};
-  std::map<std::string, std::string> registered_scenes_;
 
   struct PendingAsyncLoad {
-    std::string vfs_path;
-    std::string name;
+    AssetHandle scene_asset;
     LoadSceneMode mode;
   };
 
@@ -257,7 +241,7 @@ class SceneManager {
   std::vector<std::unique_ptr<Scene>> pending_unloads_;
 
   // Async loading state
-  std::string target_scene_path_;
+  AssetHandle target_scene_asset_;
   std::unique_ptr<Scene> target_scene_;
   float load_progress_ = 0.0f;
   bool scene_ready_ = false;

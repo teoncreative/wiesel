@@ -16,6 +16,26 @@
 
 namespace wiesel {
 
+urkern::UUID UuidFromHalves(uint64_t hi, uint64_t lo) {
+  urkern::UUID::bytes bytes;
+  for (int i = 0; i < 8; i++) {
+    bytes[i] = static_cast<uint8_t>((hi >> (56 - i * 8)) & 0xFF);
+    bytes[8 + i] = static_cast<uint8_t>((lo >> (56 - i * 8)) & 0xFF);
+  }
+  return urkern::UUID(bytes);
+}
+
+static void WriteHandle(znet::Buffer& buffer, const AssetHandle& handle) {
+  buffer.WriteInt<uint64_t>(handle.id.hi());
+  buffer.WriteInt<uint64_t>(handle.id.lo());
+}
+
+static AssetHandle ReadHandle(znet::Buffer& buffer) {
+  uint64_t hi = buffer.ReadInt<uint64_t>();
+  uint64_t lo = buffer.ReadInt<uint64_t>();
+  return AssetHandle(UuidFromHalves(hi, lo));
+}
+
 // EntitySpawnPacketSerializer
 
 std::shared_ptr<znet::Buffer> EntitySpawnPacketSerializer::SerializeTyped(
@@ -32,7 +52,7 @@ std::shared_ptr<znet::Buffer> EntitySpawnPacketSerializer::SerializeTyped(
   }
   buffer->WriteInt<uint8_t>(packet->authority);
   buffer->WriteInt<uint64_t>(packet->owner_session_id);
-  buffer->WriteString(packet->scene_name);
+  WriteHandle(*buffer, packet->scene);
 
   if (packet->component_data && packet->component_data->size() > 0) {
     uint16_t data_size =
@@ -63,7 +83,7 @@ EntitySpawnPacketSerializer::DeserializeTyped(
   }
   packet->authority = buffer->ReadInt<uint8_t>();
   packet->owner_session_id = buffer->ReadInt<uint64_t>();
-  packet->scene_name = buffer->ReadString();
+  packet->scene = ReadHandle(*buffer);
 
   uint16_t data_size = buffer->ReadInt<uint16_t>();
   if (data_size > 0) {
@@ -233,8 +253,8 @@ SyncVarUpdatePacketSerializer::DeserializeTyped(
 std::shared_ptr<znet::Buffer> SceneLoadPacketSerializer::SerializeTyped(
     std::shared_ptr<SceneLoadPacket> packet,
     std::shared_ptr<znet::Buffer> buffer) {
-  buffer->WriteString(packet->scene_name);
-  buffer->WriteString(packet->loading_scene);
+  WriteHandle(*buffer, packet->scene);
+  WriteHandle(*buffer, packet->loading_scene);
   buffer->WriteInt<uint8_t>(packet->load_mode);
   return buffer;
 }
@@ -242,9 +262,9 @@ std::shared_ptr<znet::Buffer> SceneLoadPacketSerializer::SerializeTyped(
 std::shared_ptr<SceneLoadPacket> SceneLoadPacketSerializer::DeserializeTyped(
     std::shared_ptr<znet::Buffer> buffer) {
   auto packet = std::make_shared<SceneLoadPacket>();
-  packet->scene_name = buffer->ReadString();
+  packet->scene = ReadHandle(*buffer);
+  packet->loading_scene = ReadHandle(*buffer);
   packet->load_mode = buffer->ReadInt<uint8_t>();
-  packet->loading_scene = buffer->ReadString();
   return packet;
 }
 

@@ -494,6 +494,8 @@ void InitializeScriptFieldTypes() {
   RegisterAssetFieldType("Skybox");
   RegisterAssetFieldType("Model");
   RegisterAssetFieldType("Material");
+  RegisterAssetFieldType("SceneAsset");
+  RegisterAssetFieldType("TextAsset");
 
   // Font
   ScriptFieldTypeRegistry::Register("WieselEngine.Font", {

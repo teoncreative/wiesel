@@ -53,6 +53,17 @@
 
 namespace wiesel {
 
+// The handle a script passes as text, invalid for null.
+static AssetHandle ReadAssetHandle(MonoString* text) {
+  if (!text) {
+    return {};
+  }
+  char* cstr = mono_string_to_utf8(text);
+  AssetHandle handle = AssetHandle::FromString(cstr);
+  mono_free(cstr);
+  return handle;
+}
+
 #define WIESEL_ADD_INTERNAL_CALL(name)                     \
   mono_add_internal_call("WieselEngine.Internals::" #name, \
                          reinterpret_cast<void*>(Internals_##name))
@@ -1856,67 +1867,26 @@ void Internals_BillboardText_SetOccludedAlpha(uint64_t sp, uint64_t eid,
 
 // --- Audio bindings ---
 
-void Internals_Audio_PlayPath(MonoString* path, int bus, float volume,
+void Internals_Audio_PlayClip(MonoString* clip, int bus, float volume,
                               float pitch, bool loop) {
-  char* cstr = mono_string_to_utf8(path);
   SoundParams params;
   params.bus = static_cast<AudioBus>(bus);
   params.volume = volume;
   params.pitch = pitch;
   params.loop = loop;
-  Engine::audio().Play(cstr, params);
-  mono_free(cstr);
+  Engine::audio().Play(ReadAssetHandle(clip), params);
 }
 
-void Internals_Audio_PlayAtPath(MonoString* path, float x, float y, float z,
+void Internals_Audio_PlayAtClip(MonoString* clip, float x, float y, float z,
                                 int bus, float volume, float minDist,
                                 float maxDist) {
-  char* cstr = mono_string_to_utf8(path);
-  SoundParams params;
-  params.bus = static_cast<AudioBus>(bus);
-  params.volume = volume;
-  params.spatial_blend = 1.0f;
-  params.position = {x, y, z};
-  params.min_distance = minDist;
-  params.max_distance = maxDist;
-  Engine::audio().Play(cstr, params);
-  mono_free(cstr);
+  Engine::audio().PlaySoundAt(ReadAssetHandle(clip), {x, y, z},
+                              static_cast<AudioBus>(bus), volume, minDist,
+                              maxDist);
 }
 
-void Internals_Audio_PlayClip(MonoString* handle_str, int bus, float volume,
-                              float pitch, bool loop) {
-  char* cstr = mono_string_to_utf8(handle_str);
-  AssetHandle clip = AssetHandle::FromString(cstr);
-  mono_free(cstr);
-  SoundParams params;
-  params.bus = static_cast<AudioBus>(bus);
-  params.volume = volume;
-  params.pitch = pitch;
-  params.loop = loop;
-  Engine::audio().Play(clip, params);
-}
-
-void Internals_Audio_PlayAtClip(MonoString* handle_str, float x, float y,
-                                float z, int bus, float volume, float minDist,
-                                float maxDist) {
-  char* cstr = mono_string_to_utf8(handle_str);
-  AssetHandle clip = AssetHandle::FromString(cstr);
-  mono_free(cstr);
-  Engine::audio().PlaySoundAt(clip, {x, y, z}, static_cast<AudioBus>(bus),
-                              volume, minDist, maxDist);
-}
-
-void Internals_Audio_PlayMusic(MonoString* path, float volume) {
-  char* cstr = mono_string_to_utf8(path);
-  Engine::audio().PlayMusic(cstr, volume);
-  mono_free(cstr);
-}
-
-void Internals_Audio_PlayMusicClip(MonoString* handle_str, float volume) {
-  char* cstr = mono_string_to_utf8(handle_str);
-  AssetHandle clip = AssetHandle::FromString(cstr);
-  mono_free(cstr);
-  Engine::audio().PlayMusic(clip, volume);
+void Internals_Audio_PlayMusicClip(MonoString* clip, float volume) {
+  Engine::audio().PlayMusic(ReadAssetHandle(clip), volume);
 }
 
 void Internals_Audio_StopMusic() {
@@ -3479,40 +3449,20 @@ void Internals_Animator_ClearBoneRotation(uint64_t sp, uint64_t eid, int bone) {
 }
 
 // SceneManager internal calls
-void Internals_SceneManager_LoadScene(MonoString* name, int mode) {
-  char* cstr = mono_string_to_utf8(name);
-  Engine::scene_manager().LoadScene(cstr, static_cast<LoadSceneMode>(mode));
-  mono_free(cstr);
+void Internals_SceneManager_LoadScene(MonoString* scene, int mode) {
+  Engine::scene_manager().LoadScene(ReadAssetHandle(scene),
+                                    static_cast<LoadSceneMode>(mode));
 }
 
-void Internals_SceneManager_LoadScenePath(MonoString* path, int mode) {
-  char* cstr = mono_string_to_utf8(path);
-  Engine::scene_manager().LoadSceneFromPath(cstr,
-                                            static_cast<LoadSceneMode>(mode));
-  mono_free(cstr);
-}
-
-void Internals_SceneManager_LoadSceneAsync(MonoString* name, int mode) {
-  char* cstr = mono_string_to_utf8(name);
-  Engine::scene_manager().LoadSceneAsync(cstr,
+void Internals_SceneManager_LoadSceneAsync(MonoString* scene, int mode) {
+  Engine::scene_manager().LoadSceneAsync(ReadAssetHandle(scene),
                                          static_cast<LoadSceneMode>(mode));
-  mono_free(cstr);
-}
-
-void Internals_SceneManager_LoadSceneAsyncPath(MonoString* path, int mode) {
-  char* cstr = mono_string_to_utf8(path);
-  Engine::scene_manager().LoadSceneAsyncFromPath(
-      cstr, static_cast<LoadSceneMode>(mode));
-  mono_free(cstr);
 }
 
 void Internals_SceneManager_LoadSceneWithLoading(MonoString* target,
                                                  MonoString* loading) {
-  char* t = mono_string_to_utf8(target);
-  char* l = mono_string_to_utf8(loading);
-  Engine::scene_manager().LoadSceneWithLoading(t, l);
-  mono_free(t);
-  mono_free(l);
+  Engine::scene_manager().LoadSceneWithLoading(ReadAssetHandle(target),
+                                               ReadAssetHandle(loading));
 }
 
 float Internals_SceneManager_GetLoadProgress() {
@@ -3546,10 +3496,8 @@ MonoObject* Internals_Prefab_Instantiate(uint64_t scene_ptr,
   return Engine::script_manager().CreateCSharpEntity(scene, entity.handle());
 }
 
-void Internals_SceneManager_UnloadScene(MonoString* name) {
-  char* cstr = mono_string_to_utf8(name);
-  Engine::scene_manager().UnloadScene(std::string(cstr));
-  mono_free(cstr);
+void Internals_SceneManager_UnloadScene(uint64_t scene_ptr) {
+  Engine::scene_manager().UnloadScene(reinterpret_cast<Scene*>(scene_ptr));
 }
 
 int Internals_SceneManager_GetLoadedSceneCount() {
@@ -3564,11 +3512,9 @@ uint64_t Internals_SceneManager_GetLoadedScene(int index) {
   return reinterpret_cast<uint64_t>(scenes[index].get());
 }
 
-uint64_t Internals_SceneManager_FindScene(MonoString* name) {
-  char* cstr = mono_string_to_utf8(name);
-  Scene* scene = Engine::scene_manager().FindScene(cstr);
-  mono_free(cstr);
-  return scene ? reinterpret_cast<uint64_t>(scene) : 0;
+uint64_t Internals_SceneManager_FindScene(MonoString* scene) {
+  return reinterpret_cast<uint64_t>(
+      Engine::scene_manager().FindScene(ReadAssetHandle(scene)));
 }
 
 MonoString* Internals_Scene_GetName(uint64_t scene_ptr) {
@@ -4122,22 +4068,16 @@ void Internals_NetworkIdentity_SetAuthority(Scene* scene, entt::entity entity,
       static_cast<NetworkAuthority>(authority);
 }
 
-void Internals_NetworkSceneManager_LoadScene(MonoString* name, int mode) {
-  char* cname = mono_string_to_utf8(name);
-  LoadSceneMode load_mode = FromInt(mode);
-  Engine::network_scene_manager().LoadScene(cname, load_mode);
-  mono_free(cname);
+void Internals_NetworkSceneManager_LoadScene(MonoString* scene, int mode) {
+  Engine::network_scene_manager().LoadScene(ReadAssetHandle(scene),
+                                            FromInt(mode));
 }
 
 void Internals_NetworkSceneManager_LoadSceneWithLoading(MonoString* target,
                                                         MonoString* loading) {
-  char* ctarget = mono_string_to_utf8(target);
-  char* cloading = mono_string_to_utf8(loading);
-  Engine::network_scene_manager().LoadSceneWithLoading(ctarget, cloading);
-  mono_free(ctarget);
-  mono_free(cloading);
+  Engine::network_scene_manager().LoadSceneWithLoading(
+      ReadAssetHandle(target), ReadAssetHandle(loading));
 }
-
 
 #define GET_NET_IDENTITY_OR_RETURN(sp, eid, retval) \
   VALIDATE_SCENE_OR_RETURN(sp, eid, retval);        \
@@ -4314,44 +4254,24 @@ MonoString* Internals_Cursor_GetState() {
 }
 
 // -- Files --
-//
-// Reads go through the VFS rather than System.IO so a game works the same
-// from a loose assets directory and from a packed .wpak, where a filesystem
-// path does not exist at all.
 
-MonoString* Internals_Files_ReadText(MonoString* path) {
-  char* cstr = mono_string_to_utf8(path);
-  std::string virtual_path = cstr;
-  mono_free(cstr);
-
+// Null when there is no such file.
+static MonoString* ReadTextFile(const std::string& vfs_path) {
   VirtualFileSystem& vfs = *Engine::vfs();
-  if (!vfs.FileExists(virtual_path)) {
+  if (!vfs.FileExists(vfs_path)) {
     return nullptr;
   }
-  VfsFile file = vfs.Open(virtual_path);
-  std::vector<char> chars = file.AsChars();
-  std::string content(chars.begin(), chars.end());
+  VfsFile file = vfs.Open(vfs_path);
+  std::string content(reinterpret_cast<const char*>(file.Data()), file.Size());
   return mono_string_new(Engine::script_manager().app_domain(),
                          content.c_str());
 }
 
-bool Internals_Files_Exists(MonoString* path) {
-  char* cstr = mono_string_to_utf8(path);
-  std::string virtual_path = cstr;
-  mono_free(cstr);
-  return Engine::vfs()->FileExists(virtual_path);
-}
-
-// Seconds since the epoch, or 0 when there is no file behind the path. A
-// packed mount has no physical path, so hot reload built on this switches
-// itself off in a shipped build rather than needing a separate flag.
-int64_t Internals_Files_GetModifiedTime(MonoString* path) {
-  char* cstr = mono_string_to_utf8(path);
-  std::string virtual_path = cstr;
-  mono_free(cstr);
-
+// Seconds since the epoch, or 0 when there is no file on disk. An archive has
+// none, so hot reload built on this switches itself off in a shipped build.
+static int64_t ReadModifiedTime(const std::string& vfs_path) {
   std::optional<std::filesystem::path> physical =
-      Engine::vfs()->GetPhysicalPath(virtual_path);
+      Engine::vfs()->GetPhysicalPath(vfs_path);
   if (!physical) {
     return 0;
   }
@@ -4361,9 +4281,59 @@ int64_t Internals_Files_GetModifiedTime(MonoString* path) {
   if (ec) {
     return 0;
   }
+  // The clock of files counts from a time of its own.
   return std::chrono::duration_cast<std::chrono::seconds>(
-             time.time_since_epoch())
+             std::chrono::clock_cast<std::chrono::system_clock>(time)
+                 .time_since_epoch())
       .count();
+}
+
+// The path of a file of the player. Empty, with an error, for anything else:
+// what ships with the game is an asset and has a handle.
+static std::string ReadUserPath(MonoString* path) {
+  if (!path) {
+    return "";
+  }
+  char* cstr = mono_string_to_utf8(path);
+  std::string vfs_path = cstr;
+  mono_free(cstr);
+  if (!VirtualFileSystem::IsUserPath(vfs_path)) {
+    LOG_ERROR("Files only reaches user://, use a TextAsset for '{}'", vfs_path);
+    return "";
+  }
+  return vfs_path;
+}
+
+MonoString* Internals_Files_ReadText(MonoString* path) {
+  std::string vfs_path = ReadUserPath(path);
+  return vfs_path.empty() ? nullptr : ReadTextFile(vfs_path);
+}
+
+bool Internals_Files_Exists(MonoString* path) {
+  std::string vfs_path = ReadUserPath(path);
+  return !vfs_path.empty() && Engine::vfs()->FileExists(vfs_path);
+}
+
+int64_t Internals_Files_GetModifiedTime(MonoString* path) {
+  std::string vfs_path = ReadUserPath(path);
+  return vfs_path.empty() ? 0 : ReadModifiedTime(vfs_path);
+}
+
+// The file of a text asset, empty when `asset` is not one.
+static std::string FindTextFile(MonoString* asset) {
+  const AssetMetadata* meta =
+      Engine::asset_manager().GetMetadata(ReadAssetHandle(asset));
+  return meta && meta->type == AssetType::Text ? meta->virtual_source_path : "";
+}
+
+MonoString* Internals_TextAsset_ReadText(MonoString* asset) {
+  std::string vfs_path = FindTextFile(asset);
+  return vfs_path.empty() ? nullptr : ReadTextFile(vfs_path);
+}
+
+int64_t Internals_TextAsset_GetModifiedTime(MonoString* asset) {
+  std::string vfs_path = FindTextFile(asset);
+  return vfs_path.empty() ? 0 : ReadModifiedTime(vfs_path);
 }
 
 bool Internals_Files_WriteText(MonoString* path, MonoString* text) {
@@ -4646,9 +4616,7 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Animator_SetIsPlaying);
   // SceneManager
   WIESEL_ADD_INTERNAL_CALL(SceneManager_LoadScene);
-  WIESEL_ADD_INTERNAL_CALL(SceneManager_LoadScenePath);
   WIESEL_ADD_INTERNAL_CALL(SceneManager_LoadSceneAsync);
-  WIESEL_ADD_INTERNAL_CALL(SceneManager_LoadSceneAsyncPath);
   WIESEL_ADD_INTERNAL_CALL(SceneManager_LoadSceneWithLoading);
   WIESEL_ADD_INTERNAL_CALL(SceneManager_GetLoadProgress);
   WIESEL_ADD_INTERNAL_CALL(SceneManager_IsSceneReady);
@@ -4897,11 +4865,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(AudioSource_GetSpatialBlend);
   WIESEL_ADD_INTERNAL_CALL(AudioSource_SetSpatialBlend);
 
-  WIESEL_ADD_INTERNAL_CALL(Audio_PlayPath);
-  WIESEL_ADD_INTERNAL_CALL(Audio_PlayAtPath);
   WIESEL_ADD_INTERNAL_CALL(Audio_PlayClip);
   WIESEL_ADD_INTERNAL_CALL(Audio_PlayAtClip);
-  WIESEL_ADD_INTERNAL_CALL(Audio_PlayMusic);
   WIESEL_ADD_INTERNAL_CALL(Audio_PlayMusicClip);
   WIESEL_ADD_INTERNAL_CALL(Audio_StopMusic);
   WIESEL_ADD_INTERNAL_CALL(Audio_SetMasterVolume);
@@ -5008,6 +4973,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Files_ReadText);
   WIESEL_ADD_INTERNAL_CALL(Files_Exists);
   WIESEL_ADD_INTERNAL_CALL(Files_GetModifiedTime);
+  WIESEL_ADD_INTERNAL_CALL(TextAsset_ReadText);
+  WIESEL_ADD_INTERNAL_CALL(TextAsset_GetModifiedTime);
   WIESEL_ADD_INTERNAL_CALL(Files_WriteText);
   WIESEL_ADD_INTERNAL_CALL(Trails_Begin);
   WIESEL_ADD_INTERNAL_CALL(Trails_Append);

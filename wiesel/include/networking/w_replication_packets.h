@@ -11,12 +11,16 @@
 
 #pragma once
 
+#include "asset/w_asset_handle.h"
 #include "w_pch.h"
 #include "znet/buffer.h"
 #include "znet/packet.h"
 #include "znet/packet_serializer.h"
 
 namespace wiesel {
+
+// An id from the two halves it travels as.
+urkern::UUID UuidFromHalves(uint64_t hi, uint64_t lo);
 
 // Packet IDs 100-199 reserved for engine replication.
 // Game packets should use 0-99 or 200+.
@@ -46,7 +50,8 @@ class EntitySpawnPacket : public znet::Packet {
   std::vector<std::string> tags;
   uint8_t authority = 0;
   uint64_t owner_session_id = 0;
-  std::string scene_name;
+  // Asset of the scene it is in, invalid for a scene made at runtime.
+  AssetHandle scene;
   std::shared_ptr<znet::Buffer> component_data;
 };
 
@@ -179,9 +184,9 @@ class SceneLoadPacket : public znet::Packet {
  public:
   SceneLoadPacket() : Packet(kSceneLoadPacket) {}
 
-  std::string scene_name;
+  AssetHandle scene;
   uint8_t load_mode = 0;      // 0=Single, 1=Additive
-  std::string loading_scene;  // load_mode is ignored when this is set
+  AssetHandle loading_scene;  // load_mode is ignored when this is set
 };
 
 class SceneLoadPacketSerializer

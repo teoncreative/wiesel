@@ -576,10 +576,10 @@ bool VirtualFileSystem::WriteFile(const std::string& vfs_path,
   return out.good();
 }
 
-// Whether a normalized path names something inside user://.
-static bool IsUserPath(const std::string& normalized) {
+bool VirtualFileSystem::IsUserPath(const std::string& vfs_path) {
+  std::string normalized = NormalizePath(vfs_path);
   std::string_view rest = normalized;
-  std::string_view mount = VirtualFileSystem::kUserMount;
+  std::string_view mount = kUserMount;
   if (!rest.starts_with(mount)) {
     return false;
   }

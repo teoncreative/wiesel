@@ -139,25 +139,25 @@ WIESEL_TEST(SkyboxFindsItsFilesByHandle) {
   EXPECT_TRUE(FindSkyboxFiles(*data).size() == 6);
 }
 
-// Loads fonts through `load`, with one thread for loads in the background.
+// Loads texts through `load`, with one thread for loads in the background.
 struct SlowLoads {
   explicit SlowLoads(std::function<bool(AssetHandle)> load) {
     AssetTypeDesc desc;
     desc.Load = std::move(load);
-    AssetRegistry::Register(AssetType::Font, desc);
+    AssetRegistry::Register(AssetType::Text, desc);
     EngineThreads() = std::make_unique<urkern::ThreadPool>(1);
   }
 
   ~SlowLoads() {
     EngineThreads().reset();
-    AssetRegistry::Register(AssetType::Font, {});
+    AssetRegistry::Register(AssetType::Text, {});
   }
 };
 
 WIESEL_TEST(LoadSyncWaitsForALoadInTheBackground) {
   ImportFolder folder("wait");
-  folder.Write("a.ttf", "font");
-  AssetHandle font = folder.Import("a.ttf", AssetType::Font);
+  folder.Write("a.txt", "text");
+  AssetHandle text = folder.Import("a.txt", AssetType::Text);
   std::atomic<int> loads = 0;
   std::atomic<bool> begun = false;
   SlowLoads slow([&](AssetHandle) {
@@ -168,18 +168,18 @@ WIESEL_TEST(LoadSyncWaitsForALoadInTheBackground) {
   });
 
   AssetManager& manager = Engine::asset_manager();
-  manager.LoadAsync(font);
+  manager.LoadAsync(text);
   while (!begun) {
     std::this_thread::yield();
   }
-  EXPECT_TRUE(manager.LoadSync(font));
+  EXPECT_TRUE(manager.LoadSync(text));
   EXPECT_TRUE(loads == 1);
 }
 
 WIESEL_TEST(LoadSyncTakesOverAQueuedLoad) {
   ImportFolder folder("queue");
-  folder.Write("a.ttf", "font");
-  AssetHandle font = folder.Import("a.ttf", AssetType::Font);
+  folder.Write("a.txt", "text");
+  AssetHandle text = folder.Import("a.txt", AssetType::Text);
   std::atomic<int> loads = 0;
   std::atomic<bool> release = false;
   {
@@ -193,8 +193,8 @@ WIESEL_TEST(LoadSyncTakesOverAQueuedLoad) {
         std::this_thread::yield();
       }
     });
-    Engine::asset_manager().LoadAsync(font);
-    EXPECT_TRUE(Engine::asset_manager().LoadSync(font));
+    Engine::asset_manager().LoadAsync(text);
+    EXPECT_TRUE(Engine::asset_manager().LoadSync(text));
     release = true;
   }
   // The thread got to it later and left it alone.
@@ -203,14 +203,14 @@ WIESEL_TEST(LoadSyncTakesOverAQueuedLoad) {
 
 WIESEL_TEST(AssetThatNeedsItselfDoesNotHang) {
   ImportFolder folder("self");
-  folder.Write("a.ttf", "font");
-  AssetHandle font = folder.Import("a.ttf", AssetType::Font);
+  folder.Write("a.txt", "text");
+  AssetHandle text = folder.Import("a.txt", AssetType::Text);
   bool inner = true;
   SlowLoads slow([&](AssetHandle handle) {
     inner = Engine::asset_manager().LoadSync(handle);
     return true;
   });
-  EXPECT_TRUE(Engine::asset_manager().LoadSync(font));
+  EXPECT_TRUE(Engine::asset_manager().LoadSync(text));
   EXPECT_TRUE(!inner);
 }
 

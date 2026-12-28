@@ -85,10 +85,10 @@ class ReplicationManager {
   std::mutex destroy_mutex_;
   std::vector<uint32_t> pending_destroys_;
 
-  // Deferred spawns for scenes not yet loaded (client-side)
-  std::unordered_map<std::string, std::vector<ReplicationCommand>>
+  // Deferred spawns for scenes not yet loaded (client-side), by scene asset
+  std::unordered_map<AssetHandle, std::vector<ReplicationCommand>>
       deferred_spawns_;
-  std::unordered_set<std::string> loading_scenes_;
+  std::unordered_set<AssetHandle> loading_scenes_;
 
   bool handlers_registered_ = false;
 };

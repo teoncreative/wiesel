@@ -1,19 +1,14 @@
 namespace WieselEngine
 {
     /// <summary>
-    /// Reads and writes files through the engine's virtual file system.
+    /// Reads and writes the files of the player.
     /// </summary>
     /// <remarks>
-    /// Paths are VFS paths (<c>app://</c>, <c>engine://</c>, <c>user://</c>),
-    /// not filesystem paths. Going through the VFS rather than System.IO is
-    /// what lets a game read the same file from a loose assets directory
-    /// during development and from a packed archive after bundling, where no
-    /// filesystem path exists.
-    ///
-    /// <c>user://</c> is the game's own writable directory, for saves and
-    /// settings. It sits in the user's data folder under the game's name, so
-    /// a game run from the editor and the built game see the same files. It
-    /// is the only place a game can write.
+    /// Every path starts with <c>user://</c>, the game's own directory for
+    /// saves and settings. It sits in the user's data folder under the game's
+    /// name, so a game run from the editor and the built game see the same
+    /// files. What ships with the game is an asset, see
+    /// <see cref="TextAsset"/>.
     /// </remarks>
     public static class Files
     {
@@ -32,13 +27,8 @@ namespace WieselEngine
 
         /// <summary>
         /// Last modification time in seconds since the epoch, or 0 when there
-        /// is no file on disk behind the path.
+        /// is no such file.
         /// </summary>
-        /// <remarks>
-        /// A packed archive has no filesystem path, so this returns 0 there.
-        /// Hot reload built on this switches itself off in a shipped build
-        /// without needing a separate flag.
-        /// </remarks>
         public static long GetModifiedTime(string virtualPath)
         {
             return Internals.Files_GetModifiedTime(virtualPath);

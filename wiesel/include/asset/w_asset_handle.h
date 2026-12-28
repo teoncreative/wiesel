@@ -41,6 +41,7 @@ enum class AssetType : uint8_t {
   CursorSet = 16,
   MeshCollider = 17,
   ParticleEffect = 18,
+  Text = 19,
   Count
 };
 

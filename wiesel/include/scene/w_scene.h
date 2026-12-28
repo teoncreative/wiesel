@@ -61,9 +61,10 @@ class Scene {
 
   void SetName(const std::string& name) { name_ = name; }
 
-  const std::string& GetSourcePath() const { return source_path_; }
+  // The scene asset it was loaded from, invalid for one made at runtime.
+  const AssetHandle& GetAssetHandle() const { return asset_handle_; }
 
-  void SetSourcePath(const std::string& path) { source_path_ = path; }
+  void SetAssetHandle(const AssetHandle& handle) { asset_handle_ = handle; }
 
   Entity CreateEntity(const std::string& name = std::string());
   Entity CreateEntityWithUUID(urkern::UUID uuid,
@@ -271,7 +272,7 @@ class Scene {
   friend class SceneManager;
   SceneHandle handle_;
   std::string name_;
-  std::string source_path_;
+  AssetHandle asset_handle_;
   std::unordered_map<urkern::UUID, entt::entity> entities_;
   entt::registry registry_;
   bool is_running_{false};

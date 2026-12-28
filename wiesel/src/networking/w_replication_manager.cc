@@ -57,18 +57,18 @@ void ReplicationManager::ProcessIncomingCommands() {
 
   // Process deferred spawns for scenes that finished loading
   {
-    std::vector<std::string> loaded;
-    for (const std::string& scene_name : loading_scenes_) {
-      if (Engine::scene_manager().FindScene(scene_name)) {
-        loaded.push_back(scene_name);
+    std::vector<AssetHandle> loaded;
+    for (const AssetHandle& scene : loading_scenes_) {
+      if (Engine::scene_manager().FindScene(scene)) {
+        loaded.push_back(scene);
       }
     }
-    for (std::string& scene_name : loaded) {
-      loading_scenes_.erase(scene_name);
-      auto it = deferred_spawns_.find(scene_name);
+    for (const AssetHandle& scene : loaded) {
+      loading_scenes_.erase(scene);
+      auto it = deferred_spawns_.find(scene);
       if (it != deferred_spawns_.end()) {
         LOG_INFO("Processing {} deferred spawns for scene '{}'",
-                 it->second.size(), scene_name);
+                 it->second.size(), scene.ToString());
         for (auto& deferred_cmd : it->second) {
           commands.push_back(std::move(deferred_cmd));
         }
@@ -82,18 +82,19 @@ void ReplicationManager::ProcessIncomingCommands() {
       case ReplicationCommand::kSceneLoad: {
         auto packet = std::static_pointer_cast<SceneLoadPacket>(cmd.packet);
         LOG_INFO("Server requested scene load: '{}' (mode {})",
-                 packet->scene_name, static_cast<int>(packet->load_mode));
+                 packet->scene.ToString(),
+                 static_cast<int>(packet->load_mode));
 
-        loading_scenes_.insert(packet->scene_name);
+        loading_scenes_.insert(packet->scene);
 
-        if (packet->load_mode == 2) {
-          Engine::scene_manager().LoadSceneWithLoading(
-              packet->scene_name, packet->loading_scene);
+        if (packet->loading_scene.IsValid()) {
+          Engine::scene_manager().LoadSceneWithLoading(packet->scene,
+                                                       packet->loading_scene);
         } else {
           LoadSceneMode mode = (packet->load_mode == 1)
                                    ? LoadSceneMode::Additive
                                    : LoadSceneMode::Single;
-          Engine::scene_manager().LoadSceneAsync(packet->scene_name, mode);
+          Engine::scene_manager().LoadSceneAsync(packet->scene, mode);
         }
         break;
       }
@@ -102,11 +103,11 @@ void ReplicationManager::ProcessIncomingCommands() {
         auto packet =
             std::static_pointer_cast<EntitySpawnPacket>(cmd.packet);
 
-        if (!packet->scene_name.empty() &&
-            !Engine::scene_manager().FindScene(packet->scene_name)) {
-          deferred_spawns_[packet->scene_name].push_back(cmd);
+        if (packet->scene.IsValid() &&
+            !Engine::scene_manager().FindScene(packet->scene)) {
+          deferred_spawns_[packet->scene].push_back(cmd);
           LOG_DEBUG("Deferred entity spawn net_id={} for scene '{}'",
-                    packet->net_id, packet->scene_name);
+                    packet->net_id, packet->scene.ToString());
           break;
         }
 
@@ -612,7 +613,7 @@ std::shared_ptr<EntitySpawnPacket> ReplicationManager::BuildSpawnPacket(
   packet->tags = tag_comp.tags;
   packet->authority = static_cast<uint8_t>(net_id.authority);
   packet->owner_session_id = net_id.owner_session_id;
-  packet->scene_name = entity.GetScene()->GetName();
+  packet->scene = entity.GetScene()->GetAssetHandle();
   packet->component_data = component_buffer;
 
   // Include parent's net_id if parent has a NetworkIdentityComponent
@@ -634,33 +635,20 @@ void ReplicationManager::SpawnEntityFromPacket(
     return;
   }
 
-  Scene* target_scene = nullptr;
-  if (!packet->scene_name.empty()) {
-    target_scene = Engine::scene_manager().FindScene(packet->scene_name);
-  }
+  Scene* target_scene = Engine::scene_manager().FindScene(packet->scene);
   if (!target_scene) {
     target_scene = Engine::scene_manager().GetActiveScene();
   }
 
   if (!target_scene) {
-    if (!packet->scene_name.empty()) {
-      deferred_spawns_[packet->scene_name].push_back(
+    if (packet->scene.IsValid()) {
+      deferred_spawns_[packet->scene].push_back(
           {ReplicationCommand::kSpawn, packet});
     }
     return;
   }
 
-  urkern::UUID::bytes uuid_bytes;
-  for (int i = 0; i < 8; i++) {
-    uuid_bytes[i] = static_cast<uint8_t>(
-        (packet->uuid_hi >> (56 - i * 8)) & 0xFF);
-  }
-  for (int i = 0; i < 8; i++) {
-    uuid_bytes[8 + i] = static_cast<uint8_t>(
-        (packet->uuid_lo >> (56 - i * 8)) & 0xFF);
-  }
-
-  urkern::UUID uuid(uuid_bytes);
+  urkern::UUID uuid = UuidFromHalves(packet->uuid_hi, packet->uuid_lo);
 
   // An entity placed in the scene file exists on every machine that loads the
   // scene, with the same UUID, so the spawn packet for it has to adopt the

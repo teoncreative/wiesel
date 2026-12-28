@@ -37,6 +37,7 @@
 #include "scene/w_scene.h"
 #include "scene/w_scene_manager.h"
 #include "script/mono/w_monobehavior.h"
+#include "script/w_asset_catalog.h"
 #include "script/w_scriptglue.h"
 #include "ui/w_canvas.h"
 #include "ui/w_ui_document.h"
@@ -867,6 +868,16 @@ static std::vector<std::string> CollectCsFiles(const std::string& vfs_prefix) {
   return files;
 }
 
+// The scripts of the app and the generated class they name assets with. Empty
+// when it has no scripts.
+static std::vector<std::string> CollectAppSources() {
+  std::vector<std::string> sources = CollectCsFiles("app://");
+  if (!sources.empty()) {
+    sources.push_back(WriteAssetCatalog("out").string());
+  }
+  return sources;
+}
+
 // --- Helper: collect DLLs in working directory (excluding a specific one) ---
 static std::vector<std::string> CollectLinkLibs(
     const std::string& exclude_name) {
@@ -924,7 +935,7 @@ static bool NeedsRecompile(const std::vector<std::string>& sources,
 void ScriptManager::Reload() {
   PROFILE_ZONE_SCOPED_N("ScriptManager::Reload");
   auto core_sources = CollectCsFiles("engine://scripts");
-  auto app_sources = CollectCsFiles("app://");
+  std::vector<std::string> app_sources = CollectAppSources();
   bool debug = enable_debugger_;
 
   // Compile Core if needed
@@ -970,7 +981,7 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
   }
 
   std::vector<std::string> core_sources = CollectCsFiles("engine://scripts");
-  std::vector<std::string> app_sources = CollectCsFiles("app://");
+  std::vector<std::string> app_sources = CollectAppSources();
   bool need_core =
       force_recompile_core || NeedsRecompile(core_sources, kCoreDllPath);
 

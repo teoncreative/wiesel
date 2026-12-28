@@ -532,15 +532,11 @@ namespace WieselEngine
         // SceneManager
         // Synchronous scene loading
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SceneManager_LoadScene(string name, int mode);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SceneManager_LoadScenePath(string path, int mode);
+        public static extern void SceneManager_LoadScene(string scene, int mode);
 
         // Async scene loading (queued for next frame)
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SceneManager_LoadSceneAsync(string name, int mode);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SceneManager_LoadSceneAsyncPath(string path, int mode);
+        public static extern void SceneManager_LoadSceneAsync(string scene, int mode);
 
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void SceneManager_LoadSceneWithLoading(string targetScene, string loadingScene);
@@ -551,13 +547,13 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void SceneManager_ActivateLoadedScene();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void SceneManager_UnloadScene(string name);
+        public static extern void SceneManager_UnloadScene(ulong scenePtr);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern int SceneManager_GetLoadedSceneCount();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern ulong SceneManager_GetLoadedScene(int index);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern ulong SceneManager_FindScene(string name);
+        public static extern ulong SceneManager_FindScene(string scene);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern Entity SceneManager_MoveEntityToScene(ulong scenePtr, ulong entityId, ulong targetScenePtr, bool moveChildren);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
@@ -932,18 +928,11 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void AudioSource_SetSpatialBlend(ulong scenePtr, ulong entityId, float v);
 
-        // Audio (path-based)
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Audio_PlayPath(string path, int bus, float volume, float pitch, bool loop);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Audio_PlayAtPath(string path, float x, float y, float z, int bus, float volume, float minDist, float maxDist);
-        // Audio (clip/handle-based)
+        // Audio
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Audio_PlayClip(string handle, int bus, float volume, float pitch, bool loop);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Audio_PlayAtClip(string handle, float x, float y, float z, int bus, float volume, float minDist, float maxDist);
-        [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Audio_PlayMusic(string path, float volume);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Audio_PlayMusicClip(string handle, float volume);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
@@ -1190,6 +1179,12 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Files_Delete(string virtualPath);
 
+        // TextAsset
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string TextAsset_ReadText(string asset);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern long TextAsset_GetModifiedTime(string asset);
+
         // Trails
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern ulong Trails_Begin(ulong scenePtr, string effectHandle, float width, float r, float g, float b, float a);
@@ -1312,7 +1307,7 @@ namespace WieselEngine
 
         // Network Scene Manager
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void NetworkSceneManager_LoadScene(string name, int mode);
+        public static extern void NetworkSceneManager_LoadScene(string scene, int mode);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void NetworkSceneManager_LoadSceneWithLoading(string targetScene, string loadingScene);
 

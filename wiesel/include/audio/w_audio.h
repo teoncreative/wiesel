@@ -60,19 +60,10 @@ class AudioManager {
   bool Init();
   void Shutdown();
 
-  // Resolve an asset handle to its VFS path. Returns empty if invalid.
-  static std::string ResolveClipPath(const AssetHandle& handle);
-
-  // Play by VFS path
-  SoundHandle Play(const std::string& path, const SoundParams& params = {});
-
-  // Play by asset handle
   SoundHandle Play(const AssetHandle& clip, const SoundParams& params = {});
 
   // Fire-and-forget convenience
   void PlaySound(const AssetHandle& clip, AudioBus bus = AudioBus::SFX,
-                 float volume = 1.0f);
-  void PlaySound(const std::string& path, AudioBus bus = AudioBus::SFX,
                  float volume = 1.0f);
 
   // Fire-and-forget 3D
@@ -88,7 +79,6 @@ class AudioManager {
   void SetSoundVolume(SoundHandle handle, float volume);
 
   // Music (auto-loops, stops previous)
-  void PlayMusic(const std::string& path, float volume = 1.0f);
   void PlayMusic(const AssetHandle& clip, float volume = 1.0f);
   void StopMusic();
   bool IsMusicPlaying() const;

@@ -18,7 +18,7 @@
 
 namespace wiesel {
 
-void NetworkSceneManager::LoadScene(const std::string& name,
+void NetworkSceneManager::LoadScene(const AssetHandle& scene,
                                     LoadSceneMode mode) {
   auto& network = Engine::network();
   if (!network.is_server()) {
@@ -26,23 +26,23 @@ void NetworkSceneManager::LoadScene(const std::string& name,
     return;
   }
 
-  Engine::scene_manager().LoadScene(name, mode);
+  Engine::scene_manager().LoadScene(scene, mode);
 
   // Track for late joiners
-  network_loaded_scenes_.push_back({name, mode, ""});
+  network_loaded_scenes_.push_back({scene, mode, {}});
 
   // Broadcast to all clients
   auto packet = std::make_shared<SceneLoadPacket>();
-  packet->scene_name = name;
+  packet->scene = scene;
   packet->load_mode = ToInt(mode);
   network.Broadcast(packet, kNetworkSendControl);
 
   LOG_INFO("NetworkSceneManager: loaded scene '{}' (mode {}), broadcast to clients",
-           name, ToString(mode));
+           scene.ToString(), ToString(mode));
 }
 
 void NetworkSceneManager::LoadSceneWithLoading(
-    const std::string& target_scene, const std::string& loading_scene) {
+    const AssetHandle& target_scene, const AssetHandle& loading_scene) {
   auto& network = Engine::network();
   if (!network.is_server()) {
     LOG_WARN("NetworkSceneManager::LoadSceneWithLoading can only be called on the server");
@@ -57,13 +57,13 @@ void NetworkSceneManager::LoadSceneWithLoading(
 
   // Broadcast to all clients
   auto packet = std::make_shared<SceneLoadPacket>();
-  packet->scene_name = target_scene;
+  packet->scene = target_scene;
   packet->loading_scene = loading_scene;
   packet->load_mode = 0; // ignored
   network.Broadcast(packet, kNetworkSendControl);
 
   LOG_INFO("NetworkSceneManager: loading scene '{}' with loading screen '{}', broadcast to clients",
-           target_scene, loading_scene);
+           target_scene.ToString(), loading_scene.ToString());
 }
 
 void NetworkSceneManager::SyncToSession(uint64_t session_id) {
@@ -71,7 +71,7 @@ void NetworkSceneManager::SyncToSession(uint64_t session_id) {
 
   for (auto& entry : network_loaded_scenes_) {
     auto packet = std::make_shared<SceneLoadPacket>();
-    packet->scene_name = entry.scene_name;
+    packet->scene = entry.scene;
     packet->load_mode = ToInt(entry.load_mode);
     packet->loading_scene = entry.loading_scene;
     network.SendTo(session_id, packet, kNetworkSendControl);
@@ -81,9 +81,9 @@ void NetworkSceneManager::SyncToSession(uint64_t session_id) {
             network_loaded_scenes_.size(), session_id);
 }
 
-bool NetworkSceneManager::IsNetworkScene(const std::string& name) const {
+bool NetworkSceneManager::IsNetworkScene(const AssetHandle& scene) const {
   for (auto& entry : network_loaded_scenes_) {
-    if (entry.scene_name == name) {
+    if (entry.scene == scene) {
       return true;
     }
   }

@@ -18,6 +18,7 @@
 #include "scene/w_prefab.h"
 #include "scene/w_scene_manager.h"
 #include "scene/w_scene_serializer.h"
+#include "script/w_asset_catalog.h"
 #include "script/w_scriptmanager.h"
 #include "util/w_dialogs.h"
 #include "util/w_discord_rpc.h"
@@ -166,15 +167,15 @@ void EditorLayer::OpenScene(const std::string& vfs_path) {
   AutoSave();
   command_stack_.Clear();
 
-  Engine::scene_manager().LoadSceneFromPath(vfs_path);
+  AssetHandle scene_handle = GameLoader::ImportAsset(
+      VirtualFileSystem::Stem(vfs_path), AssetType::Scene, vfs_path);
+  Engine::scene_manager().LoadScene(scene_handle);
 
   current_scene_path_ = vfs_path;
   scene_dirty_ = false;
 
   // Track last opened scene in project
   if (std::shared_ptr<Project> p = active_project_) {
-    AssetHandle scene_handle =
-        Engine::asset_manager().FindBySourcePath(vfs_path);
     if (scene_handle.IsValid()) {
       p->GetSettings().last_scene = scene_handle;
     }
@@ -213,13 +214,9 @@ void EditorLayer::SaveScene() {
     if (active_project_) {
       active_project_->Save();
 
-      std::string scene_name = VirtualFileSystem::Stem(current_scene_path_);
-      Engine::scene_manager().RegisterScene(scene_name, current_scene_path_);
-
-      AssetManager& mgr = Engine::asset_manager();
-      if (!mgr.FindBySourcePath(current_scene_path_).IsValid()) {
-        mgr.Register(scene_name, AssetType::Scene, current_scene_path_);
-      }
+      scene()->SetAssetHandle(GameLoader::ImportAsset(
+          VirtualFileSystem::Stem(current_scene_path_), AssetType::Scene,
+          current_scene_path_));
     }
   }
 }
@@ -256,6 +253,7 @@ void EditorLayer::ClearScene() {
   }
   scene->ProcessDestroyQueue();
   scene->ResetPhysicsWorld();
+  scene->SetAssetHandle({});
   scene_dirty_ = false;
 }
 
@@ -701,6 +699,7 @@ void EditorLayer::ExportGame(const std::filesystem::path& export_dir) {
       }
     }
     if (!app_sources.empty()) {
+      app_sources.push_back(WriteAssetCatalog(build_out).string());
       std::vector<std::string> link_libs;
       fs::path core_dll = build_out / "Core.dll";
       if (fs::exists(core_dll)) {

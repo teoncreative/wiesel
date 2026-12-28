@@ -9,29 +9,14 @@ namespace WieselEngine
 
     public class Audio
     {
-        // Fire-and-forget 2D by VFS path
-        public static void Play(string path, AudioBus bus = AudioBus.SFX, float volume = 1.0f)
-        {
-            Internals.Audio_PlayPath(path, (int)bus, volume, 1.0f, false);
-        }
-
-        // Fire-and-forget 2D by AudioClip
+        // Fire-and-forget 2D
         public static void Play(AudioClip clip, AudioBus bus = AudioBus.SFX, float volume = 1.0f)
         {
             if (clip == null || !clip.IsValid()) return;
             Internals.Audio_PlayClip(clip.Handle, (int)bus, volume, 1.0f, false);
         }
 
-        // Fire-and-forget 3D by VFS path
-        public static void PlayAt(string path, Vector3f position,
-                                   AudioBus bus = AudioBus.SFX, float volume = 1.0f,
-                                   float minDistance = 1.0f, float maxDistance = 100.0f)
-        {
-            Internals.Audio_PlayAtPath(path, position.X, position.Y, position.Z,
-                                        (int)bus, volume, minDistance, maxDistance);
-        }
-
-        // Fire-and-forget 3D by AudioClip
+        // Fire-and-forget 3D
         public static void PlayAt(AudioClip clip, Vector3f position,
                                     AudioBus bus = AudioBus.SFX, float volume = 1.0f,
                                     float minDistance = 1.0f, float maxDistance = 100.0f)
@@ -42,11 +27,6 @@ namespace WieselEngine
         }
 
         // Music
-        public static void PlayMusic(string path, float volume = 1.0f)
-        {
-            Internals.Audio_PlayMusic(path, volume);
-        }
-
         public static void PlayMusic(AudioClip clip, float volume = 1.0f)
         {
             if (clip == null || !clip.IsValid()) return;

@@ -74,76 +74,50 @@ Scene* SceneManager::CreateScene() {
   return active_scene_;
 }
 
-Scene* SceneManager::FindScene(const std::string& name) const {
-  for (auto& scene : loaded_scenes_) {
-    if (scene->GetName() == name) {
+Scene* SceneManager::FindScene(const AssetHandle& scene_asset) const {
+  if (!scene_asset.IsValid()) {
+    return nullptr;
+  }
+  for (const std::unique_ptr<Scene>& scene : loaded_scenes_) {
+    if (scene->GetAssetHandle() == scene_asset) {
       return scene.get();
     }
   }
   return nullptr;
 }
 
-void SceneManager::RegisterScene(const std::string& name,
-                                 const std::string& vfs_path) {
-  registered_scenes_[name] = vfs_path;
-  LOG_INFO("Registered scene '{}' at {}", name, vfs_path);
-}
-
-void SceneManager::UnregisterScene(const std::string& name) {
-  registered_scenes_.erase(name);
-}
-
-std::string SceneManager::DeriveNameFromPath(const std::string& vfs_path) {
-  std::string name = vfs_path;
-  auto slash = name.find_last_of('/');
-  if (slash != std::string::npos) {
-    name = name.substr(slash + 1);
+// Null, with an error, when the handle is not the one of a scene.
+static const AssetMetadata* FindSceneAsset(const AssetHandle& scene_asset) {
+  const AssetMetadata* meta = Engine::asset_manager().GetMetadata(scene_asset);
+  if (!meta || meta->type != AssetType::Scene) {
+    LOG_ERROR("No scene with the handle {}", scene_asset.ToString());
+    return nullptr;
   }
-  auto dot = name.find_last_of('.');
-  if (dot != std::string::npos) {
-    name = name.substr(0, dot);
-  }
-  return name;
+  return meta;
 }
 
 // Synchronous loading
-Scene* SceneManager::LoadScene(const std::string& name, LoadSceneMode mode) {
-  auto it = registered_scenes_.find(name);
-  if (it == registered_scenes_.end()) {
-    LOG_ERROR("Scene '{}' not registered", name);
+Scene* SceneManager::LoadScene(const AssetHandle& scene_asset,
+                               LoadSceneMode mode) {
+  // Checked before anything is replaced.
+  if (!FindSceneAsset(scene_asset)) {
     return nullptr;
   }
-  return LoadSceneFromPath(it->second, mode);
-}
-
-Scene* SceneManager::LoadSceneFromPath(const std::string& vfs_path,
-                                       LoadSceneMode mode) {
   if (mode == LoadSceneMode::Single) {
-    if (ReplacePrimaryScene(vfs_path)) {
-      return active_scene_;
-    }
-    return nullptr;
+    return ReplacePrimaryScene(scene_asset) ? active_scene_ : nullptr;
   }
-  return LoadAdditiveFromPath(vfs_path, DeriveNameFromPath(vfs_path));
+  return LoadAdditive(scene_asset);
 }
 
 // Async loading (queued for next BeginFrame)
-void SceneManager::LoadSceneAsync(const std::string& name, LoadSceneMode mode) {
-  auto it = registered_scenes_.find(name);
-  if (it == registered_scenes_.end()) {
-    LOG_ERROR("Scene '{}' not registered", name);
+void SceneManager::LoadSceneAsync(const AssetHandle& scene_asset,
+                                  LoadSceneMode mode) {
+  const AssetMetadata* meta = FindSceneAsset(scene_asset);
+  if (!meta) {
     return;
   }
-  pending_async_loads_.push_back({it->second, name, mode});
-  LOG_INFO("Queued async scene load: '{}' ({})", name,
-           mode == LoadSceneMode::Single ? "single" : "additive");
-}
-
-void SceneManager::LoadSceneAsyncFromPath(const std::string& vfs_path,
-                                          LoadSceneMode mode) {
-  pending_async_loads_.push_back(
-      {vfs_path, DeriveNameFromPath(vfs_path), mode});
-  LOG_INFO("Queued async scene load from path: {} ({})", vfs_path,
+  pending_async_loads_.push_back({scene_asset, mode});
+  LOG_INFO("Queued async scene load: '{}' ({})", meta->name,
            mode == LoadSceneMode::Single ? "single" : "additive");
 }
 
@@ -173,16 +147,24 @@ void SceneManager::UnloadScene(Scene* scene) {
   LOG_INFO("Queued scene unload: '{}'", scene->GetName());
 }
 
-void SceneManager::UnloadScene(const std::string& name) {
-  Scene* scene = FindScene(name);
-  if (!scene) {
-    LOG_ERROR("Scene '{}' not found in loaded scenes", name);
-    return;
+bool SceneManager::ReadScene(Scene& scene, const AssetHandle& scene_asset) {
+  const AssetMetadata* meta = FindSceneAsset(scene_asset);
+  if (!meta) {
+    return false;
   }
-  UnloadScene(scene);
+  scene.SetAssetHandle(scene_asset);
+  scene.SetName(meta->name);
+  // Through the cache, so restarting a level or placing the same room several
+  // times does not parse it again.
+  if (!scene_serializer::DeserializeFromFile(scene,
+                                             meta->virtual_source_path)) {
+    LOG_ERROR("Failed to load scene: {}", meta->virtual_source_path);
+    return false;
+  }
+  return true;
 }
 
-bool SceneManager::ReplacePrimaryScene(const std::string& vfs_path) {
+bool SceneManager::ReplacePrimaryScene(const AssetHandle& scene_asset) {
   // Save old asset list for cleanup
   std::vector<AssetHandle> old_assets;
   bool old_keep_loaded = false;
@@ -200,13 +182,9 @@ bool SceneManager::ReplacePrimaryScene(const std::string& vfs_path) {
   // Create a fresh scene
   auto& new_scene = loaded_scenes_.emplace_back(std::make_unique<Scene>());
   new_scene->handle_ = AllocateHandle();
-  new_scene->SetSourcePath(vfs_path);
-  new_scene->SetName(DeriveNameFromPath(vfs_path));
   active_scene_ = new_scene.get();
 
-  // Through the cache, so restarting a level does not reparse it.
-  if (!scene_serializer::DeserializeFromFile(*active_scene_, vfs_path)) {
-    LOG_ERROR("Failed to load scene: {}", vfs_path);
+  if (!ReadScene(*active_scene_, scene_asset)) {
     return false;
   }
 
@@ -226,20 +204,14 @@ bool SceneManager::ReplacePrimaryScene(const std::string& vfs_path) {
   }
 
   active_scene_->ResetFirstUpdate();
-  LOG_INFO("Scene loaded: {}", vfs_path);
+  LOG_INFO("Scene loaded: '{}'", active_scene_->GetName());
   return true;
 }
 
-Scene* SceneManager::LoadAdditiveFromPath(const std::string& vfs_path,
-                                          const std::string& name) {
+Scene* SceneManager::LoadAdditive(const AssetHandle& scene_asset) {
   std::unique_ptr<Scene> new_scene = std::make_unique<Scene>();
   new_scene->handle_ = AllocateHandle();
-  new_scene->SetSourcePath(vfs_path);
-  new_scene->SetName(name);
-  // Additive loading is the case that most obviously repeats: the same room
-  // placed several times used to be parsed once per placement.
-  if (!scene_serializer::DeserializeFromFile(*new_scene, vfs_path)) {
-    LOG_ERROR("Failed to load additive scene: {}", vfs_path);
+  if (!ReadScene(*new_scene, scene_asset)) {
     return nullptr;
   }
 
@@ -255,7 +227,7 @@ Scene* SceneManager::LoadAdditiveFromPath(const std::string& vfs_path,
   new_scene->ResetFirstUpdate();
   Scene* result = new_scene.get();
   loaded_scenes_.push_back(std::move(new_scene));
-  LOG_INFO("Additive scene loaded: '{}' ({})", name, vfs_path);
+  LOG_INFO("Additive scene loaded: '{}'", result->GetName());
   return result;
 }
 
@@ -275,7 +247,7 @@ bool SceneManager::BeginFrame() {
   }
 
   // Auto-activate target scene when pre-loading is done
-  if (auto_activate_ && scene_ready_ && !target_scene_path_.empty()) {
+  if (auto_activate_ && scene_ready_ && target_scene_asset_.IsValid()) {
     ActivateLoadedScene();
   }
 
@@ -284,37 +256,27 @@ bool SceneManager::BeginFrame() {
   return false;
 }
 
-void SceneManager::LoadSceneWithLoading(const std::string& target_scene,
-                                        const std::string& loading_scene) {
-  std::map<std::string, std::string>::iterator target_it =
-      registered_scenes_.find(target_scene);
-  std::map<std::string, std::string>::iterator loading_it =
-      registered_scenes_.find(loading_scene);
-  if (target_it == registered_scenes_.end()) {
-    LOG_ERROR("Target scene '{}' not registered", target_scene);
-    return;
-  }
-  if (loading_it == registered_scenes_.end()) {
-    LOG_ERROR("Loading scene '{}' not registered", loading_scene);
+void SceneManager::LoadSceneWithLoading(const AssetHandle& target_scene,
+                                        const AssetHandle& loading_scene) {
+  const AssetMetadata* target = FindSceneAsset(target_scene);
+  const AssetMetadata* loading = FindSceneAsset(loading_scene);
+  if (!target || !loading) {
     return;
   }
 
-  target_scene_path_ = target_it->second;
+  target_scene_asset_ = target_scene;
   load_progress_ = 0.0f;
   scene_ready_ = false;
   auto_activate_ = true;
 
   // Switch to loading scene immediately (async single)
-  pending_async_loads_.push_back(
-      {loading_it->second, loading_scene, LoadSceneMode::Single});
-  LOG_INFO("Loading via intermediate scene: {} -> {}", loading_it->second,
-           target_it->second);
+  pending_async_loads_.push_back({loading_scene, LoadSceneMode::Single});
+  LOG_INFO("Loading via intermediate scene: '{}' -> '{}'", loading->name,
+           target->name);
 
   target_scene_ = std::make_unique<Scene>();
   target_scene_->handle_ = AllocateHandle();
-  if (!scene_serializer::DeserializeFromFile(*target_scene_,
-                                            target_scene_path_)) {
-    LOG_ERROR("Failed to pre-parse target scene: {}", target_scene_path_);
+  if (!ReadScene(*target_scene_, target_scene)) {
     target_scene_.reset();
     load_progress_ = 1.0f;
     scene_ready_ = true;
@@ -334,15 +296,13 @@ void SceneManager::LoadSceneWithLoading(const std::string& target_scene,
 }
 
 void SceneManager::ActivateLoadedScene() {
-  if (!scene_ready_ || target_scene_path_.empty()) {
+  if (!scene_ready_ || !target_scene_asset_.IsValid()) {
     LOG_WARN("No scene ready to activate");
     return;
   }
 
-  pending_async_loads_.push_back({target_scene_path_,
-                                  DeriveNameFromPath(target_scene_path_),
-                                  LoadSceneMode::Single});
-  target_scene_path_.clear();
+  pending_async_loads_.push_back({target_scene_asset_, LoadSceneMode::Single});
+  target_scene_asset_ = {};
   load_progress_ = 0.0f;
   scene_ready_ = false;
   auto_activate_ = false;
@@ -806,9 +766,9 @@ void SceneManager::ProcessPendingAsyncLoads() {
 
   for (const auto& load : loads) {
     if (load.mode == LoadSceneMode::Single) {
-      ReplacePrimaryScene(load.vfs_path);
+      ReplacePrimaryScene(load.scene_asset);
     } else {
-      LoadAdditiveFromPath(load.vfs_path, load.name);
+      LoadAdditive(load.scene_asset);
     }
   }
 }

@@ -2590,6 +2590,8 @@ void InitializeScriptFieldRenderers() {
   set_asset_render("Model", AssetType::Model);
   set_asset_render("Material", AssetType::Material);
   set_asset_render("Skybox", AssetType::Skybox);
+  set_asset_render("SceneAsset", AssetType::Scene);
+  set_asset_render("TextAsset", AssetType::Text);
 
   set_render("WieselEngine.Font",
       [](MonoObject* obj, MonoClassField* field, MonoProperty* prop,

@@ -60,12 +60,17 @@ const char* AssetTypeToString(AssetType type) {
       return "MeshCollider";
     case AssetType::ParticleEffect:
       return "ParticleEffect";
+    case AssetType::Text:
+      return "Text";
     default:
       return "Unknown";
   }
 }
 
 AssetType AssetTypeFromString(std::string_view s) {
+  if (s == "Text") {
+    return AssetType::Text;
+  }
   if (s == "Texture") {
     return AssetType::Texture;
   }

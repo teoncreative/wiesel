@@ -234,53 +234,32 @@ void AudioManager::Shutdown() {
   LOG_INFO("Audio engine shut down");
 }
 
-std::string AudioManager::ResolveClipPath(const AssetHandle& handle) {
-  if (!handle.IsValid()) {
+// The file of a clip, for miniaudio, which reads it through g_wiesel_vfs.
+// Empty when `clip` is not set or not a sound.
+static std::string FindClipFile(const AssetHandle& clip) {
+  if (!clip.IsValid()) {
     return "";
   }
-  const auto* meta = Engine::asset_manager().GetMetadata(handle);
+  const AssetMetadata* meta = Engine::asset_manager().GetMetadata(clip);
   if (!meta || meta->type != AssetType::Audio) {
+    LOG_ERROR("No sound with the handle {}", clip.ToString());
     return "";
   }
   return meta->virtual_source_path;
 }
 
-// --- Asset handle overloads ---
-
-SoundHandle AudioManager::Play(const AssetHandle& clip,
-                               const SoundParams& params) {
-  std::string path = ResolveClipPath(clip);
-  if (path.empty()) {
-    return {};
-  }
-  return Play(path, params);
-}
-
 void AudioManager::PlaySound(const AssetHandle& clip, AudioBus bus,
-                             float volume) {
-  std::string path = ResolveClipPath(clip);
-  if (path.empty()) {
-    return;
-  }
-  PlaySound(path, bus, volume);
-}
-
-void AudioManager::PlaySound(const std::string& path, AudioBus bus,
                              float volume) {
   SoundParams params;
   params.bus = bus;
   params.volume = volume;
-  Play(path, params);
+  Play(clip, params);
 }
 
 void AudioManager::PlaySoundAt(const AssetHandle& clip,
                                const glm::vec3& position, AudioBus bus,
                                float volume, float min_distance,
                                float max_distance) {
-  std::string path = ResolveClipPath(clip);
-  if (path.empty()) {
-    return;
-  }
   SoundParams params;
   params.bus = bus;
   params.volume = volume;
@@ -288,20 +267,16 @@ void AudioManager::PlaySoundAt(const AssetHandle& clip,
   params.position = position;
   params.min_distance = min_distance;
   params.max_distance = max_distance;
-  Play(path, params);
+  Play(clip, params);
 }
 
-void AudioManager::PlayMusic(const AssetHandle& clip, float volume) {
-  std::string path = ResolveClipPath(clip);
-  if (path.empty()) {
-    return;
-  }
-  PlayMusic(path, volume);
-}
-
-SoundHandle AudioManager::Play(const std::string& path,
+SoundHandle AudioManager::Play(const AssetHandle& clip,
                                const SoundParams& params) {
   if (!impl_->initialized) {
+    return {};
+  }
+  std::string path = FindClipFile(clip);
+  if (path.empty()) {
     return {};
   }
 
@@ -395,14 +370,17 @@ void AudioManager::SetSoundVolume(SoundHandle handle, float volume) {
   }
 }
 
-void AudioManager::PlayMusic(const std::string& path, float volume) {
+void AudioManager::PlayMusic(const AssetHandle& clip, float volume) {
+  if (!clip.IsValid()) {
+    return;
+  }
   StopMusic();
   SoundParams params;
   params.bus = AudioBus::Music;
   params.volume = volume;
   params.loop = true;
   params.stream = true;
-  impl_->current_music = Play(path, params);
+  impl_->current_music = Play(clip, params);
 }
 
 void AudioManager::StopMusic() {

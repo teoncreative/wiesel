@@ -15,6 +15,7 @@
 #include <imgui.h>
 
 #include "mono_compiler.h"
+#include "script/w_asset_catalog.h"
 #include "util/w_command.h"
 #include <urkern/thread_pool.h>
 #include "w_csharp_lang.h"
@@ -43,6 +44,8 @@ void EditorLayer::StartLsp() {
       lsp_project.AddSource(entry.path().string());
     }
   }
+
+  lsp_project.AddSource(WriteAssetCatalog(project_dir / "out").string());
 
   // Reference Core.dll for engine types (MonoBehavior, Entity, components, etc.)
   std::filesystem::path core_dll = std::filesystem::absolute("Core.dll");

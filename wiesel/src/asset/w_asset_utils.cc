@@ -72,6 +72,9 @@ AssetType ExtToAssetType(const std::string& ext) {
   if (ext == ".wshader") {
     return AssetType::Shader;
   }
+  if (ext == ".txt" || ext == ".json" || ext == ".csv") {
+    return AssetType::Text;
+  }
   return AssetType::None;
 }
 

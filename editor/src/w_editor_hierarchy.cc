@@ -367,12 +367,9 @@ void EditorLayer::RenderSceneHierarchyPanel() {
             ImGuiTreeNodeFlags_SpanFullWidth;
         std::string scene_label = current_scene->GetName();
         if (scene_label.empty()) {
-          const std::string& src = current_scene->GetSourcePath();
-          if (!src.empty()) {
-            scene_label = VirtualFileSystem::Stem(src);
-          } else {
-            scene_label = "Scene";
-          }
+          const AssetMetadata* meta = Engine::asset_manager().GetMetadata(
+              current_scene->GetAssetHandle());
+          scene_label = meta ? meta->name : "Scene";
         }
         std::string scene_node_label =
             std::string(ICON_LC_LAYERS_2 "  ") + scene_label + "##SceneRoot_" +
