@@ -1,6 +1,8 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 
+#include "noise.glsl"
+#include "pixel_size.glsl"
 #include "view_direction.glsl"
 
 #define SHADOW_MAP_CASCADE_COUNT 4
@@ -88,14 +90,21 @@ const vec2 poissonDisk[16] = vec2[](
     vec2( 0.14383161, -0.14100790)
 );
 
-// Per-pixel pseudo-random rotation to break banding
-float interleavedGradientNoise(vec2 screenPos) {
-    vec3 magic = vec3(0.06711056, 0.00583715, 52.9829189);
-    return fract(magic.z * fract(dot(screenPos, magic.xy)));
-}
+// How much of the sun arrives, from one cascade. Poisson disk PCF.
+float sampleShadowCascade(vec3 worldPos, vec3 normal, vec3 sunDir, uint cascadeIndex, float softness) {
+    mat4 toMap = shadowMatrices.viewProjectionMatrix[cascadeIndex];
+    ivec2 smSize = textureSize(shadowMap, 0).xy;
+    float filterRadius = (1.5 + float(cascadeIndex) * 0.5) * softness;
 
-// Sample shadow for a single cascade using Poisson disk PCF
-float sampleShadowCascade(vec4 shadowCoord, uint cascadeIndex, float filterRadius, float slopeBias) {
+    // The filter also looks at the ground next to the point, which on a slope
+    // is nearer to the sun. Lifting the point by as much as that can be keeps
+    // a surface from shading itself.
+    float texel = 2.0 / (length(vec3(toMap[0][0], toMap[1][0], toMap[2][0])) * float(smSize.x));
+    float cosine = clamp(dot(normal, sunDir), 0.0, 1.0);
+    float slope = sqrt(1.0 - cosine * cosine);
+    vec3 lifted = worldPos + normal * ((filterRadius + 1.0) * texel * slope + 0.001);
+
+    vec4 shadowCoord = biasMat * toMap * vec4(lifted, 1.0);
     shadowCoord /= shadowCoord.w;
 
     if (shadowCoord.z < 0.0 || shadowCoord.z > 1.0 ||
@@ -104,27 +113,53 @@ float sampleShadowCascade(vec4 shadowCoord, uint cascadeIndex, float filterRadiu
         return 1.0;
     }
 
-    // Depth bias: pull the receiver slightly toward the light to prevent acne
-    // without the large spatial offset that causes contact-edge leaking
-    float refZ = shadowCoord.z - slopeBias;
-
     vec2 screenPos = gl_FragCoord.xy;
     float angle = interleavedGradientNoise(screenPos) * 6.283185;
     float s = sin(angle);
     float c = cos(angle);
     mat2 rotation = mat2(c, s, -s, c);
 
-    ivec2 smSize = textureSize(shadowMap, 0).xy;
     vec2 texelSize = 1.0 / vec2(smSize);
 
     float shadow = 0.0;
     for (int i = 0; i < 16; ++i) {
         vec2 offset = rotation * poissonDisk[i] * filterRadius * texelSize;
         vec2 sampleUV = shadowCoord.xy + offset;
-        shadow += texture(shadowMap, vec4(sampleUV, float(cascadeIndex), refZ));
+        shadow += texture(shadowMap, vec4(sampleUV, float(cascadeIndex), shadowCoord.z));
     }
     return shadow / 16.0;
 }
+
+#ifndef USE_RT_SHADOWS
+const float CONTACT_LENGTH = 0.3;
+const float CONTACT_THICKNESS = 0.15;
+const int CONTACT_STEPS = 16;
+
+// Short shadows for lights without a shadow map and for what is too fine for
+// the cascades. Follows the way to the light through what is on the screen.
+// Returns how much light arrives.
+float contactShadow(vec3 viewPos, vec3 normal, vec3 toLight, float dist) {
+    float pixel = pixelSize(cam.projection, viewPos.z,
+                            float(textureSize(samplerDepth, 0).y));
+    vec3 start = viewPos + mat3(cam.viewMatrix) * normal * pixel * 1.5;
+    vec3 way = mat3(cam.viewMatrix) * toLight * min(CONTACT_LENGTH, dist);
+    float jitter = interleavedGradientNoise(gl_FragCoord.xy);
+    for (int i = 0; i < CONTACT_STEPS; ++i) {
+        float t = (float(i) + jitter) / float(CONTACT_STEPS);
+        vec3 p = start + way * t;
+        vec4 clip = cam.projection * vec4(p, 1.0);
+        vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+        if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
+            break;
+        }
+        float behind = p.z - texture(samplerDepth, uv).r;
+        if (behind > pixel + 0.004 && behind < CONTACT_THICKNESS) {
+            return smoothstep(0.4, 1.0, t);
+        }
+    }
+    return 1.0;
+}
+#endif
 
 // How much of the surroundings a surface mirrors. A rough one does not turn
 // into a mirror at flat angles.
@@ -293,6 +328,9 @@ void main() {
         float pAmbient = light.base.ambient * atten;
         vec3 ambient = pAmbient * diffuseColor * ambientOcclusion;
         vec3 lit = reflectLight(target, light.base, toLight) * atten;
+        if (shadowMatrices.enableShadows != 0 && light.castShadows != 0 && dot(normal, toLight) * atten * light.base.density > 0.02) {
+            lit *= contactShadow(viewPos, normal, toLight, dist);
+        }
         lit *= directOcclusion;
         pointResult += (ambient + lit) * light.base.color * light.base.density;
     }
@@ -306,14 +344,7 @@ void main() {
             }
         }
 
-        float nCos = clamp(dot(normal, sunDir), 0.0, 1.0);
-        float nSin = sqrt(1.0 - nCos * nCos);
-        vec3 shadowWorldPos = worldPos + normal * (0.008 * nSin + 0.001);
-
-        float filterRadius = (1.5 + float(cascadeIndex) * 0.5) * sunSoftness;
-
-        vec4 shadowCoord = biasMat * shadowMatrices.viewProjectionMatrix[cascadeIndex] * vec4(shadowWorldPos, 1.0);
-        shadow = sampleShadowCascade(shadowCoord, cascadeIndex, filterRadius, 0.0);
+        shadow = sampleShadowCascade(worldPos, normal, sunDir, cascadeIndex, sunSoftness);
 
         if (cascadeIndex < SHADOW_MAP_CASCADE_COUNT - 1) {
             float splitDepth = cam.cascadeSplits[cascadeIndex];
@@ -324,15 +355,15 @@ void main() {
 
             if (distToEdge > -blendZone && distToEdge < 0.0) {
                 float blendFactor = smoothstep(0.0, 1.0, (distToEdge + blendZone) / blendZone);
-                uint nextCascade = cascadeIndex + 1;
-                float nextFilterRadius = (1.5 + float(nextCascade) * 0.5) * sunSoftness;
-                vec4 nextShadowCoord = biasMat * shadowMatrices.viewProjectionMatrix[nextCascade] * vec4(shadowWorldPos, 1.0);
-                float nextShadow = sampleShadowCascade(nextShadowCoord, nextCascade, nextFilterRadius, 0.0);
+                float nextShadow = sampleShadowCascade(worldPos, normal, sunDir, cascadeIndex + 1, sunSoftness);
                 shadow = mix(shadow, nextShadow, blendFactor);
             }
         }
     }
 
+    if (shadowMatrices.enableShadows != 0 && hasSun && shadow > 0.0 && dot(normal, sunDir) > 0.0) {
+        shadow *= contactShadow(viewPos, normal, sunDir, CONTACT_LENGTH);
+    }
     shadow *= directOcclusion;
 
     vec3 sceneAmbient = ambientLight(normal, viewDir, diffuseColor, target.mirrored, matRoughness, matMetallic) * ambientOcclusion;
