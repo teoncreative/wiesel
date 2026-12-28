@@ -2827,11 +2827,7 @@ bool Internals_Physics_Raycast(Scene* scene, float ox, float oy, float oz,
   glm::vec3 origin(ox, oy, oz);
   glm::vec3 dir = glm::normalize(glm::vec3(dx, dy, dz));
   glm::vec3 to = origin + dir * maxDist;
-
-  entt::entity ignore =
-      (ignoreEntity != 0)
-          ? static_cast<entt::entity>(static_cast<uint32_t>(ignoreEntity))
-          : entt::null;
+  entt::entity ignore = static_cast<entt::entity>(ignoreEntity);
 
   RaycastHit hit;
   if (scene->GetPhysicsWorld().Raycast(origin, to, hit, ignore)) {

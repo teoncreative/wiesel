@@ -46,14 +46,13 @@ namespace WieselEngine
             get
             {
                 ulong id = Internals.Constraint_GetTarget(entity.ScenePtr, entity.Id);
-                if (id == 0) return null;
                 Entity target = new Entity(entity.ScenePtr, id);
                 return target.IsValid ? target : null;
             }
             set
             {
                 Internals.Constraint_SetTarget(entity.ScenePtr, entity.Id,
-                    value != null ? value.Id : 0);
+                    value != null ? value.Id : Entity.NoId);
             }
         }
 

@@ -7,6 +7,9 @@ namespace WieselEngine
         private ulong scenePtr;
         private ulong entityId;
 
+        // What the engine reads as no entity. Zero is the first one of a scene.
+        internal const ulong NoId = ulong.MaxValue;
+
         internal ulong Id { get { return entityId; } }
         internal ulong ScenePtr { get { return scenePtr; } }
 
@@ -85,8 +88,7 @@ namespace WieselEngine
         /// </summary>
         public void SetParent(Entity parent)
         {
-            // The engine reads the highest id as no entity.
-            ulong parentId = ReferenceEquals(parent, null) ? ulong.MaxValue : parent.Id;
+            ulong parentId = ReferenceEquals(parent, null) ? NoId : parent.Id;
             Internals.Entity_SetParent(scenePtr, entityId, parentId);
         }
 

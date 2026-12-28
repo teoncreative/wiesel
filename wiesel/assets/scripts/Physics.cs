@@ -13,13 +13,13 @@ namespace WieselEngine
         public static bool Raycast(Entity source, Vector3f origin, Vector3f direction, float maxDistance, out RaycastHit hit, Entity ignoreEntity = null)
         {
             ulong scenePtr = source.ScenePtr;
-            ulong ignoreId = ignoreEntity != null ? ignoreEntity.Id : 0;
+            ulong ignoreId = ignoreEntity != null ? ignoreEntity.Id : Entity.NoId;
             return RaycastInternal(scenePtr, origin, direction, maxDistance, out hit, ignoreId);
         }
 
         public static bool Raycast(Scene scene, Vector3f origin, Vector3f direction, float maxDistance, out RaycastHit hit)
         {
-            return RaycastInternal(scene.Ptr, origin, direction, maxDistance, out hit, 0);
+            return RaycastInternal(scene.Ptr, origin, direction, maxDistance, out hit, Entity.NoId);
         }
 
         public static Entity[] OverlapBox(Entity source, Vector3f center, Vector3f halfExtents)
