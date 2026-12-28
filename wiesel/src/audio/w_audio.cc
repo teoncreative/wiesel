@@ -9,6 +9,10 @@
 //        http://www.apache.org/licenses/LICENSE-2.0
 //
 
+// miniaudio reads .ogg only when it sees the Vorbis decoder.
+#define STB_VORBIS_HEADER_ONLY
+#include <stb_vorbis.c>
+
 #define MINIAUDIO_IMPLEMENTATION
 #include <miniaudio.h>
 
@@ -515,3 +519,7 @@ void AudioManager::Update() {
 }
 
 }  // namespace wiesel
+
+// Last, since it defines macros with very short names.
+#undef STB_VORBIS_HEADER_ONLY
+#include <stb_vorbis.c>
