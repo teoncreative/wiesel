@@ -71,7 +71,8 @@ int ProjectLoader::UnregisterMissingAppAssets() {
         std::string_view(path).substr(0, kAppPrefix.size()) != kAppPrefix) {
       continue;
     }
-    if (!vfs->FileExists(path)) {
+    // A texture inside a model exists as long as the model does.
+    if (!vfs->FileExists(path.substr(0, path.find('#')))) {
       to_remove.push_back(handle);
     }
   }

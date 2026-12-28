@@ -295,12 +295,7 @@ std::shared_ptr<Material> Material::Deserialize(const nlohmann::json& j) {
     auto& texj = j["textures"];
     auto load_tex = [&](const char* key, TextureSlot& slot) {
       if (texj.contains(key)) {
-        std::string val = texj[key].get<std::string>();
-        // Try as asset handle first, then as VFS path
-        AssetHandle h = AssetHandle::FromString(val);
-        if (!h.IsValid()) {
-          h = Engine::asset_manager().FindBySourcePath(val);
-        }
+        AssetHandle h = AssetHandle::FromString(texj[key].get<std::string>());
         if (h.IsValid()) {
           slot = TextureSlot(h);
         }

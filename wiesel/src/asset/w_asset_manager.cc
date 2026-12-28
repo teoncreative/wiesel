@@ -149,9 +149,6 @@ AssetHandle AssetManager::Register(const std::string& name, AssetType type,
     if (!virtual_source_path.empty()) {
       path_index_[virtual_source_path] = handle;
     }
-    if (!name.empty()) {
-      name_index_.try_emplace(name, handle);
-    }
 
     LOG_DEBUG("Registered asset '{}' [{}] path='{}' = {}", name,
               AssetTypeToString(type), virtual_source_path, handle.ToString());
@@ -193,9 +190,6 @@ bool AssetManager::Register(AssetHandle handle, const std::string& name,
     if (!virtual_source_path.empty()) {
       path_index_.try_emplace(virtual_source_path, handle);
     }
-    if (!name.empty()) {
-      name_index_.try_emplace(name, handle);
-    }
   }
 
   for (const auto& cb : on_registered_callbacks_) {
@@ -220,18 +214,29 @@ void AssetManager::Unregister(AssetHandle handle) {
     if (!meta.virtual_source_path.empty()) {
       path_index_.erase(meta.virtual_source_path);
     }
-    if (!meta.name.empty()) {
-      auto nit = name_index_.find(meta.name);
-      if (nit != name_index_.end() && nit->second == handle) {
-        name_index_.erase(nit);
-      }
-    }
     registry_.erase(it);
   }
 
   for (const auto& cb : on_unregistered_callbacks_) {
     cb(handle, entry->metadata);
   }
+}
+
+void AssetManager::Move(AssetHandle handle, const std::string& name,
+                        const std::string& virtual_source_path) {
+  std::unique_lock lock(registry_mutex_);
+  auto it = registry_.find(handle);
+  if (it == registry_.end()) {
+    return;
+  }
+  AssetMetadata& meta = it->second->metadata;
+  auto indexed = path_index_.find(meta.virtual_source_path);
+  if (indexed != path_index_.end() && indexed->second == handle) {
+    path_index_.erase(indexed);
+  }
+  meta.name = name;
+  meta.virtual_source_path = virtual_source_path;
+  path_index_[virtual_source_path] = handle;
 }
 
 void AssetManager::OnAssetRegistered(AssetCallback callback) {
@@ -256,15 +261,6 @@ const AssetMetadata* AssetManager::GetMetadata(AssetHandle handle) const {
     return nullptr;
   }
   return &it->second->metadata;
-}
-
-AssetHandle AssetManager::FindByName(const std::string& name) const {
-  std::shared_lock lock(registry_mutex_);
-  auto it = name_index_.find(name);
-  if (it != name_index_.end()) {
-    return it->second;
-  }
-  return kNullAssetHandle;
 }
 
 AssetHandle AssetManager::FindBySourcePath(
@@ -471,7 +467,6 @@ void AssetManager::Clear() {
   std::unique_lock lock(registry_mutex_);
   registry_.clear();
   path_index_.clear();
-  name_index_.clear();
   parent_to_dependents_.clear();
   dependent_to_parents_.clear();
 }

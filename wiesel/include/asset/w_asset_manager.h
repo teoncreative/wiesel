@@ -69,12 +69,17 @@ class AssetManager {
 
   void Unregister(AssetHandle handle);
 
+  // The file of the asset has another name or place now.
+  void Move(AssetHandle handle, const std::string& name,
+            const std::string& virtual_source_path);
+
   // Metadata queries
 
   bool HasAsset(AssetHandle handle) const;
   const AssetMetadata* GetMetadata(AssetHandle handle) const;
 
-  AssetHandle FindByName(const std::string& name) const;
+  // The asset a file is, for importing and for browsing files. Everything
+  // that refers to an asset keeps its handle, which survives a rename.
   AssetHandle FindBySourcePath(const std::string& virtual_source_path) const;
 
   std::vector<AssetHandle> GetAllOfType(AssetType type) const;
@@ -190,7 +195,6 @@ class AssetManager {
 
   std::unordered_map<AssetHandle, std::unique_ptr<AssetEntry>> registry_;
   std::unordered_map<std::string, AssetHandle> path_index_;
-  std::unordered_map<std::string, AssetHandle> name_index_;
 
   // Dependency graph: parent -> set of dependents
   std::unordered_map<AssetHandle, std::unordered_set<AssetHandle>>
@@ -203,7 +207,7 @@ class AssetManager {
   std::vector<AssetCallback> on_registered_callbacks_;
   std::vector<AssetCallback> on_unregistered_callbacks_;
 
-  // Thread safety: protects registry_, path_index_, name_index_, dependency
+  // Thread safety: protects registry_, path_index_, dependency
   // maps, and entry fields (resource, version). Loaders and callbacks are
   // accessed outside the lock to avoid deadlocks.
   mutable std::shared_mutex registry_mutex_;

@@ -22,6 +22,10 @@ namespace wiesel {
 // Load a model asset (Assimp import, mesh GPU upload, child texture loading).
 bool LoadModelAsset(AssetHandle handle);
 
+// Whether every texture, material and clip in the file of a model has its
+// handle in the .meta. Loading the model from a folder adds the missing ones.
+bool AreModelLinksComplete(AssetHandle handle);
+
 // Load a texture asset (standalone, external, or embedded via fragment URI).
 bool LoadTextureAsset(AssetHandle handle);
 

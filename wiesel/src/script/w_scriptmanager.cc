@@ -16,6 +16,7 @@
 #include "asset/w_asset_manager.h"
 #include "audio/w_audio.h"
 #include "behavior/w_behavior.h"
+#include "game/w_game_loader.h"
 #include "input/w_input.h"
 #include "mono_wrappers.h"
 #include "networking/w_replication_types.h"
@@ -886,7 +887,7 @@ static void RegisterScriptAssets(const std::string& vfs_prefix) {
     std::filesystem::path rel_path(vfs_path);
     if (rel_path.extension() == ".cs") {
       std::string name = rel_path.stem().string();
-      Engine::asset_manager().Register(name, AssetType::Script, vfs_path);
+      GameLoader::ImportAsset(name, AssetType::Script, vfs_path);
     }
   }
 }

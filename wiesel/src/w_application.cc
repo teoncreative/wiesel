@@ -284,12 +284,15 @@ void Application::SubmitToMainThread(std::function<void()> fn) {
 }
 
 void Application::ExecuteQueue() {
-  // this has to be inside its own scope or it might have problems
-  std::scoped_lock<std::mutex> lock(main_thread_queue_mutex_);
-  for (auto& func : main_thread_queue_) {
-    func();
+  // Taken first and run without the lock, so that a task can submit another.
+  std::vector<std::function<void()>> tasks;
+  {
+    std::scoped_lock<std::mutex> lock(main_thread_queue_mutex_);
+    tasks.swap(main_thread_queue_);
   }
-  main_thread_queue_.clear();
+  for (const std::function<void()>& task : tasks) {
+    task();
+  }
 }
 
 }  // namespace wiesel

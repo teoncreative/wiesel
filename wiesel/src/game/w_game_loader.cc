@@ -33,70 +33,23 @@ namespace wiesel {
 AssetHandle GameLoader::ImportAsset(const std::string& name, AssetType type,
                                     const std::string& vfs_path) {
   AssetManager& mgr = Engine::asset_manager();
-  AssetHandle handle;
+  AssetRegistry::MetaFileData meta_data = AssetRegistry::ReadMetaFile(vfs_path);
+  AssetHandle handle = meta_data.handle;
 
-  auto physical = Engine::vfs()->GetPhysicalPath(vfs_path);
-
-  // All asset types use .meta files for lightweight registration.
-  // Legacy JSON assets that embed asset_handle are migrated on first scan.
-  // Try VFS first (works for both physical and archive-based assets),
-  // then fall back to physical path for writing.
-  AssetRegistry::MetaFileData meta_data;
-  std::filesystem::path meta_path;
-  std::string meta_vfs_path = vfs_path + ".meta";
-  VfsFile meta_file = Engine::vfs()->Open(meta_vfs_path);
-  if (meta_file) {
-    try {
-      std::string content((std::istreambuf_iterator<char>(meta_file.Stream())),
-                          std::istreambuf_iterator<char>());
-      auto j = nlohmann::json::parse(content);
-      meta_data = AssetRegistry::ReadMetaFile(j);
-    } catch (...) {}
-  }
-  if (physical.has_value()) {
-    meta_path = physical->string() + ".meta";
-  }
-
-  if (meta_data.handle.IsValid()) {
-    handle = meta_data.handle;
-    if (!mgr.HasAsset(handle)) {
-      mgr.Register(handle, name, type, vfs_path);
-    }
-  } else if (AssetRegistry::HasSerializer(type)) {
-    // Migration: read handle from legacy JSON asset and create .meta
-    try {
-      VfsFile file = Engine::vfs()->Open(vfs_path);
-      if (!file) {
-        return {};
-      }
-      std::string content((std::istreambuf_iterator<char>(file.Stream())),
-                          std::istreambuf_iterator<char>());
-      auto j = nlohmann::json::parse(content);
-      std::string handle_str = j.value("asset_handle", "");
-      if (!handle_str.empty()) {
-        handle = AssetHandle::FromString(handle_str);
-      }
-    } catch (const std::exception& e) {
-      LOG_ERROR("Failed to import '{}': {}", vfs_path, e.what());
+  if (!handle.IsValid()) {
+    handle = mgr.Register(name, type, vfs_path);
+    AssetRegistry::WriteMetaFile(vfs_path, handle, type);
+  } else if (const AssetMetadata* known = mgr.GetMetadata(handle); !known) {
+    mgr.Register(handle, name, type, vfs_path);
+  } else if (known->virtual_source_path != vfs_path) {
+    if (Engine::vfs()->FileExists(known->virtual_source_path)) {
+      DCON_LOG_ERROR(
+          "'{}' has the same handle as '{}' and is left out. Delete the .meta "
+          "of the copy to give it a handle of its own.",
+          vfs_path, known->virtual_source_path);
       return {};
     }
-
-    if (!handle.IsValid()) {
-      handle = AssetHandle::Generate();
-    }
-
-    if (!mgr.HasAsset(handle)) {
-      mgr.Register(handle, name, type, vfs_path);
-    }
-
-    if (physical.has_value()) {
-      AssetRegistry::WriteMetaFile(meta_path, handle, type);
-    }
-  } else {
-    handle = mgr.Register(name, type, vfs_path);
-    if (handle.IsValid() && !meta_path.empty()) {
-      AssetRegistry::WriteMetaFile(meta_path, handle, type);
-    }
+    mgr.Move(handle, name, vfs_path);
   }
 
   if (handle.IsValid()) {

@@ -130,13 +130,8 @@ void EditorLayer::RenderAssetPropertiesPanel() {
     if (render_props && meta->properties) {
       bool changed = (*render_props)(meta->properties.get());
       if (changed) {
-        auto physical =
-            Engine::vfs()->GetPhysicalPath(meta->virtual_source_path);
-        if (physical.has_value()) {
-          std::filesystem::path meta_path = physical->string() + ".meta";
-          AssetRegistry::WriteMetaFile(meta_path, meta->handle, meta->type,
-                                       meta->properties.get());
-        }
+        AssetRegistry::WriteMetaFile(meta->virtual_source_path, meta->handle,
+                                     meta->type, meta->properties.get());
       }
     }
 

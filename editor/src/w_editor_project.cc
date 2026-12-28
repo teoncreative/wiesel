@@ -12,6 +12,7 @@
 
 #include <wpak/wpak.h>
 #include "asset/w_asset_manager.h"
+#include "asset/w_model_loader.h"
 #include "game/w_game_loader.h"
 #include "mono_compiler.h"
 #include "scene/w_prefab.h"
@@ -577,6 +578,26 @@ void EditorLayer::ExportGame() {
   });
 }
 
+// An exported game cannot look for the materials and textures of a model by
+// name, so models nobody has opened yet are imported now.
+// TOCHECK: built but never run, it needs the editor. Export a project with a
+// model that was just copied into its assets.
+static void ImportAppModels() {
+  AssetManager& manager = Engine::asset_manager();
+  for (const AssetHandle& handle : manager.GetAllOfType(AssetType::Model)) {
+    const AssetMetadata* meta = manager.GetMetadata(handle);
+    if (!meta || !meta->virtual_source_path.starts_with("app://") ||
+        AreModelLinksComplete(handle)) {
+      continue;
+    }
+    DCON_LOG_INFO("Export: Importing {}", meta->virtual_source_path);
+    manager.Unload(handle);
+    manager.LoadSync(handle);
+    // What it links is created there.
+    Engine::app().ExecuteQueue();
+  }
+}
+
 void EditorLayer::ExportGame(const std::filesystem::path& export_dir) {
   namespace fs = std::filesystem;
   fs::create_directories(export_dir);
@@ -584,6 +605,8 @@ void EditorLayer::ExportGame(const std::filesystem::path& export_dir) {
   DCON_LOG_INFO("Exporting game to: {}", export_dir.string());
 
   int next_pak_index_ = 1;
+
+  ImportAppModels();
 
   // Write gameinfo.wgame with search_paths for the export
   {

@@ -67,9 +67,11 @@ class Application {
   WIESEL_GETTER_FN const WindowSize& GetWindowSize();
 
   void SubmitToMainThread(std::function<void()> fn);
+  // Runs what was submitted so far. Every frame does, and so may code on the
+  // main thread that needs the result at once.
+  void ExecuteQueue();
 
  private:
-  void ExecuteQueue();
   void UpdateKeyboardAxis();
 
  protected:

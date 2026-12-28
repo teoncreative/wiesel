@@ -13,6 +13,8 @@
 
 #include <backends/imgui_impl_vulkan.h>
 
+#include "asset/w_asset_manager.h"
+#include "asset/w_asset_properties.h"
 #include "w_engine.h"
 
 namespace wiesel {
@@ -55,6 +57,16 @@ Texture::~Texture() {
       ImGui_ImplVulkan_RemoveTexture(imgui_desc);
     }
   });
+}
+
+// TOCHECK: until this went by handle the border was never found, so 9-slice
+// drawing has not been seen with a texture from an asset.
+glm::vec4 Texture::GetSliceBorder() const {
+  const AssetMetadata* meta =
+      Engine::asset_manager().GetMetadata(asset_handle_);
+  const auto* props =
+      meta ? meta->GetProperties<TextureAssetProperties>() : nullptr;
+  return props ? props->slice_border : glm::vec4(0.0f);
 }
 
 void Texture::MarkAllocated() {

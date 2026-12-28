@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include <filesystem>
 #include <functional>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -78,20 +77,19 @@ class AssetRegistry {
     nlohmann::json properties;
   };
 
-  static MetaFileData ReadMetaFile(const std::filesystem::path& path);
-  static MetaFileData ReadMetaFile(const nlohmann::json& j);
-  static void WriteMetaFile(const std::filesystem::path& path,
+  // The .meta of the asset at `vfs_path`, from a folder or an archive. Empty
+  // when there is none or it is broken.
+  static MetaFileData ReadMetaFile(const std::string& vfs_path);
+  // Keeps whatever else is in the file. Does nothing for an asset in an
+  // archive.
+  static void WriteMetaFile(const std::string& vfs_path,
                             const AssetHandle& handle, AssetType type,
                             const void* properties = nullptr);
 
-  // Sub-assets packed inside another file (e.g. a texture in a .glb) have no
-  // file of their own to carry a .meta, so their ids are pinned in the owning
-  // asset's .meta under "embedded", keyed by fragment ("texture_0"). Mints and
-  // persists an id on first call, returns the pinned one afterwards.
-  static AssetHandle PinEmbeddedHandle(const AssetHandle& owner,
-                                       AssetType owner_type,
-                                       const std::string& owner_vfs_path,
-                                       const std::string& fragment);
+  // The whole file as it is, an empty object when there is none.
+  static nlohmann::json ReadMetaJson(const std::string& vfs_path);
+  static bool WriteMetaJson(const std::string& vfs_path,
+                            const nlohmann::json& meta);
 
  private:
   static std::unordered_map<AssetType, AssetTypeDesc>& Registry();
@@ -111,11 +109,7 @@ AssetHandle AssetRegistry::Create(const std::string& name, AssetType type,
   if (!Save(handle, vfs_path)) {
     return {};
   }
-  auto physical = Engine::vfs()->GetPhysicalPath(vfs_path);
-  if (physical.has_value()) {
-    std::filesystem::path meta_path = physical->string() + ".meta";
-    WriteMetaFile(meta_path, handle, type);
-  }
+  WriteMetaFile(vfs_path, handle, type);
   return handle;
 }
 

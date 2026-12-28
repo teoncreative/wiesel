@@ -159,119 +159,70 @@ bool AssetRegistry::LoadJson(AssetHandle handle) {
 
 // --- Meta file operations ---
 
-AssetRegistry::MetaFileData AssetRegistry::ReadMetaFile(
-    const nlohmann::json& j) {
-  MetaFileData result;
-  result.handle = AssetHandle::FromString(j.value("handle", ""));
-  if (j.contains("type")) {
-    result.type = AssetTypeFromString(j["type"].get<std::string>());
+nlohmann::json AssetRegistry::ReadMetaJson(const std::string& vfs_path) {
+  std::string meta_path = vfs_path + ".meta";
+  if (!Engine::vfs()->FileExists(meta_path)) {
+    return nlohmann::json::object();
   }
-  if (j.contains("properties") && j["properties"].is_object()) {
-    result.properties = j["properties"];
+  VfsFile file = Engine::vfs()->Open(meta_path);
+  nlohmann::json meta = nlohmann::json::parse(
+      file.Data(), file.Data() + file.Size(), nullptr, false);
+  if (!meta.is_object()) {
+    LOG_ERROR("Broken meta file: {}", meta_path);
+    return nlohmann::json::object();
+  }
+  return meta;
+}
+
+bool AssetRegistry::WriteMetaJson(const std::string& vfs_path,
+                                  const nlohmann::json& meta) {
+  std::optional<std::filesystem::path> physical =
+      Engine::vfs()->GetPhysicalPath(vfs_path);
+  if (!physical) {
+    return false;
+  }
+  std::ofstream file(physical->string() + ".meta");
+  if (!file.is_open()) {
+    return false;
+  }
+  file << meta.dump(2);
+  return file.good();
+}
+
+AssetRegistry::MetaFileData AssetRegistry::ReadMetaFile(
+    const std::string& vfs_path) {
+  nlohmann::json meta = ReadMetaJson(vfs_path);
+  MetaFileData result;
+  try {
+    result.handle = AssetHandle::FromString(meta.value("handle", ""));
+    if (meta.contains("type")) {
+      result.type = AssetTypeFromString(meta["type"].get<std::string>());
+    }
+  } catch (const nlohmann::json::exception& e) {
+    LOG_ERROR("Broken meta file of {}: {}", vfs_path, e.what());
+    return {};
+  }
+  if (meta.contains("properties") && meta["properties"].is_object()) {
+    result.properties = meta["properties"];
   }
   return result;
 }
 
-AssetRegistry::MetaFileData AssetRegistry::ReadMetaFile(
-    const std::filesystem::path& path) {
-  if (!std::filesystem::exists(path)) {
-    return {};
-  }
-  std::ifstream file(path);
-  if (!file.is_open()) {
-    return {};
-  }
-  try {
-    nlohmann::json j;
-    file >> j;
-    return ReadMetaFile(j);
-  } catch (...) {
-    return {};
-  }
-}
-
-// Raw meta contents, so writers can merge instead of clobbering keys they
-// don't know about. Returns an empty object for missing or malformed files.
-static nlohmann::json ReadMetaJson(const std::filesystem::path& path) {
-  if (!std::filesystem::exists(path)) {
-    return nlohmann::json::object();
-  }
-  std::ifstream file(path);
-  if (!file.is_open()) {
-    return nlohmann::json::object();
-  }
-  try {
-    nlohmann::json j;
-    file >> j;
-    if (j.is_object()) {
-      return j;
-    }
-  } catch (...) {
-  }
-  return nlohmann::json::object();
-}
-
-void AssetRegistry::WriteMetaFile(const std::filesystem::path& path,
+void AssetRegistry::WriteMetaFile(const std::string& vfs_path,
                                   const AssetHandle& handle, AssetType type,
                                   const void* properties) {
-  // Merge over any existing meta so keys this writer doesn't produce (pinned
-  // embedded ids, properties when none were passed) survive the rewrite.
-  nlohmann::json j = ReadMetaJson(path);
-  j["handle"] = handle.ToString();
+  nlohmann::json meta = ReadMetaJson(vfs_path);
+  meta["handle"] = handle.ToString();
   if (type != AssetType::None) {
-    j["type"] = AssetTypeToString(type);
+    meta["type"] = AssetTypeToString(type);
   }
   if (properties) {
-    const auto* desc = Get(type);
+    const AssetTypeDesc* desc = Get(type);
     if (desc && desc->SerializeProperties) {
-      j["properties"] = desc->SerializeProperties(properties);
+      meta["properties"] = desc->SerializeProperties(properties);
     }
   }
-  std::ofstream file(path);
-  if (file.is_open()) {
-    file << j.dump(2);
-  }
-}
-
-AssetHandle AssetRegistry::PinEmbeddedHandle(const AssetHandle& owner,
-                                             AssetType owner_type,
-                                             const std::string& owner_vfs_path,
-                                             const std::string& fragment) {
-  auto physical = Engine::vfs()->GetPhysicalPath(owner_vfs_path);
-  if (!physical.has_value()) {
-    // Read-only mount (e.g. a .pak) - nothing to pin to, id stays session-local
-    return AssetHandle::Generate();
-  }
-  std::filesystem::path meta_path = physical->string() + ".meta";
-  nlohmann::json j = ReadMetaJson(meta_path);
-
-  if (j.contains("embedded") && j["embedded"].is_object() &&
-      j["embedded"].contains(fragment)) {
-    AssetHandle pinned =
-        AssetHandle::FromString(j["embedded"][fragment].get<std::string>());
-    if (pinned.IsValid()) {
-      return pinned;
-    }
-  }
-
-  AssetHandle pinned = AssetHandle::Generate();
-  if (!j.contains("embedded") || !j["embedded"].is_object()) {
-    j["embedded"] = nlohmann::json::object();
-  }
-  j["embedded"][fragment] = pinned.ToString();
-  j["handle"] = owner.ToString();
-  if (owner_type != AssetType::None) {
-    j["type"] = AssetTypeToString(owner_type);
-  }
-
-  std::ofstream file(meta_path);
-  if (!file.is_open()) {
-    LOG_WARN("Could not pin embedded asset id for '{}#{}'", owner_vfs_path,
-             fragment);
-    return pinned;
-  }
-  file << j.dump(2);
-  return pinned;
+  WriteMetaJson(vfs_path, meta);
 }
 
 // --- Helper functions - skeletal clips ---

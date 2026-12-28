@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "asset/w_asset_handle.h"
 #include "rendering/w_vma.h"
 #include "util/w_utils.h"
 #include "w_pch.h"
@@ -183,6 +184,12 @@ class Texture {
   bool is_allocated_;
   bool has_semi_transparency_ = false;
   std::string path_;
+  // The asset it was loaded for, if any.
+  AssetHandle asset_handle_;
+
+  // Edges (left, top, right, bottom) in pixels that keep their size when the
+  // texture is stretched, as set on its asset.
+  glm::vec4 GetSliceBorder() const;
 
   // Call after GPU allocation to track memory usage
   void MarkAllocated();

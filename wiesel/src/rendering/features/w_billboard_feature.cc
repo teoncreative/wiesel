@@ -455,15 +455,7 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
           glm::vec2 total = pixels_to_world_scale(
               world_pos, px_size, b.min_size, b.max_size);
 
-          glm::vec4 slice{0};
-          auto handle = assets.FindBySourcePath(b.cached_texture->path_);
-          if (handle.IsValid()) {
-            const auto* meta = assets.GetMetadata(handle);
-            if (meta) {
-              const auto* props = meta->GetProperties<TextureAssetProperties>();
-              if (props) slice = props->slice_border;
-            }
-          }
+          glm::vec4 slice = b.cached_texture->GetSliceBorder();
           bool sliced =
               slice.x > 0 || slice.y > 0 || slice.z > 0 || slice.w > 0;
 

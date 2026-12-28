@@ -14,11 +14,13 @@
 #include <assimp/IOStream.hpp>
 #include <assimp/IOSystem.hpp>
 #include <chrono>
+#include <functional>
 #include <future>
 #include <set>
 
 #include "animation/w_animation_clip_asset.h"
 #include "animation/w_pose.h"
+#include "asset/w_asset_links.h"
 #include "asset/w_asset_manager.h"
 #include "asset/w_asset_properties.h"
 #include "asset/w_asset_registry.h"
@@ -153,24 +155,34 @@ static glm::mat4 ConvertMatrix(const aiMatrix4x4& from) {
   return glm::transpose(glm::make_mat4(&from.a1));
 }
 
-static std::string NormalizeTexturePath(const std::string& raw,
-                                        const std::string& textures_dir) {
-  std::string s = raw;
-  size_t last_sep = s.find_last_of("/\\");
+// The textures of a material that ProcessMesh reads.
+static constexpr aiTextureType kLinkedTextureTypes[] = {
+    aiTextureType_DIFFUSE,    aiTextureType_NORMALS,
+    aiTextureType_SPECULAR,   aiTextureType_BASE_COLOR,
+    aiTextureType_DIFFUSE_ROUGHNESS, aiTextureType_METALNESS,
+    aiTextureType_OPACITY,
+};
+
+// A texture as the model file names it, seen from the folder of the model. An
+// absolute path is one on the author's machine, so only its file name counts.
+static std::string RelativeTextureName(const std::string& raw) {
+  size_t last_sep = raw.find_last_of("/\\");
   if (last_sep != std::string::npos &&
-      (s.find(':') != std::string::npos || s[0] == '/')) {
-    s = s.substr(last_sep + 1);
+      (raw.find(':') != std::string::npos || raw[0] == '/')) {
+    return raw.substr(last_sep + 1);
   }
-  return textures_dir + "/" + s;
+  return raw;
 }
 
 static void PreDecodeTextures(Model& model, const aiScene& scene);
-static bool LoadTexture(Model& model, std::shared_ptr<Mesh> mesh,
-                        aiMaterial* mat, aiTextureType type,
-                        const aiScene& scene);
-static std::shared_ptr<Mesh> ProcessMesh(Model& model, aiMesh* aiMesh,
+static bool LoadTexture(Model& model, AssetLinks& links,
+                        std::shared_ptr<Mesh> mesh, aiMaterial* mat,
+                        aiTextureType type, const aiScene& scene);
+static std::shared_ptr<Mesh> ProcessMesh(Model& model, AssetLinks& links,
+                                         aiMesh* aiMesh,
                                          const aiScene& aiScene);
-static void ProcessNode(Model& model, aiNode* node, const aiScene& scene,
+static void ProcessNode(Model& model, AssetLinks& links, aiNode* node,
+                        const aiScene& scene,
                         std::vector<std::shared_ptr<Mesh>>& meshes,
                         std::unordered_map<aiMesh*, int32_t>& mesh_cache,
                         int32_t parent_node_index);
@@ -410,6 +422,7 @@ bool LoadTextureAsset(AssetHandle handle) {
 
   auto texture = renderer->CreateTexture(pixels, 4, props, sampler);
   if (texture) {
+    texture->asset_handle_ = handle;
     texture->has_semi_transparency_ = has_semi_transparency;
   }
 
@@ -428,9 +441,158 @@ bool LoadTextureAsset(AssetHandle handle) {
   return true;
 }
 
+// Where the files made from a model go, without what tells them apart.
+static std::string ExtractedPathBase(const Model& model) {
+  return VirtualFileSystem::Parent(model.model_path) + "/" +
+         VirtualFileSystem::Stem(model.model_path) + "_";
+}
+
+// The asset a model calls `name`. The first time it is the file at `vfs_path`,
+// which `create` writes unless it is there. Invalid in an archive that was
+// exported without the link.
+static AssetHandle LinkExtracted(
+    const Model& model, AssetLinks& links, AssetLinks::Kind kind,
+    const std::string& name, AssetType type, const std::string& vfs_path,
+    const std::function<AssetHandle()>& create) {
+  AssetHandle handle = links.Find(kind, name);
+  if (Engine::asset_manager().HasAsset(handle)) {
+    return handle;
+  }
+  if (!links.IsWritable()) {
+    LOG_ERROR("{} has no {} linked as '{}'", model.model_path,
+              AssetTypeToString(type), name);
+    return {};
+  }
+  handle = Engine::vfs()->FileExists(vfs_path)
+               ? GameLoader::ImportAsset(VirtualFileSystem::Stem(vfs_path),
+                                         type, vfs_path)
+               : create();
+  links.Set(kind, name, handle);
+  return handle;
+}
+
+// Gives each mesh the material asset that stands for its material, which is
+// where edits are kept.
+static void LinkMaterials(Model& model, AssetLinks& links) {
+  std::unordered_map<AssetHandle, std::shared_ptr<Material>> loaded;
+  for (size_t i = 0; i < model.meshes.size(); i++) {
+    Mesh& mesh = *model.meshes[i];
+    if (!mesh.mat) {
+      continue;
+    }
+    std::string name = mesh.mat->name.empty() ? "Material_" + std::to_string(i)
+                                              : mesh.mat->name;
+    std::string vfs_path = ExtractedPathBase(model) + name + ".wmat";
+    bool created = false;
+    AssetHandle handle = LinkExtracted(
+        model, links, AssetLinks::Kind::kMaterial, name, AssetType::Material,
+        vfs_path, [&]() {
+          created = true;
+          return AssetRegistry::Create<Material>(name, AssetType::Material,
+                                                 vfs_path, mesh.mat);
+        });
+    if (!handle.IsValid()) {
+      continue;
+    }
+    mesh.material_handle = handle;
+    if (created) {
+      mesh.mat->asset_handle = handle;
+      loaded[handle] = mesh.mat;
+      continue;
+    }
+    std::shared_ptr<Material>& material = loaded[handle];
+    if (!material) {
+      AssetRegistry::LoadJson(handle);
+      material = Engine::asset_manager().Get<Material>(handle);
+    }
+    if (material) {
+      mesh.mat = material;
+    }
+  }
+}
+
+static std::string ClipName(const std::string& name, size_t index) {
+  return name.empty() ? "Clip_" + std::to_string(index) : name;
+}
+
+// Writes each clip of the model that is not a file of its own yet to one.
+static void LinkClips(const Model& model, AssetLinks& links) {
+  for (size_t i = 0; i < model.animation_clips.size(); i++) {
+    const AnimationClip& clip = model.animation_clips[i];
+    std::string name = ClipName(clip.name, i);
+    std::string vfs_path = ExtractedPathBase(model) + name + ".wanimclip";
+    LinkExtracted(model, links, AssetLinks::Kind::kClip, name,
+                  AssetType::AnimClip, vfs_path, [&]() {
+                    auto data = std::make_shared<AnimClipAssetData>();
+                    data->duration = clip.duration;
+                    data->ticks_per_second = clip.ticks_per_second;
+                    data->loop = true;
+                    data->bone_channels = clip.channels;
+                    RememberRest(data->bone_channels, model.node_hierarchy);
+                    LOG_INFO("Extracting animation clip: {}", vfs_path);
+                    return AssetRegistry::Create<AnimClipAssetData>(
+                        name, AssetType::AnimClip, vfs_path, data);
+                  });
+  }
+}
+
+bool AreModelLinksComplete(AssetHandle handle) {
+  const AssetMetadata* meta = Engine::asset_manager().GetMetadata(handle);
+  if (!meta) {
+    return false;
+  }
+  const std::string& path = meta->virtual_source_path;
+  AssetLinks links = AssetLinks::Read(path);
+
+  Assimp::Importer importer;
+  importer.SetIOHandler(new VfsAssimpIOSystem(
+      Engine::vfs(), VirtualFileSystem::Parent(path)));
+  const aiScene* scene = importer.ReadFile(path.c_str(), 0);
+  if (!scene) {
+    return false;
+  }
+
+  // Only what a mesh uses gets linked, a file can hold more.
+  std::set<uint32_t> used_materials;
+  for (uint32_t m = 0; m < scene->mNumMeshes; m++) {
+    used_materials.insert(scene->mMeshes[m]->mMaterialIndex);
+  }
+  for (uint32_t index : used_materials) {
+    const aiMaterial& material = *scene->mMaterials[index];
+    // A material without a name is linked by the place of its mesh, which is
+    // only known once the model is loaded.
+    std::string name = material.GetName().C_Str();
+    if (name.empty() ? !links.HasAny(AssetLinks::Kind::kMaterial)
+                     : !links.Find(AssetLinks::Kind::kMaterial, name)) {
+      return false;
+    }
+    for (aiTextureType type : kLinkedTextureTypes) {
+      aiString texture;
+      if (material.GetTexture(type, 0, &texture) != AI_SUCCESS ||
+          texture.length == 0) {
+        continue;
+      }
+      std::string texture_name = texture.C_Str();
+      bool embedded = texture_name[0] == '*';
+      if (!(embedded ? links.Find(AssetLinks::Kind::kEmbedded,
+                                  "texture_" + texture_name.substr(1))
+                     : links.Find(AssetLinks::Kind::kTexture,
+                                  RelativeTextureName(texture_name)))) {
+        return false;
+      }
+    }
+  }
+  for (uint32_t a = 0; a < scene->mNumAnimations; a++) {
+    if (!links.Find(AssetLinks::Kind::kClip,
+                    ClipName(scene->mAnimations[a]->mName.C_Str(), a))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool LoadModelAsset(AssetHandle handle) {
   auto& asset_manager = Engine::asset_manager();
-  auto vfs = Engine::vfs();
 
   const AssetMetadata* meta = asset_manager.GetMetadata(handle);
   if (!meta) {
@@ -488,8 +650,9 @@ bool LoadModelAsset(AssetHandle handle) {
     // multiple nodes share one wiesel::Mesh (and thus one vertex/index buffer).
     // This is what lets the GPU instancer batch them at render time.
     std::unordered_map<aiMesh*, int32_t> mesh_cache;
-    ProcessNode(*model, assimp_scene->mRootNode, *assimp_scene, model->meshes,
-                mesh_cache, -1);
+    AssetLinks links = AssetLinks::Read(path);
+    ProcessNode(*model, links, assimp_scene->mRootNode, *assimp_scene,
+                model->meshes, mesh_cache, -1);
     auto t3 = Clock::now();
     LOG_INFO("ProcessNode (meshes + textures): {:.1f}s",
              std::chrono::duration<double>(t3 - t2).count());
@@ -619,81 +782,12 @@ bool LoadModelAsset(AssetHandle handle) {
       }
     }
 
-    // Register materials on main thread
-    Engine::app().SubmitToMainThread([model, handle, vfs]() {
-      auto& mgr = Engine::asset_manager();
-
-      std::string model_dir;
-      std::string model_stem;
-      {
-        size_t sl = model->model_path.rfind('/');
-        model_dir =
-            (sl != std::string::npos) ? model->model_path.substr(0, sl) : "";
-        std::string filename = (sl != std::string::npos)
-                                   ? model->model_path.substr(sl + 1)
-                                   : model->model_path;
-        size_t dot = filename.rfind('.');
-        model_stem =
-            (dot != std::string::npos) ? filename.substr(0, dot) : filename;
-      }
-
-      for (size_t i = 0; i < model->meshes.size(); i++) {
-        auto& mesh = model->meshes[i];
-        if (mesh->mat) {
-          std::string mat_name = mesh->mat->name.empty()
-                                     ? "Material_" + std::to_string(i)
-                                     : mesh->mat->name;
-
-          std::string wmat_vfs_path =
-              model_dir + "/" + model_stem + "_" + mat_name + ".wmat";
-
-          AssetHandle existing = mgr.FindBySourcePath(wmat_vfs_path);
-          if (existing.IsValid()) {
-            // Load from disk to preserve user edits
-            mesh->material_handle = existing;
-            AssetRegistry::LoadJson(existing);
-            auto loaded_mat = mgr.Get<Material>(existing);
-            if (loaded_mat) {
-              mesh->mat = loaded_mat;
-            }
-          } else {
-            AssetHandle mat_handle = AssetRegistry::Create<Material>(
-                mat_name, AssetType::Material, wmat_vfs_path, mesh->mat);
-            mesh->material_handle = mat_handle;
-            mesh->mat->asset_handle = mat_handle;
-          }
-        }
-      }
-      // Extract animation clips to .wanimclip files
-      if (model->has_animations) {
-        for (const auto& clip : model->animation_clips) {
-          std::string clip_name =
-              clip.name.empty()
-                  ? "Clip_" + std::to_string(&clip - &model->animation_clips[0])
-                  : clip.name;
-          std::string clip_vfs =
-              model_dir + "/" + model_stem + "_" + clip_name + ".wanimclip";
-
-          AssetHandle existing = mgr.FindBySourcePath(clip_vfs);
-          if (existing.IsValid()) {
-            continue;  // already extracted
-          }
-
-          auto clip_data = std::make_shared<AnimClipAssetData>();
-          clip_data->duration = clip.duration;
-          clip_data->ticks_per_second = clip.ticks_per_second;
-          clip_data->loop = true;
-          clip_data->bone_channels = clip.channels;
-          RememberRest(clip_data->bone_channels, model->node_hierarchy);
-
-          AssetHandle clip_handle =
-              AssetRegistry::Create<AnimClipAssetData>(
-              clip_name, AssetType::AnimClip, clip_vfs, clip_data);
-          if (clip_handle.IsValid()) {
-            LOG_INFO("Extracted animation clip: {}", clip_vfs);
-          }
-        }
-      }
+    // Creating assets tells the editor about them, so on the main thread.
+    Engine::app().SubmitToMainThread([model, handle, links]() mutable {
+      AssetManager& mgr = Engine::asset_manager();
+      LinkMaterials(*model, links);
+      LinkClips(*model, links);
+      links.Save(model->model_path, handle);
 
       mgr.SetLoadState(handle, AssetLoadState::Loading, AssetLoadState::Loaded);
       mgr.Store(handle, model);
@@ -703,11 +797,6 @@ bool LoadModelAsset(AssetHandle handle) {
 }
 
 static void PreDecodeTextures(Model& model, const aiScene& scene) {
-  const aiTextureType texture_types[] = {
-      aiTextureType_DIFFUSE,           aiTextureType_NORMALS,
-      aiTextureType_SPECULAR,          aiTextureType_BASE_COLOR,
-      aiTextureType_DIFFUSE_ROUGHNESS, aiTextureType_METALNESS};
-
   struct EmbeddedTask {
     int index;
     std::string key;
@@ -718,7 +807,7 @@ static void PreDecodeTextures(Model& model, const aiScene& scene) {
   std::vector<EmbeddedTask> embedded_tasks;
   for (unsigned int m = 0; m < scene.mNumMaterials; m++) {
     aiMaterial* mat = scene.mMaterials[m];
-    for (auto tex_type : texture_types) {
+    for (aiTextureType tex_type : kLinkedTextureTypes) {
       for (unsigned int i = 0; i < mat->GetTextureCount(tex_type); i++) {
         aiString str;
         mat->GetTexture(tex_type, i, &str);
@@ -798,9 +887,54 @@ static void PreDecodeTextures(Model& model, const aiScene& scene) {
   }
 }
 
-static bool LoadTexture(Model& model, std::shared_ptr<Mesh> mesh,
-                        aiMaterial* mat, aiTextureType type,
-                        const aiScene& scene) {
+// The handle of the texture a model calls `name`. The first time it comes from
+// the file next to the model, or a new one is given to a texture inside it.
+// `is_new` tells whether nobody could have set it up in the inspector yet.
+static AssetHandle LinkTexture(const Model& model, AssetLinks& links,
+                               AssetLinks::Kind kind, const std::string& name,
+                               bool& is_new) {
+  AssetManager& asset_manager = Engine::asset_manager();
+  AssetHandle handle = links.Find(kind, name);
+  is_new = false;
+  if (asset_manager.HasAsset(handle)) {
+    return handle;
+  }
+
+  if (kind == AssetLinks::Kind::kEmbedded) {
+    if (!handle.IsValid()) {
+      handle = AssetHandle::Generate();
+      links.Set(kind, name, handle);
+    }
+    asset_manager.Register(handle, name, AssetType::Texture,
+                           model.model_path + "#" + name);
+    is_new = true;
+    return handle;
+  }
+
+  if (!links.IsWritable()) {
+    LOG_ERROR("{} has no texture linked as '{}'", model.model_path, name);
+    return {};
+  }
+  std::string vfs_path =
+      VirtualFileSystem::ResolveRelative(model.textures_path, name);
+  if (vfs_path.empty() || !Engine::vfs()->FileExists(vfs_path)) {
+    LOG_WARN("{} uses the texture '{}', which is not there", model.model_path,
+             name);
+    return {};
+  }
+  handle = asset_manager.FindBySourcePath(vfs_path);
+  if (!handle.IsValid()) {
+    handle = GameLoader::ImportAsset(VirtualFileSystem::Stem(vfs_path),
+                                     AssetType::Texture, vfs_path);
+    is_new = true;
+  }
+  links.Set(kind, name, handle);
+  return handle;
+}
+
+static bool LoadTexture(Model& model, AssetLinks& links,
+                        std::shared_ptr<Mesh> mesh, aiMaterial* mat,
+                        aiTextureType type, const aiScene& scene) {
   auto& asset_manager = Engine::asset_manager();
 
   size_t count = mat->GetTextureCount(type);
@@ -819,53 +953,30 @@ static bool LoadTexture(Model& model, std::shared_ptr<Mesh> mesh,
       continue;
     }
 
-    // Build VFS path for this texture
-    std::string vfs_path;
-    std::string fragment;
+    AssetLinks::Kind kind = AssetLinks::Kind::kTexture;
+    std::string texture_name;
     if (s[0] == '*') {
       int tex_index = std::atoi(s.c_str() + 1);
       if (tex_index < 0 || tex_index >= static_cast<int>(scene.mNumTextures)) {
         continue;
       }
-      fragment = "texture_" + std::to_string(tex_index);
-      vfs_path = model.model_path + "#" + fragment;
+      kind = AssetLinks::Kind::kEmbedded;
+      texture_name = "texture_" + std::to_string(tex_index);
     } else {
-      vfs_path = NormalizeTexturePath(s, model.textures_path);
+      texture_name = RelativeTextureName(s);
     }
 
-    // Register the texture with an id that outlives the session. Materials
-    // serialize their texture references by handle, so a throwaway id here
-    // leaves every .wmat we write pointing at an asset that no longer exists.
-    AssetHandle tex_handle = asset_manager.FindBySourcePath(vfs_path);
-    bool is_new = !tex_handle.IsValid();
-    if (is_new) {
-      if (fragment.empty()) {
-        // Standalone file: reuse its .meta handle, or mint one and write it
-        size_t slash = vfs_path.rfind('/');
-        std::string tex_name =
-            (slash != std::string::npos) ? vfs_path.substr(slash + 1) : vfs_path;
-        tex_handle =
-            GameLoader::ImportAsset(tex_name, AssetType::Texture, vfs_path);
-      } else {
-        // Embedded: no file of its own, so the id is pinned in the model's meta
-        AssetHandle owner = asset_manager.FindBySourcePath(model.model_path);
-        tex_handle = AssetRegistry::PinEmbeddedHandle(
-            owner, AssetType::Model, model.model_path, fragment);
-        if (tex_handle.IsValid() && !asset_manager.HasAsset(tex_handle)) {
-          asset_manager.Register(tex_handle, fragment, AssetType::Texture,
-                                 vfs_path);
-        }
-      }
-      if (!tex_handle.IsValid()) {
-        tex_handle =
-            asset_manager.Register(vfs_path, AssetType::Texture, vfs_path);
-      }
+    bool is_new = false;
+    AssetHandle tex_handle =
+        LinkTexture(model, links, kind, texture_name, is_new);
+    if (!tex_handle.IsValid()) {
+      continue;
     }
 
     // Assimp knows the texture's actual semantic, so it beats the filename
     // guess - but only on first import, or re-importing the model would
     // discard whatever the user set in the inspector.
-    if (tex_handle.IsValid() && is_new) {
+    if (is_new) {
       auto* meta =
           const_cast<AssetMetadata*>(asset_manager.GetMetadata(tex_handle));
       if (meta) {
@@ -880,8 +991,7 @@ static bool LoadTexture(Model& model, std::shared_ptr<Mesh> mesh,
     }
 
     // Load texture through the unified texture loader
-    if (tex_handle.IsValid() &&
-        asset_manager.GetLoadState(tex_handle) != AssetLoadState::Loaded) {
+    if (asset_manager.GetLoadState(tex_handle) != AssetLoadState::Loaded) {
       asset_manager.LoadSync(tex_handle);
     }
 
@@ -891,7 +1001,8 @@ static bool LoadTexture(Model& model, std::shared_ptr<Mesh> mesh,
   return false;
 }
 
-static std::shared_ptr<Mesh> ProcessMesh(Model& model, aiMesh* aiMesh,
+static std::shared_ptr<Mesh> ProcessMesh(Model& model, AssetLinks& links,
+                                         aiMesh* aiMesh,
                                          const aiScene& aiScene) {
   std::vector<Vertex3D> vertices;
   std::vector<Index> indices;
@@ -907,21 +1018,21 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, aiMesh* aiMesh,
 
   uint32_t flags = 0;
   flags |= MaterialFlagHasTexture *
-           LoadTexture(model, mesh, material, aiTextureType_DIFFUSE, aiScene);
+           LoadTexture(model, links, mesh, material, aiTextureType_DIFFUSE, aiScene);
   flags |= MaterialFlagHasNormalMap *
-           LoadTexture(model, mesh, material, aiTextureType_NORMALS, aiScene);
+           LoadTexture(model, links, mesh, material, aiTextureType_NORMALS, aiScene);
   flags |= MaterialFlagHasSpecularMap *
-           LoadTexture(model, mesh, material, aiTextureType_SPECULAR, aiScene);
+           LoadTexture(model, links, mesh, material, aiTextureType_SPECULAR, aiScene);
   flags |=
       MaterialFlagHasAlbedoMap *
-      LoadTexture(model, mesh, material, aiTextureType_BASE_COLOR, aiScene);
+      LoadTexture(model, links, mesh, material, aiTextureType_BASE_COLOR, aiScene);
   flags |= MaterialFlagHasRoughnessMap *
-           LoadTexture(model, mesh, material, aiTextureType_DIFFUSE_ROUGHNESS,
+           LoadTexture(model, links, mesh, material, aiTextureType_DIFFUSE_ROUGHNESS,
                        aiScene);
   flags |= MaterialFlagHasMetallicMap *
-           LoadTexture(model, mesh, material, aiTextureType_METALNESS, aiScene);
+           LoadTexture(model, links, mesh, material, aiTextureType_METALNESS, aiScene);
   flags |= MaterialFlagHasOpacityMap *
-           LoadTexture(model, mesh, material, aiTextureType_OPACITY, aiScene);
+           LoadTexture(model, links, mesh, material, aiTextureType_OPACITY, aiScene);
 
   // Read material base color from assimp. Files hold it in linear light.
   bool has_color_texture =
@@ -1060,7 +1171,8 @@ static std::shared_ptr<Mesh> ProcessMesh(Model& model, aiMesh* aiMesh,
   return mesh;
 }
 
-static void ProcessNode(Model& model, aiNode* node, const aiScene& scene,
+static void ProcessNode(Model& model, AssetLinks& links, aiNode* node,
+                        const aiScene& scene,
                         std::vector<std::shared_ptr<Mesh>>& meshes,
                         std::unordered_map<aiMesh*, int32_t>& mesh_cache,
                         int32_t parent_node_index) {
@@ -1081,7 +1193,7 @@ static void ProcessNode(Model& model, aiNode* node, const aiScene& scene,
       node_info.mesh_indices.push_back(cached->second);
       continue;
     }
-    std::shared_ptr<Mesh> mesh = ProcessMesh(model, mesh_ptr, scene);
+    std::shared_ptr<Mesh> mesh = ProcessMesh(model, links, mesh_ptr, scene);
     if (mesh == nullptr) {
       continue;
     }
@@ -1102,7 +1214,7 @@ static void ProcessNode(Model& model, aiNode* node, const aiScene& scene,
     int32_t child_index =
         static_cast<int32_t>(model.node_hierarchy.nodes.size());
     model.node_hierarchy.nodes[node_index].children[i] = child_index;
-    ProcessNode(model, node->mChildren[i], scene, meshes, mesh_cache,
+    ProcessNode(model, links, node->mChildren[i], scene, meshes, mesh_cache,
                 node_index);
   }
 }

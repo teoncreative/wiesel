@@ -21,8 +21,7 @@
 
 namespace wiesel {
 
-// Runtime game loader - read-only asset scanning and configuration.
-// Used by standalone games. Never generates handles or writes files.
+// Mounts, scans and configures a game, for the runtime and the editor.
 class GameLoader {
  public:
   // Mount an assets directory to VFS /app.
@@ -34,8 +33,7 @@ class GameLoader {
                                const std::filesystem::path& base_dir);
 
   // Scan the mounted /app directory for assets (read-only).
-  // Reads handles from .meta files and JSON asset files.
-  // Skips assets without pre-existing handles.
+  // Reads handles from .meta files and gives files without one a new handle.
   static void ScanAssets();
 
   // Scan a single VFS prefix for assets using a custom registration function.

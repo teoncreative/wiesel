@@ -169,6 +169,12 @@ class VirtualFileSystem {
   // "app://scenes/main.wscene" -> "app://scenes"
   static std::string Parent(const std::string& vfs_path);
 
+  // The file `relative` names when seen from the directory `dir`, without "."
+  // and "..", so it compares equal to how the VFS lists it. Empty when it
+  // leaves the mount.
+  static std::string ResolveRelative(const std::string& dir,
+                                     const std::string& relative);
+
  private:
   struct MountPoint {
     std::string mount_point;  // VFS prefix for dirs, archive path for paks
@@ -185,7 +191,7 @@ class VirtualFileSystem {
   std::map<std::string, Wpak::Archive> archives_;
   std::set<std::string> virtual_entries_;
 
-  std::string NormalizePath(const std::string& path);
+  static std::string NormalizePath(const std::string& path);
 
   // Archive entry lookup by full VFS path. Returns nullptr if not found.
   const Wpak::ArchiveEntry* FindArchiveEntry(const MountPoint& mp,

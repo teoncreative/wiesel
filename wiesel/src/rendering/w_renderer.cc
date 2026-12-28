@@ -4055,21 +4055,7 @@ void Renderer::DrawTexturedRect(glm::vec2 position, glm::vec2 size,
     return;
   }
 
-  // Look up 9-slice borders from texture asset properties
-  glm::vec4 slice_border{0};
-  if (!texture->path_.empty()) {
-    auto handle = Engine::asset_manager().FindBySourcePath(texture->path_);
-    if (handle.IsValid()) {
-      const auto* meta = Engine::asset_manager().GetMetadata(handle);
-      if (meta) {
-        const auto* props = meta->GetProperties<TextureAssetProperties>();
-        if (props) {
-          slice_border = props->slice_border;
-        }
-      }
-    }
-  }
-
+  glm::vec4 slice_border = texture->GetSliceBorder();
   bool sliced = slice_border.x > 0 || slice_border.y > 0 ||
                 slice_border.z > 0 || slice_border.w > 0;
 

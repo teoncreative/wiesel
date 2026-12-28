@@ -481,6 +481,14 @@ bool VirtualFileSystem::RenameFile(const std::string& old_vfs_path,
   }
   std::error_code ec;
   std::filesystem::rename(*old_physical, *new_physical, ec);
+  if (ec) {
+    return false;
+  }
+  // The handle of an asset is in its .meta, so the two stay together.
+  std::filesystem::path old_meta = old_physical->string() + ".meta";
+  if (std::filesystem::exists(old_meta, ec)) {
+    std::filesystem::rename(old_meta, new_physical->string() + ".meta", ec);
+  }
   return !ec;
 }
 
@@ -506,6 +514,20 @@ bool VirtualFileSystem::CopyDirectory(const std::string& src_vfs_path,
   std::error_code ec;
   std::filesystem::copy(*src, *dest, std::filesystem::copy_options::recursive,
                         ec);
+  if (ec) {
+    return false;
+  }
+  // The copies are assets of their own and get new handles when imported.
+  std::vector<std::filesystem::path> metas;
+  for (const std::filesystem::directory_entry& entry :
+       std::filesystem::recursive_directory_iterator(*dest)) {
+    if (entry.path().extension() == ".meta") {
+      metas.push_back(entry.path());
+    }
+  }
+  for (const std::filesystem::path& meta : metas) {
+    std::filesystem::remove(meta, ec);
+  }
   return !ec;
 }
 
@@ -684,6 +706,20 @@ std::string VirtualFileSystem::Parent(const std::string& vfs_path) {
     return "";
   }
   return vfs_path.substr(0, slash);
+}
+
+std::string VirtualFileSystem::ResolveRelative(const std::string& dir,
+                                               const std::string& relative) {
+  std::string joined = NormalizePath(dir + "/" + relative);
+  size_t scheme_end = joined.find("://");
+  size_t start = scheme_end == std::string::npos ? 0 : scheme_end + 3;
+  std::string path = std::filesystem::path(joined.substr(start))
+                         .lexically_normal()
+                         .generic_string();
+  if (path == ".." || path.starts_with("../")) {
+    return "";
+  }
+  return joined.substr(0, start) + path;
 }
 
 }  // namespace wiesel
