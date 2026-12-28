@@ -474,13 +474,22 @@ void AssetBrowserPanel::Render(bool& open) {
         ImGui::EndDragDropTarget();
       }
 
-      // Right-click context menu (only for writable roots). BeginTileGrid
+      // Right-click context menu. In read-only roots it only copies the
+      // handle, everything that changes files is disabled. BeginTileGrid
       // pushed ItemSpacing.y=0 so the tiles pack tight; menu items inherit
       // that and look squished. Restore the default spacing for the popup
       // body and re-push the tight spacing after.
-      if (!read_only && is_sel &&
+      if ((!read_only || handle.IsValid()) && is_sel &&
           ImGui::BeginPopupContextItem(("##ctx_" + fe.name).c_str())) {
         ImGui::PopStyleVar();
+        if (handle.IsValid()) {
+          ImGui::SetNextMenuItemIcon(ICON_LC_COPY);
+          if (ImGui::MenuItem("Copy Handle")) {
+            ImGui::SetClipboardText(handle.ToString().c_str());
+          }
+          ImGui::Separator();
+        }
+        ImGui::BeginDisabled(read_only);
         if (!fe.is_dir && !handle.IsValid() &&
             fe.asset_type != AssetType::None) {
           ImGui::SetNextMenuItemIcon(ICON_LC_IMPORT);
@@ -581,6 +590,7 @@ void AssetBrowserPanel::Render(bool& open) {
             callbacks_.on_scan_assets();
           }
         }
+        ImGui::EndDisabled();
         ImGui::EndPopup();
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
                             ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));

@@ -72,6 +72,15 @@ void EditorLayer::RenderAssetPropertiesPanel() {
   ui::field::TypeIconBadge(icon[0] ? icon : ICON_LC_BOX);
 
   ImGui::TextDisabled("Path: %s", meta->virtual_source_path.c_str());
+  const std::string handle_text = inspector_asset_handle_.ToString();
+  ImGui::TextDisabled("Handle: %s", handle_text.c_str());
+  ImGui::SameLine();
+  if (ImGui::SmallButton(ICON_LC_COPY "##copy_handle")) {
+    ImGui::SetClipboardText(handle_text.c_str());
+  }
+  if (ImGui::IsItemHovered()) {
+    ImGui::SetTooltip("Copy handle");
+  }
   ImGui::Separator();
 
   if (meta->type == AssetType::Texture || meta->type == AssetType::Sprite) {
