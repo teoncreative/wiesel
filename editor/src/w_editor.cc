@@ -834,11 +834,15 @@ void EditorLayer::OnUpdate(float_t delta_time) {
 bool EditorLayer::OnMouseMoved(MouseMovedEvent& event) {
   if (event.GetCursorMode() == CursorModeRelative) {
     if (editor_camera_mode_ == EditorCameraMode::Mode2D) {
-      // 2D mode: right-click drag = pan
-      float pan_speed = editor_2d_zoom_ * 0.003f;
-      editor_camera_transform_.Move(event.GetDeltaX() * pan_speed, 0, 0);
-      editor_camera_transform_.Move(0, event.GetDeltaX() * pan_speed, 0);
-      editor_camera_transform_.MarkChanged();
+      // 2D mode: right-click drag = pan. The scene stays under the cursor,
+      // whose way is given in widths of the window.
+      float height = scene_image_max_.y - scene_image_min_.y;
+      if (height > 0.0f) {
+        float scale =
+            ImGui::GetIO().DisplaySize.x * 2.0f * editor_2d_zoom_ / height;
+        editor_camera_transform_.Move(-event.GetDeltaX() * scale,
+                                      event.GetDeltaY() * scale, 0);
+      }
     } else {
       // Free mode: right-click drag = look
       editor_yaw_ += event.GetDeltaX() * mouse_sensitivity_;

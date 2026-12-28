@@ -348,6 +348,10 @@ void SceneManager::ActivateLoadedScene() {
   LOG_INFO("Activating loaded scene");
 }
 
+void SceneManager::FitCameras(const glm::vec2& size) {
+  WalkLoadedScenes([&size](Scene& scene) { scene.FitCameras(size); });
+}
+
 void SceneManager::EndFrame() {
   // Destroy callbacks are script code too.
   WalkLoadedScenes([](Scene& scene) { scene.ProcessDestroyQueue(); });

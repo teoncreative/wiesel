@@ -129,6 +129,10 @@ class Scene {
 
   glm::vec2 GetRenderResolution() const { return render_resolution_; }
 
+  // Gives every camera the size of what it is seen in, in pixels, unless the
+  // scene has a resolution of its own.
+  void FitCameras(const glm::vec2& size);
+
   void SetViewportOrigin(glm::vec2 origin) { viewport_origin_ = origin; }
 
   glm::vec2 GetViewportOrigin() const { return viewport_origin_; }
@@ -258,9 +262,6 @@ class Scene {
     }
     return nullptr;
   }
-
- private:
-  bool OnWindowResizeEvent(WindowResizedEvent& event);
 
  private:
   friend class SceneManager;

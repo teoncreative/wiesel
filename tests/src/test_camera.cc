@@ -13,6 +13,8 @@
 // shader picks a cascade by view depth against Cascade::SplitDepth.
 
 #include "rendering/w_camera.h"
+#include "scene/w_entity.h"
+#include "scene/w_scene.h"
 #include "w_test.h"
 #include "math/w_math.h"
 
@@ -92,4 +94,24 @@ WIESEL_TEST(CascadeSplitsIncreaseWithDepth) {
     EXPECT_TRUE(cascade.SplitDepth > previous);
     previous = cascade.SplitDepth;
   }
+}
+
+WIESEL_TEST(CamerasTakeTheSizeOfTheWindowUnlessTheSceneHasItsOwn) {
+  Scene scene;
+  Entity entity = scene.CreateEntity("camera");
+  auto& camera = entity.AddComponent<CameraComponent>();
+  camera.viewport_size = {1920.0f, 1080.0f};
+  camera.view_changed = false;
+  scene.FitCameras({1280.0f, 720.0f});
+  EXPECT_NEAR(camera.viewport_size.x, 1280.0f, 0.0f);
+  EXPECT_NEAR(camera.aspect_ratio, 16.0f / 9.0f, 1e-4f);
+  EXPECT_TRUE(camera.view_changed);
+  // Nothing to do again, and a minimized window changes nothing.
+  camera.view_changed = false;
+  scene.FitCameras({1280.0f, 720.0f});
+  scene.FitCameras({0.0f, 0.0f});
+  EXPECT_TRUE(!camera.view_changed);
+  scene.SetRenderResolution({320.0f, 180.0f});
+  scene.FitCameras({800.0f, 600.0f});
+  EXPECT_NEAR(camera.viewport_size.x, 1280.0f, 0.0f);
 }

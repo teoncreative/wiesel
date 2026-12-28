@@ -178,6 +178,8 @@ class SceneManager {
   // These reach every loaded scene through WalkLoadedScenes, so a script may
   // load and unload scenes from inside them.
   void OnUpdate(float_t delta_time);
+  // See Scene::FitCameras.
+  void FitCameras(const glm::vec2& size);
   void OnUpdateEditor(float_t delta_time);
   // Goes to the scenes loaded when the event arrived. A scene a handler
   // loads does not get the event that loaded it.

@@ -371,9 +371,6 @@ void Scene::OnUpdateEditor(float_t delta_time) {
 
 void Scene::OnEvent(Event& event) {
   PROFILE_ZONE_SCOPED_N("Scene::OnEvent");
-  EventDispatcher dispatcher{event};
-  dispatcher.Dispatch<WindowResizedEvent>(WIESEL_BIND_FN(OnWindowResizeEvent));
-
   // F8: Toggle RmlUi debugger on the first visible UIDocument context
   if (event.GetEventType() == KeyPressedEvent::GetStaticType()) {
     auto& key = static_cast<KeyPressedEvent&>(event);
@@ -667,18 +664,20 @@ void Scene::ProcessDestroyQueue() {
   }
 }
 
-bool Scene::OnWindowResizeEvent(WindowResizedEvent& event) {
-  if (render_resolution_.x > 0 && render_resolution_.y > 0) {
-    return false;  // fixed resolution, don't react to window resize
+void Scene::FitCameras(const glm::vec2& size) {
+  // A fixed resolution does not follow the window, and a window without a
+  // size is minimized.
+  if ((render_resolution_.x > 0 && render_resolution_.y > 0) || size.x <= 0 ||
+      size.y <= 0) {
+    return;
   }
-  for (const auto& entity : registry_.view<CameraComponent>()) {
-    auto& component = registry_.get<CameraComponent>(entity);
-    component.viewport_size.x = event.window_size().width;
-    component.viewport_size.y = event.window_size().height;
-    component.aspect_ratio = event.aspect_ratio();
-    component.view_changed = true;
+  for (auto [entity, camera] : registry_.view<CameraComponent>().each()) {
+    if (camera.viewport_size != size) {
+      camera.viewport_size = size;
+      camera.aspect_ratio = size.x / size.y;
+      camera.view_changed = true;
+    }
   }
-  return false;
 }
 
 void Scene::ResetPhysicsWorld() {

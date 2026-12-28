@@ -30,6 +30,12 @@ void SceneLayer::OnDetach() {}
 void SceneLayer::OnUpdate(float_t delta_time) {
   auto& sm = Engine::scene_manager();
   sm.BeginFrame();
+  // Every frame, since scenes and cameras come and go. The size is the one the
+  // mouse is measured in too.
+  if (!Engine::properties().headless) {
+    const WindowSize& window = Engine::app().GetWindowSize();
+    sm.FitCameras({window.width, window.height});
+  }
   sm.OnUpdate(delta_time);
 }
 
