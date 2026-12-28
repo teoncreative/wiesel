@@ -148,7 +148,9 @@ class PhysicsWorld {
   glm::vec3 GetColliderOffset(entt::entity entity) const;
   JPH::Shape* CreateShapeForEntity(entt::entity entity) const;
 
-  void SyncTransformsFromECS();  // ECS -> Jolt, for game-code driven changes
+  // ECS -> Jolt, for game-code driven changes. `duration` is how long this
+  // frame's steps take together.
+  void SyncTransformsFromECS(float duration);
   void StepOnce();               // one fixed step, then record the new pose
   bool BuildConstraint(entt::entity entity);
   void BreakOverloadedConstraints();  // drop any past their break force

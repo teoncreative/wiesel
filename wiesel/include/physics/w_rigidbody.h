@@ -56,8 +56,15 @@ struct RigidBodyComponent : public IComponent {
   uint32_t body_id_raw = ~0u;
   void* physics_system_ptr = nullptr;
 
-  // Runtime API - reads/writes Jolt state through body_id_raw.
-  // Returns zero vectors when no body exists yet.
+  // What the body starts with. Entities get their body before the next step,
+  // so velocities and impulses given to a new one wait here until then.
+  glm::vec3 start_linear_velocity{0.0f};
+  glm::vec3 start_angular_velocity{0.0f};
+  glm::vec3 start_point_impulse{0.0f};  // sum of the impulses at a position
+  glm::vec3 start_point_moment{0.0f};   // and of their moments about the origin
+
+  // Runtime API - reads/writes Jolt state through body_id_raw. Forces only act
+  // during a step and do nothing while there is no body.
   bool HasBody() const;
 
   glm::vec3 GetLinearVelocity() const;

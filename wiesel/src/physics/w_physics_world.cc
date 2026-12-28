@@ -566,6 +566,14 @@ void PhysicsWorld::CreateBody(entt::entity entity) {
   body_settings.mMotionQuality = motion_quality_val;
   body_settings.mAllowSleeping = false;
 
+  // What scripts asked for before there was a body.
+  if (motion_type != EMotionType::Static &&
+      registry.any_of<RigidBodyComponent>(entity)) {
+    auto& rb = registry.get<RigidBodyComponent>(entity);
+    body_settings.mLinearVelocity = ToJolt(rb.start_linear_velocity);
+    body_settings.mAngularVelocity = ToJolt(rb.start_angular_velocity);
+  }
+
   // Mass override for dynamic bodies
   if (motion_type == EMotionType::Dynamic) {
     body_settings.mOverrideMassProperties =
@@ -637,6 +645,17 @@ void PhysicsWorld::CreateBody(entt::entity entity) {
     rb.body_id_raw = body_id.GetIndexAndSequenceNumber();
     rb.physics_system_ptr = physics_system_;
     rb.needs_recreate = false;
+    if (motion_type == EMotionType::Dynamic) {
+      glm::vec3 center = ToGlm(body_interface.GetCenterOfMassPosition(body_id));
+      body_interface.AddImpulse(body_id, ToJolt(rb.start_point_impulse));
+      body_interface.AddAngularImpulse(
+          body_id, ToJolt(rb.start_point_moment -
+                          glm::cross(center, rb.start_point_impulse)));
+    }
+    rb.start_linear_velocity = glm::vec3(0.0f);
+    rb.start_angular_velocity = glm::vec3(0.0f);
+    rb.start_point_impulse = glm::vec3(0.0f);
+    rb.start_point_moment = glm::vec3(0.0f);
   }
 }
 
@@ -1143,17 +1162,19 @@ void PhysicsWorld::SetMaxStepsPerFrame(int steps) {
 void PhysicsWorld::Update(float delta_time) {
   PROFILE_ZONE_SCOPED_N("Physics::Update")
 
-  // Game code only runs once per frame, so its transform changes are pushed
-  // once, before stepping, rather than repeated for every substep.
-  SyncTransformsFromECS();
-
   accumulator_ += delta_time;
-
   int steps = 0;
   while (accumulator_ >= fixed_time_step_ && steps < max_steps_per_frame_) {
-    StepOnce();
     accumulator_ -= fixed_time_step_;
     steps++;
+  }
+
+  // Game code only runs once per frame, so its transform changes are pushed
+  // once, before stepping, rather than repeated for every substep.
+  SyncTransformsFromECS(static_cast<float>(steps) * fixed_time_step_);
+
+  for (int i = 0; i < steps; i++) {
+    StepOnce();
   }
 
   // Hit the cap: drop the backlog instead of carrying it into the next frame,
@@ -1180,7 +1201,7 @@ void PhysicsWorld::StepOnce() {
   BreakOverloadedConstraints();
 }
 
-void PhysicsWorld::SyncTransformsFromECS() {
+void PhysicsWorld::SyncTransformsFromECS(float duration) {
   PROFILE_ZONE_SCOPED_N("Physics::SyncFromECS");
   auto& registry = scene_->GetRegistry();
   BodyInterface& body_interface = physics_system_->GetBodyInterface();
@@ -1219,7 +1240,10 @@ void PhysicsWorld::SyncTransformsFromECS() {
     // gets no surface velocity to ride. Snapshots move remote proxies every
     // tick, which turns that into continuous jitter and a character that
     // throws itself around. MoveKinematic gives Jolt a velocity that arrives
-    // at the target over the step instead, so contacts resolve normally.
+    // at the target at the end of this frame's steps instead, so contacts
+    // resolve normally. It takes all of the steps: arriving in the first one
+    // would hit whatever is in the way several times as hard at a low frame
+    // rate, and carry on past the target in the others.
     bool kinematic = false;
     if (!data.is_sensor && registry.any_of<RigidBodyComponent>(entity)) {
       kinematic = registry.get<RigidBodyComponent>(entity).type ==
@@ -1232,10 +1256,14 @@ void PhysicsWorld::SyncTransformsFromECS() {
     if (kinematic &&
         glm::distance(tc.GetPosition(), data.written_position) <
             kKinematicTeleportDistance) {
+      // Without a step nothing moves. The way so far adds to the next frame's.
+      if (duration <= 0.0f) {
+        continue;
+      }
       body_interface.MoveKinematic(
           body_id,
           RVec3(tc.GetPosition().x, tc.GetPosition().y, tc.GetPosition().z),
-          ToJoltQuat(q), fixed_time_step_);
+          ToJoltQuat(q), duration);
     } else {
       body_interface.SetPositionAndRotation(
           body_id,

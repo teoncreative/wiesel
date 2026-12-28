@@ -36,7 +36,7 @@ bool RigidBodyComponent::HasBody() const {
 
 glm::vec3 RigidBodyComponent::GetLinearVelocity() const {
   if (!HasBody()) {
-    return glm::vec3(0.0f);
+    return start_linear_velocity;
   }
   return ToGlm(GetBodyInterface(physics_system_ptr)
                    .GetLinearVelocity(GetBodyID(body_id_raw)));
@@ -44,6 +44,7 @@ glm::vec3 RigidBodyComponent::GetLinearVelocity() const {
 
 void RigidBodyComponent::SetLinearVelocity(const glm::vec3& v) {
   if (!HasBody()) {
+    start_linear_velocity = v;
     return;
   }
   GetBodyInterface(physics_system_ptr)
@@ -52,7 +53,7 @@ void RigidBodyComponent::SetLinearVelocity(const glm::vec3& v) {
 
 glm::vec3 RigidBodyComponent::GetAngularVelocity() const {
   if (!HasBody()) {
-    return glm::vec3(0.0f);
+    return start_angular_velocity;
   }
   return ToGlm(GetBodyInterface(physics_system_ptr)
                    .GetAngularVelocity(GetBodyID(body_id_raw)));
@@ -60,6 +61,7 @@ glm::vec3 RigidBodyComponent::GetAngularVelocity() const {
 
 void RigidBodyComponent::SetAngularVelocity(const glm::vec3& v) {
   if (!HasBody()) {
+    start_angular_velocity = v;
     return;
   }
   GetBodyInterface(physics_system_ptr)
@@ -77,6 +79,9 @@ void RigidBodyComponent::AddForce(const glm::vec3& force) {
 
 void RigidBodyComponent::AddImpulse(const glm::vec3& impulse) {
   if (!HasBody()) {
+    if (type == RigidBodyType::Dynamic && mass > 0.0f) {
+      start_linear_velocity += impulse / mass;
+    }
     return;
   }
   auto& bi = GetBodyInterface(physics_system_ptr);
@@ -98,6 +103,8 @@ void RigidBodyComponent::AddForceAtPosition(const glm::vec3& force,
 void RigidBodyComponent::AddImpulseAtPosition(const glm::vec3& impulse,
                                               const glm::vec3& position) {
   if (!HasBody()) {
+    start_point_impulse += impulse;
+    start_point_moment += glm::cross(position, impulse);
     return;
   }
   auto& bi = GetBodyInterface(physics_system_ptr);

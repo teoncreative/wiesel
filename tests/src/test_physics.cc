@@ -317,3 +317,96 @@ WIESEL_TEST(RayWithAMaskHitsOnlyItsGroups) {
   EXPECT_TRUE(
       !world.Raycast(from, to, hit, entt::null, CollisionGroupDefault));
 }
+
+// A kinematic body is moved by its transform once per frame. Its speed has to
+// be the one it is moved with, no matter how many steps a frame has, or a slow
+// frame throws whatever it touches.
+WIESEL_TEST(KinematicBodyKeepsItsSpeedAtAnyFrameRate) {
+  constexpr float kSpeed = 3.0f;
+  for (int steps_per_frame : {1, 2, 6}) {
+    Scene scene;
+    SetUpScene(scene);
+    MakeFloor(scene);
+    Entity pusher = MakeBox(scene, {0.0f, 1.0f, 0.0f});
+    pusher.GetComponent<RigidBodyComponent>().type = RigidBodyType::Kinematic;
+    Entity box = MakeBox(scene, {1.5f, 1.0f, 0.0f});
+
+    StepN(scene, 1);
+
+    PhysicsWorld& physics = scene.GetPhysicsWorld();
+    float delta = kStep * static_cast<float>(steps_per_frame);
+    float fastest = 0.0f;
+    for (int frame = 0; frame < 120 / steps_per_frame; frame++) {
+      auto& transform = pusher.GetComponent<TransformComponent>();
+      transform.SetPosition(transform.GetPosition() +
+                            glm::vec3(kSpeed * delta, 0.0f, 0.0f));
+      physics.EnsureBodiesExist();
+      // Slightly more than whole steps, so that rounding drops none.
+      physics.Update(delta + 1e-6f);
+      EXPECT_NEAR(
+          pusher.GetComponent<RigidBodyComponent>().GetLinearVelocity().x,
+          kSpeed, 0.05f);
+      fastest = std::max(
+          fastest, box.GetComponent<RigidBodyComponent>().GetLinearVelocity().x);
+    }
+    EXPECT_LT(fastest, kSpeed * 1.5f);
+    EXPECT_GT(fastest, kSpeed * 0.8f);
+  }
+}
+
+// Frames shorter than a step come between two steps. The way a kinematic body
+// makes in them must not get lost.
+WIESEL_TEST(KinematicBodyMovesInFramesWithoutAStep) {
+  Scene scene;
+  SetUpScene(scene);
+  Entity mover = MakeBox(scene, {0.0f, 1.0f, 0.0f});
+  mover.GetComponent<RigidBodyComponent>().type = RigidBodyType::Kinematic;
+
+  PhysicsWorld& physics = scene.GetPhysicsWorld();
+  float x = 0.0f;
+  for (int frame = 0; frame < 240; frame++) {
+    x += 0.01f;
+    mover.GetComponent<TransformComponent>().SetPosition({x, 1.0f, 0.0f});
+    physics.EnsureBodiesExist();
+    physics.Update(kStep / 4.0f + 1e-6f);
+  }
+
+  RaycastHit hit;
+  EXPECT_TRUE(physics.Raycast({x, 5.0f, 0.0f}, {x, 0.0f, 0.0f}, hit));
+  EXPECT_NEAR(hit.point.y, 1.5f, 0.01f);
+  EXPECT_TRUE(!physics.Raycast({x + 0.56f, 5.0f, 0.0f},
+                               {x + 0.56f, 0.0f, 0.0f}, hit));
+}
+
+// A script creates an entity and throws it in the same breath, before the
+// entity has a body.
+WIESEL_TEST(VelocityAndImpulsesBeforeTheBodyCount) {
+  Scene scene;
+  SetUpScene(scene);
+  Entity thrown = MakeBox(scene, {0.0f, 20.0f, 0.0f});
+  Entity kicked = MakeBox(scene, {5.0f, 20.0f, 0.0f}, 0.5f, 2.0f);
+  Entity spun = MakeBox(scene, {10.0f, 20.0f, 0.0f});
+  Entity spun_later = MakeBox(scene, {15.0f, 20.0f, 0.0f});
+
+  thrown.GetComponent<RigidBodyComponent>().SetLinearVelocity({7.0f, 0, 0});
+  EXPECT_NEAR(thrown.GetComponent<RigidBodyComponent>().GetLinearVelocity().x,
+              7.0f, 1e-6);
+  kicked.GetComponent<RigidBodyComponent>().AddImpulse({8.0f, 0, 0});
+  spun.GetComponent<RigidBodyComponent>().AddImpulseAtPosition(
+      {0, 0, 1.0f}, {10.5f, 20.0f, 0.0f});
+
+  StepN(scene, 1);
+  EXPECT_NEAR(thrown.GetComponent<RigidBodyComponent>().GetLinearVelocity().x,
+              7.0f, 0.05f);
+  EXPECT_NEAR(kicked.GetComponent<RigidBodyComponent>().GetLinearVelocity().x,
+              4.0f, 0.05f);
+
+  // The same push on a body that is already there.
+  spun_later.GetComponent<RigidBodyComponent>().AddImpulseAtPosition(
+      {0, 0, 1.0f}, {15.5f, 20.0f, 0.0f});
+  glm::vec3 early = spun.GetComponent<RigidBodyComponent>().GetAngularVelocity();
+  glm::vec3 late =
+      spun_later.GetComponent<RigidBodyComponent>().GetAngularVelocity();
+  EXPECT_LT(late.y, -1.0f);
+  EXPECT_NEAR(early.y, late.y, 0.05f);
+}
