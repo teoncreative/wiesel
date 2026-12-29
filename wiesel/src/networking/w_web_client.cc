@@ -34,6 +34,7 @@ constexpr size_t kMaxResponse = 256 * 1024;
 constexpr std::chrono::seconds kSendTimeout{10};
 // how late a wait may notice that it was canceled
 constexpr std::chrono::milliseconds kCancelTick{50};
+constexpr const char* kConnectionFailed = "connection failed";
 
 std::string Lowercase(std::string_view text) {
   std::string out(text);
@@ -131,7 +132,7 @@ std::string LastTlsError(BIO* bio) {
     }
   }
   const char* reason = ERR_reason_error_string(ERR_peek_last_error());
-  return reason != nullptr ? reason : "connection failed";
+  return reason != nullptr ? reason : kConnectionFailed;
 }
 
 SSL_CTX* TlsContext() {
@@ -179,7 +180,8 @@ class WebStream {
     // alone, since a broken IPv6 network looks like silence
     Clock::time_point halfway = Clock::now() + (deadline - Clock::now()) / 2;
     auto stream = Try(address, BIO_FAMILY_IPANY, halfway, error, cancel);
-    if (stream == nullptr && Clock::now() >= halfway) {
+    if (stream == nullptr &&
+        (Clock::now() >= halfway || error == kConnectionFailed)) {
       stream = Try(address, BIO_FAMILY_IPV4, deadline, error, cancel);
     }
     return stream;
@@ -256,15 +258,34 @@ class WebStream {
         error = LastTlsError(bio);
         return nullptr;
       }
-      if (!stream->Wait(deadline)) {
-        error = "no answer in time";
+      bool failed = false;
+      if (!(BIO_should_io_special(bio)
+                ? stream->WaitForConnection(deadline, failed)
+                : stream->Wait(deadline))) {
+        error = failed ? kConnectionFailed : "no answer in time";
         return nullptr;
       }
     }
   }
 
+  // Until the socket is connected or OpenSSL can tell why it is not. Asked any
+  // earlier it does not return before that, and on Windows it misses a refused
+  // connection and never returns.
+  bool WaitForConnection(Clock::time_point deadline, bool& failed) {
+    while (Wait(deadline)) {
+      if (events_ != 0) {
+#ifdef _WIN32
+        failed = (events_ & (POLLERR | POLLHUP | POLLNVAL)) != 0;
+#endif
+        return !failed;
+      }
+    }
+    return false;
+  }
+
   // Until it is worth trying again, false at the deadline.
   bool Wait(Clock::time_point deadline) {
+    events_ = 0;
     auto left =
         std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now());
     if (left.count() <= 0 || (cancel_ != nullptr && cancel_->load())) {
@@ -284,11 +305,13 @@ class WebStream {
 #else
     poll(&entry, 1, static_cast<int>(left.count()));
 #endif
+    events_ = entry.revents;
     return true;
   }
 
   BIO* bio_;
   const CancelFlag* cancel_;
+  int events_ = 0;  // what the last wait saw on the socket
 };
 
 std::optional<WebAddress> WebAddress::Parse(std::string_view text) {
