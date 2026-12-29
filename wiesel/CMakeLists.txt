@@ -29,6 +29,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 ##### TRACY #####
 include(FetchContent)
+# Its own option is on by default and reaches everything that links it. It
+# listens on the network and records into memory until somebody connects.
+set(TRACY_ENABLE ${WIESEL_ENABLE_TRACY} CACHE BOOL "" FORCE)
 FetchContent_Declare(
         tracy
         GIT_REPOSITORY https://github.com/wolfpld/tracy.git
