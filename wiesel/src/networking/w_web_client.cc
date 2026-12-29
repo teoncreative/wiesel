@@ -20,9 +20,11 @@
 #include <openssl/bio.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
-#include <openssl/rand.h>
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
+
+#include "util/w_logger.h"
+#include "util/w_random.h"
 
 namespace wiesel {
 
@@ -135,9 +137,16 @@ std::string LastTlsError(BIO* bio) {
   return reason != nullptr ? reason : kConnectionFailed;
 }
 
+// Null when OpenSSL cannot work here, as without random numbers.
 SSL_CTX* TlsContext() {
-  static SSL_CTX* context = [] {
+  static SSL_CTX* context = []() -> SSL_CTX* {
     SSL_CTX* created = SSL_CTX_new(TLS_client_method());
+    if (created == nullptr) {
+      const char* reason = ERR_reason_error_string(ERR_peek_last_error());
+      LOG_ERROR("No secure connections: {}",
+                reason != nullptr ? reason : "no reason given");
+      return nullptr;
+    }
     SSL_CTX_set_min_proto_version(created, TLS1_2_VERSION);
     SSL_CTX_set_verify(created, SSL_VERIFY_PEER, nullptr);
     SSL_CTX_set_default_verify_paths(created);
@@ -228,6 +237,10 @@ class WebStream {
                                         Clock::time_point deadline,
                                         std::string& error,
                                         const CancelFlag* cancel) {
+    if (address.secure && TlsContext() == nullptr) {
+      error = "no secure connections on this computer";
+      return nullptr;
+    }
     BIO* bio = address.secure ? BIO_new_ssl_connect(TlsContext())
                               : BIO_new(BIO_s_connect());
     auto stream = std::make_unique<WebStream>(bio, cancel);
@@ -579,7 +592,7 @@ bool WebSocket::Connect(const std::string& url,
     return false;
   }
   unsigned char nonce[16];
-  RAND_bytes(nonce, sizeof(nonce));
+  FillRandom(nonce);
   std::string key = Base64(nonce, sizeof(nonce));
   std::string raw;
   size_t head_end = std::string::npos;
@@ -620,7 +633,7 @@ bool WebSocket::SendFrame(WebSocketOpcode opcode, std::string_view payload) {
     return false;
   }
   std::array<uint8_t, 4> mask{};
-  RAND_bytes(mask.data(), static_cast<int>(mask.size()));
+  FillRandom(mask);
   if (!stream_->Write(EncodeWebSocketFrame(opcode, payload, mask),
                       Clock::now() + kSendTimeout)) {
     stream_ = nullptr;

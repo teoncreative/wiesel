@@ -11,13 +11,13 @@
 #include "networking/w_matchmaking.h"
 
 #include <openssl/evp.h>
-#include <openssl/rand.h>
 
 #include <condition_variable>
 #include <deque>
 
 #include "networking/w_web_client.h"
 #include "util/w_logger.h"
+#include "util/w_random.h"
 
 namespace wiesel {
 
@@ -228,7 +228,7 @@ std::optional<MatchmakingEvent> ParseMatchmakingMessage(const json& message) {
 
 DeviceKey DeviceKey::Create() {
   DeviceKey key;
-  RAND_bytes(key.seed_.data(), static_cast<int>(key.seed_.size()));
+  FillRandom(key.seed_);
   return key;
 }
 
@@ -239,6 +239,11 @@ std::optional<DeviceKey> DeviceKey::Load(std::string_view saved) {
   auto bytes = FromBase64Url(std::string(saved));
   DeviceKey key;
   if (!bytes || bytes->size() != key.seed_.size()) {
+    return std::nullopt;
+  }
+  // Saved by versions that did not notice when there were no random numbers.
+  // Everybody with it would be the same player.
+  if (std::ranges::all_of(*bytes, [](auto byte) { return byte == 0; })) {
     return std::nullopt;
   }
   std::ranges::copy(*bytes, key.seed_.begin());
@@ -320,7 +325,7 @@ struct MatchmakingClient::Link {
     milliseconds delay = std::min(
         kFirstRetry * (1 << std::clamp(failures, 0, 5)), kLongestRetry);
     uint8_t random = 0;
-    RAND_bytes(&random, 1);
+    FillRandom({&random, 1});
     return delay / 2 + delay * random / 512;
   }
 

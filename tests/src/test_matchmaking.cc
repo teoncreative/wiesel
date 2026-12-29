@@ -92,7 +92,11 @@ WIESEL_TEST(DeviceKeysAreSavedAndLoaded) {
   auto loaded = DeviceKey::Load(key.Save());
   EXPECT_TRUE(loaded && loaded->PublicKey() == key.PublicKey());
   EXPECT_TRUE(DeviceKey::Create().PublicKey() != key.PublicKey());
-  for (const char* broken : {"", "x", "abcd", "not base64 at all!"}) {
+  // The last one is nothing but zeros, which players of a version had alike.
+  const std::string zeros(43, 'A');
+  for (const std::string& broken :
+       {std::string(), std::string("x"), std::string("abcd"),
+        std::string("not base64 at all!"), zeros}) {
     EXPECT_TRUE(!DeviceKey::Load(broken));
   }
 }
