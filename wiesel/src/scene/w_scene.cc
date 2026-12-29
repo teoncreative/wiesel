@@ -358,21 +358,6 @@ void Scene::OnUpdateEditor(float_t delta_time) {
 
 void Scene::OnEvent(Event& event) {
   PROFILE_ZONE_SCOPED_N("Scene::OnEvent");
-  // F8: Toggle RmlUi debugger on the first visible UIDocument context
-  if (event.GetEventType() == KeyPressedEvent::GetStaticType()) {
-    auto& key = static_cast<KeyPressedEvent&>(event);
-    if (key.GetKeyCode() == KeyF8) {
-      for (auto entity : registry_.view<UIDocumentComponent>()) {
-        auto& doc = registry_.get<UIDocumentComponent>(entity);
-        auto* rt = registry_.try_get<UIDocumentRuntime>(entity);
-        if (rt && rt->rml_context && doc.visible) {
-          Engine::ui_manager().ToggleDebugger(rt->rml_context);
-          break;
-        }
-      }
-    }
-  }
-
   // Forward scroll events to the focused RmlUi document.
   if (event.GetEventType() == MouseScrolledEvent::GetStaticType()) {
     auto& scroll = static_cast<MouseScrolledEvent&>(event);

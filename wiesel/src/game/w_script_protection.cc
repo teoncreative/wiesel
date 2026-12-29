@@ -21,12 +21,6 @@
 
 namespace wiesel {
 
-#ifdef _WIN32
-const char* const kMachineCodeExtension = ".dll";
-#else
-const char* const kMachineCodeExtension = ".so";
-#endif
-
 namespace {
 
 namespace fs = std::filesystem;
@@ -259,13 +253,13 @@ bool AllowOtherProcessors(std::string& assembly) {
 }
 
 std::expected<ProtectedScripts, std::string> ProtectScripts(
-    const fs::path& build_dir, const fs::path& runtime_dir) {
+    const fs::path& build_dir, const fs::path& executable) {
 #ifdef __APPLE__
   return std::unexpected("Scripts cannot be protected on macOS yet");
 #endif
-  const fs::path tools = fs::absolute(runtime_dir) / kToolsFolder;
-  const bool for_windows =
-      fs::exists(runtime_dir / "wiesel-runtime.exe");
+  const fs::path runtime_dir = fs::absolute(executable).parent_path();
+  const fs::path tools = runtime_dir / kToolsFolder;
+  const bool for_windows = executable.extension() == ".exe";
   if (!fs::exists(tools / "Mono.Cecil.dll") ||
       !fs::exists(tools / (for_windows ? "mono.exe" : "mono"))) {
     return std::unexpected("The runtime in '" + runtime_dir.string() +

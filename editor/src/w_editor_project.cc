@@ -584,9 +584,11 @@ void EditorLayer::ExportGame(const std::filesystem::path& export_dir) {
   // TOCHECK: the export itself runs from wiesel-runtime --export. Nobody has
   // used the menu entry since both share it.
   const std::expected<AssetExportSummary, std::string> result =
-      wiesel::ExportGame(active_project_->GetGameInfo(), export_dir,
-                         FindRuntimeDirectory(),
-                         editor_config_->Get<bool>(kProtectScriptsKey, true));
+      wiesel::ExportGame(
+          active_project_->GetGameInfo(), export_dir,
+          {.runtime_dir = FindRuntimeDirectory(),
+           .protect_scripts =
+               editor_config_->Get<bool>(kProtectScriptsKey, true)});
   if (!result) {
     DCON_LOG_ERROR("Export: {}", result.error());
     return;

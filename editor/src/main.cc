@@ -13,6 +13,7 @@
 
 #include <clocale>
 #include "layer/w_layerimgui.h"
+#include "layer/w_layeruidebugger.h"
 #include "util/w_command.h"
 #include <urkern/platform.h>
 #include "w_engine.h"
@@ -31,6 +32,7 @@ class EditorApplication : public Application {
     InitializeScriptFieldRenderers();
     PushLayer(std::make_shared<ImGuiLayer>());
     PushLayer(std::make_shared<EditorLayer>(*this));
+    PushLayer(std::make_shared<UIDebuggerLayer>());
   }
 };
 
@@ -42,6 +44,7 @@ int main(int argc, char** argv) {
   std::setlocale(LC_ALL, "C");
   urkern::EnableAnsiColors();
   DeveloperConsole::Init();
+  RegisterEngineCommands(DeveloperConsole::Get());
   EngineProperties properties = EngineProperties::Parse(argc, argv);
 
   // The editor is ImGui all the way down and has no meaning without a

@@ -41,33 +41,6 @@ DeveloperConsole::DeveloperConsole() {
 
   Register("clear", "Clear console output",
            [this](const CommandContext&) { Clear(); });
-
-  Register("host_timescale", "Set game time scale (e.g. host_timescale 0.5)",
-           Params::Make(Params::Float("scale", 1.0f)),
-           [this](const CommandContext& ctx) {
-             Application& app = Engine::app();
-             if (!ctx.Has("scale")) {
-               LogInfo("host_timescale = " +
-                       std::to_string(app.GetTimeScale()));
-               return;
-             }
-             float scale = ctx.Float("scale");
-             app.SetTimeScale(scale);
-             LogInfo("host_timescale set to " + std::to_string(scale));
-           });
-
-  Register("max_fps", "Set max FPS limit (0 = unlimited)",
-           Params::Make(Params::Float("fps", 0.0f)),
-           [this](const CommandContext& ctx) {
-             Application& app = Engine::app();
-             if (!ctx.Has("fps")) {
-               LogInfo("max_fps = " + std::to_string(app.GetMaxFPS()));
-               return;
-             }
-             float fps = ctx.Float("fps");
-             app.SetMaxFPS(fps);
-             LogInfo("max_fps set to " + std::to_string(fps));
-           });
 }
 
 void DeveloperConsole::Register(const std::string& name,

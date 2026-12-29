@@ -8,13 +8,23 @@
 //        http://www.apache.org/licenses/LICENSE-2.0
 //
 
-#include "asset/w_asset_baker.h"
+// wiesel-runtime and wiesel-player are both made from this file. The first one
+// has WIESEL_DEV_TOOLS, everything to test, bake and export a game. The second
+// one is what games are shipped with: whatever is not called here is not
+// linked into it either.
+
 #include "game/w_game_application.h"
-#include "game/w_game_export.h"
 #include "layer/w_layerscene.h"
 #include "util/w_command.h"
-#include <urkern/platform.h>
 #include "w_engine.h"
+
+#ifdef WIESEL_DEV_TOOLS
+#include <urkern/platform.h>
+
+#include "asset/w_asset_baker.h"
+#include "game/w_game_export.h"
+#include "layer/w_layeruidebugger.h"
+#endif
 
 #include <clocale>
 
@@ -32,15 +42,18 @@ class RuntimeApplication : public GameApplication {
 
   void Init() override {
     PushLayer(std::make_shared<SceneLayer>());
+#ifdef WIESEL_DEV_TOOLS
+    PushLayer(std::make_shared<UIDebuggerLayer>());
+#endif
 
     const EngineProperties& props = Engine::properties();
 
     std::filesystem::path game_info_path = props.game_info_path;
 
-    if (game_info_path.empty()) {
+    if (!std::filesystem::exists(game_info_path)) {
       LOG_ERROR(
-          "No gameinfo.wgame found. Use --game-info <path> or place it "
-          "next to the executable.");
+          "No gameinfo.wgame found. It has to be next to the executable, or "
+          "wiesel-runtime is told where with --game-info <path>.");
       return;
     }
 
@@ -48,6 +61,7 @@ class RuntimeApplication : public GameApplication {
     if (!loaded) {
       LOG_ERROR("Failed to load game from: {}", game_info_path.string());
     }
+#ifdef WIESEL_DEV_TOOLS
     if (props.bake) {
       BakeAllAssets();
       Close();
@@ -55,16 +69,20 @@ class RuntimeApplication : public GameApplication {
     if (!props.export_path.empty()) {
       Close(loaded && Export() ? 0 : 1);
     }
+#endif
   }
 
+#ifdef WIESEL_DEV_TOOLS
  private:
   static bool Export() {
     const EngineProperties& props = Engine::properties();
     const std::expected<AssetExportSummary, std::string> result = ExportGame(
         *Engine::game_info(), props.export_path,
-        props.export_runtime_path.empty() ? FindRuntimeDirectory()
-                                          : props.export_runtime_path,
-        !props.export_plain_scripts);
+        {.runtime_dir = props.export_runtime_path.empty()
+                            ? FindRuntimeDirectory()
+                            : props.export_runtime_path,
+         .protect_scripts = !props.export_plain_scripts,
+         .dev_tools = props.export_dev_tools});
     if (!result) {
       LOG_ERROR("Export: {}", result.error());
       return false;
@@ -73,6 +91,7 @@ class RuntimeApplication : public GameApplication {
              result->Describe());
     return true;
   }
+#endif
 };
 
 Application* wiesel::CreateApp() {
@@ -82,8 +101,9 @@ Application* wiesel::CreateApp() {
 static int RunEngine(int argc, char** argv) {
   std::setlocale(LC_ALL, "C");
 #ifdef WIN32
-  // Check if --enable-stdio is in args before parsing
   bool wants_stdio = false;
+#ifdef WIESEL_DEV_TOOLS
+  // Check if --enable-stdio is in args before parsing
   for (int i = 1; i < argc; i++) {
     if (std::string(argv[i]) == "--enable-stdio") {
       wants_stdio = true;
@@ -93,7 +113,9 @@ static int RunEngine(int argc, char** argv) {
   if (wants_stdio) {
     urkern::AllocateConsole();
     urkern::EnableAnsiColors();
-  } else {
+  }
+#endif
+  if (!wants_stdio) {
     // Redirect stdout/stderr to NUL immediately so LOG_* calls don't crash
     FILE* f = nullptr;
     freopen_s(&f, "NUL", "w", stdout);
@@ -102,7 +124,12 @@ static int RunEngine(int argc, char** argv) {
 #endif
   DeveloperConsole::Init();
 
+#ifdef WIESEL_DEV_TOOLS
+  RegisterEngineCommands(DeveloperConsole::Get());
   EngineProperties properties = EngineProperties::Parse(argc, argv);
+#else
+  EngineProperties properties = EngineProperties::OfExportedGame();
+#endif
 
   Engine::InitEngine(properties);
   Engine::InitApplication();

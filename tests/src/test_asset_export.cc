@@ -157,10 +157,17 @@ WIESEL_TEST(ExportedGameTakesTheRestFromTheRuntimeFolder) {
     std::filesystem::create_directories(path.parent_path());
     std::ofstream(path) << "content";
   };
-  EXPECT_TRUE(!ExportGame(info, game.exported, runtime));
+  GameExportOptions options{.runtime_dir = runtime};
+  EXPECT_TRUE(!ExportGame(info, game.exported, options));
+  write(runtime / "mono/lib/mono/4.5/mscorlib.dll");
+  // Has the tools for development, so nobody gets it by accident.
   write(runtime / "wiesel-runtime.exe");
+  auto refused = ExportGame(info, game.exported, options);
+  EXPECT_TRUE(!refused && refused.error().contains("wiesel-player"));
+  std::filesystem::remove_all(runtime / "mono");
+  std::ofstream(runtime / "wiesel-player.exe") << "player";
   // Without Mono.
-  EXPECT_TRUE(!ExportGame(info, game.exported, runtime));
+  EXPECT_TRUE(!ExportGame(info, game.exported, options));
   EXPECT_TRUE(!std::filesystem::exists(game.exported));
   write(runtime / "mono/lib/mono/4.5/mscorlib.dll");
   write(runtime / "libssl-3-x64.dll");
@@ -176,7 +183,7 @@ WIESEL_TEST(ExportedGameTakesTheRestFromTheRuntimeFolder) {
   EXPECT_TRUE(Wpak::WriteArchive(runtime, *files, "engine://", 1).has_value());
   EXPECT_TRUE(Wpak::WriteArchive(runtime, *files, "editor://", 2).has_value());
 
-  auto summary = ExportGame(info, game.exported, runtime);
+  auto summary = ExportGame(info, game.exported, options);
   EXPECT_TRUE(summary && summary->files == 1);
   std::set<std::string> names;
   for (const auto& entry :
@@ -192,6 +199,15 @@ WIESEL_TEST(ExportedGameTakesTheRestFromTheRuntimeFolder) {
       "libssl-3-x64.dll", "pak_01.wpak",   "mono/lib/mono/4.5/mscorlib.dll",
       "pak_engine_pak_01.wpak"};
   EXPECT_TRUE(names == expected);
+  const auto shipped = [&game] {
+    std::string content;
+    std::ifstream(game.exported / "My_ Game.exe") >> content;
+    return content;
+  };
+  EXPECT_TRUE(shipped() == "player");
+  options.dev_tools = true;
+  EXPECT_TRUE(ExportGame(info, game.exported, options).has_value());
+  EXPECT_TRUE(shipped() == "content");
 
   game.Play();
   EXPECT_TRUE(Engine::vfs()->FileExists("app://words.txt"));

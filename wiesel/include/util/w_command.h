@@ -89,6 +89,10 @@ class DeveloperConsole {
   bool visible_ = false;
 };
 
+// The commands of the engine itself. Exported games do without them, some would
+// be cheats.
+void RegisterEngineCommands(DeveloperConsole& console);
+
 #define DCON_LOG_INFO(...) \
   ::wiesel::DeveloperConsole::Get().LogInfo(std::format(__VA_ARGS__))
 #define DCON_LOG_WARN(...) \

@@ -65,6 +65,7 @@ struct EngineProperties {
   std::filesystem::path export_path;
   std::filesystem::path export_runtime_path;
   bool export_plain_scripts = false;
+  bool export_dev_tools = false;
 
   // Whether this is a game somebody exported, which has its gameinfo.wgame
   // next to the executable.
@@ -86,7 +87,16 @@ struct EngineProperties {
   // headless run.
   std::filesystem::path record_audio_path;
 
+  // Next to the executable of an exported game.
+  static constexpr const char* kExportedGameInfo = "gameinfo.wgame";
+  // The folder for logs and settings, inside the per-user one.
+  static constexpr const char* kUserDataName = "Wiesel";
+
+  // From the command line and the environment, for the editor and
+  // wiesel-runtime.
   static EngineProperties Parse(int argc, char** argv);
+  // For a game that takes neither.
+  static EngineProperties OfExportedGame();
 };
 
 class Engine {

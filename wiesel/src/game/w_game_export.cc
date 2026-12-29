@@ -27,10 +27,13 @@ constexpr const char* kMonoFolder = "mono";
 constexpr const char* kCoreDll = "Core.dll";
 constexpr const char* kAppDll = "App.dll";
 
-fs::path FindExecutable(const fs::path& dir) {
-  for (const char* name : {"wiesel-runtime.exe", "wiesel-runtime"}) {
-    if (fs::is_regular_file(dir / name)) {
-      return dir / name;
+constexpr const char* kPlayer = "wiesel-player";
+constexpr const char* kDevRuntime = "wiesel-runtime";
+
+fs::path FindExecutable(const fs::path& dir, const std::string& name) {
+  for (const std::string& file : {name + ".exe", name}) {
+    if (fs::is_regular_file(dir / file)) {
+      return dir / file;
     }
   }
   return {};
@@ -50,11 +53,13 @@ bool IsEngineArchive(const fs::path& path) {
          archive->entries.begin()->first.starts_with("engine://");
 }
 
-std::expected<RuntimeFiles, std::string> FindRuntimeFiles(const fs::path& dir) {
+std::expected<RuntimeFiles, std::string> FindRuntimeFiles(const fs::path& dir,
+                                                          bool dev_tools) {
   RuntimeFiles files;
-  files.executable = FindExecutable(dir);
+  const std::string name = dev_tools ? kDevRuntime : kPlayer;
+  files.executable = FindExecutable(dir, name);
   if (files.executable.empty()) {
-    return std::unexpected("There is no wiesel-runtime in '" + dir.string() +
+    return std::unexpected("There is no " + name + " in '" + dir.string() +
                            "'");
   }
   if (!fs::is_directory(dir / kMonoFolder)) {
@@ -85,9 +90,9 @@ void CopyInto(const fs::path& dir, const fs::path& path) {
 // the table of its names next to that, where nobody ships it by mistake.
 std::optional<std::string> ExportProtectedApp(const fs::path& export_dir,
                                               const fs::path& build_dir,
-                                              const fs::path& runtime_dir) {
+                                              const fs::path& executable) {
   std::expected<ProtectedScripts, std::string> scripts =
-      ProtectScripts(build_dir, runtime_dir);
+      ProtectScripts(build_dir, executable);
   if (!scripts) {
     return scripts.error() +
            "\nThe game was not exported. Turn off the protection of scripts "
@@ -114,7 +119,7 @@ std::optional<std::string> ExportProtectedApp(const fs::path& export_dir,
 
 // Compiles in the folder next to the assets that the editor uses as well.
 std::optional<std::string> ExportScripts(const fs::path& export_dir,
-                                         const fs::path& runtime_dir,
+                                         const fs::path& executable,
                                          const fs::path& bundled_core,
                                          bool protect) {
   const std::optional<fs::path> assets =
@@ -145,7 +150,7 @@ std::optional<std::string> ExportScripts(const fs::path& export_dir,
     return std::nullopt;
   }
   if (protect) {
-    return ExportProtectedApp(export_dir, build_dir, runtime_dir);
+    return ExportProtectedApp(export_dir, build_dir, executable);
   }
   CopyInto(export_dir, build_dir / kAppDll);
   return std::nullopt;
@@ -153,9 +158,10 @@ std::optional<std::string> ExportScripts(const fs::path& export_dir,
 
 std::expected<AssetExportSummary, std::string> Export(
     const GameInfo& info, const fs::path& export_dir,
-    const fs::path& runtime_dir, bool protect_scripts) {
+    const GameExportOptions& options) {
+  const fs::path& runtime_dir = options.runtime_dir;
   std::expected<RuntimeFiles, std::string> runtime =
-      FindRuntimeFiles(runtime_dir);
+      FindRuntimeFiles(runtime_dir, options.dev_tools);
   if (!runtime) {
     return std::unexpected(runtime.error());
   }
@@ -163,8 +169,9 @@ std::expected<AssetExportSummary, std::string> Export(
 
   fs::create_directories(export_dir);
   if (std::optional<std::string> problem = ExportScripts(
-          export_dir, runtime_dir,
-          is_bundle ? runtime_dir / kCoreDll : fs::path(), protect_scripts)) {
+          export_dir, runtime->executable,
+          is_bundle ? runtime_dir / kCoreDll : fs::path(),
+          options.protect_scripts)) {
     return std::unexpected(*problem);
   }
 
@@ -201,9 +208,9 @@ std::expected<AssetExportSummary, std::string> Export(
 
 std::expected<AssetExportSummary, std::string> ExportGame(
     const GameInfo& info, const fs::path& export_dir,
-    const fs::path& runtime_dir, bool protect_scripts) {
+    const GameExportOptions& options) {
   try {
-    return Export(info, export_dir, runtime_dir, protect_scripts);
+    return Export(info, export_dir, options);
   } catch (const fs::filesystem_error& e) {
     return std::unexpected(e.what());
   }
@@ -217,7 +224,7 @@ fs::path FindRuntimeDirectory() {
        {exe_dir, exe_dir.parent_path() / "runtime",
         exe_dir.parent_path().parent_path() / "runtime" /
             exe_dir.filename()}) {
-    if (!FindExecutable(dir).empty()) {
+    if (!FindExecutable(dir, kDevRuntime).empty()) {
       return dir;
     }
   }

@@ -109,16 +109,17 @@ add_subdirectory(tests)
 ##### EDITOR BUNDLE #####
 set(BUNDLE_DIR ${CMAKE_BINARY_DIR}/bundle)
 add_custom_target(bundle-editor
-        DEPENDS wiesel-editor wiesel-runtime assetpacker
+        DEPENDS wiesel-editor wiesel-runtime wiesel-player assetpacker
     COMMENT "Creating editor bundle in ${BUNDLE_DIR}"
 
     # Clean and create bundle directory
     COMMAND ${CMAKE_COMMAND} -E rm -rf ${BUNDLE_DIR}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${BUNDLE_DIR}
 
-        # Copy editor and runtime executables
+        # Copy the executables
     COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:wiesel-editor> ${BUNDLE_DIR}/
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:wiesel-runtime> ${BUNDLE_DIR}/
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:wiesel-player> ${BUNDLE_DIR}/
 
     # Pack assets and compile core scripts
     COMMAND $<TARGET_FILE:assetpacker> bundle

@@ -37,17 +37,11 @@ class UIManager {
 
   RmlRenderInterface* GetRenderInterface() { return &render_interface_; }
 
-  // RmlUi debugger - call with a context to inspect
-  void ToggleDebugger(Rml::Context* context);
-  bool IsDebuggerVisible() const;
-
  private:
   RmlSystemInterface system_interface_;
   RmlFileInterface file_interface_;
   RmlRenderInterface render_interface_;
   bool initialized_ = false;
-  bool debugger_initialized_ = false;
-  Rml::Context* previous_context_ = nullptr;
   std::unordered_set<AssetHandle> loaded_fonts_;
 };
 

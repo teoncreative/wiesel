@@ -19,17 +19,24 @@
 
 namespace wiesel {
 
+struct GameExportOptions {
+  // The folder the runtime was built into or an unpacked editor bundle, also
+  // for another system than this one. A bundle brings the assets and scripts of
+  // the engine it was built with, so they fit its executable.
+  std::filesystem::path runtime_dir;
+  // The scripts go in as machine code without names or texts, see
+  // w_script_protection.h. A file next to the export tells the names.
+  bool protect_scripts = true;
+  // For tests of an exported game: wiesel-runtime with its options and
+  // debuggers instead of wiesel-player, which has none in it.
+  bool dev_tools = false;
+};
+
 // Makes a game that runs on its own out of the mounted one, in `export_dir`.
-// The executable and what it needs from the system come from `runtime_dir`,
-// which is the folder wiesel-runtime was built into or an unpacked editor
-// bundle. It may be for another system than this one. A bundle also brings the
-// assets and scripts of the engine it was built with, so they fit its
-// executable. The scripts of the game go in as machine code without names or
-// texts unless `protect_scripts` is off, see w_script_protection.h; a file
-// next to `export_dir` tells the names. Returns what went wrong otherwise.
+// Returns what went wrong otherwise.
 std::expected<AssetExportSummary, std::string> ExportGame(
     const GameInfo& info, const std::filesystem::path& export_dir,
-    const std::filesystem::path& runtime_dir, bool protect_scripts = true);
+    const GameExportOptions& options);
 
 // The folder of the runtime that belongs to this program. Empty without one.
 std::filesystem::path FindRuntimeDirectory();

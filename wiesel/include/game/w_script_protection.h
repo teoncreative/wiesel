@@ -29,13 +29,13 @@ struct ProtectedScripts {
 };
 
 // Makes them from the App.dll in `build_dir`, which has its Core.dll next to
-// it, for the runtime in `runtime_dir`. Mono's own compiler does it, the one
+// it, for `executable` in a runtime folder. Mono's own compiler does it, the one
 // of the runtime's system, so a game for Windows needs wine on other systems.
 // clang and a linker are needed as well. Returns what went wrong otherwise,
 // scripts that are only partly protected count as that.
 std::expected<ProtectedScripts, std::string> ProtectScripts(
     const std::filesystem::path& build_dir,
-    const std::filesystem::path& runtime_dir);
+    const std::filesystem::path& executable);
 
 // Takes the processor features only some vendors have out of what machine
 // code from Mono asks for, given as assembly. It lists all of the computer it
@@ -44,6 +44,11 @@ std::expected<ProtectedScripts, std::string> ProtectScripts(
 bool AllowOtherProcessors(std::string& assembly);
 
 // What Mono looks for next to an assembly: its name and this.
-extern const char* const kMachineCodeExtension;
+// Here and not in the source file, which exported games are linked without.
+#ifdef _WIN32
+inline constexpr const char* kMachineCodeExtension = ".dll";
+#else
+inline constexpr const char* kMachineCodeExtension = ".so";
+#endif
 
 }  // namespace wiesel
