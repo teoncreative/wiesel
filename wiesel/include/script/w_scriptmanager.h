@@ -368,6 +368,11 @@ class ScriptManager {
   // Async compile on background thread, SwapDomain on main thread when done.
   void ReloadAsync(bool force_recompile_core = false);
 
+  // Compiles the scripts of the app into App.dll in `dir`, the way a player
+  // gets them. Core.dll is compiled as well, or has to be there already.
+  static CompileResult BuildForExport(const std::filesystem::path& dir,
+                                      bool with_core);
+
   bool IsCompiling() const { return compiling_; }
 
   const CompileResult& last_compile_result() const {

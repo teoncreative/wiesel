@@ -50,6 +50,18 @@ namespace wiesel {
 static constexpr const char* kCoreDllPath = "./Core.dll";
 static constexpr const char* kAppDllPath = "./App.dll";
 
+// Where to load an assembly from. Scripts are compiled into the working
+// directory. An exported game has them next to its executable and may be
+// started from anywhere.
+static std::string AssemblyPath(const char* path) {
+  if (!Engine::properties().is_exported) {
+    return path;
+  }
+  return (urkern::GetExecutableDirectory() /
+          std::filesystem::path(path).filename())
+      .string();
+}
+
 // Read a public string-valued property off a C# object (Message /
 // StackTrace on System.Exception) and return its UTF-8 contents.
 static std::string GetMonoStringProperty(MonoObject* obj,
@@ -886,25 +898,56 @@ static std::vector<std::string> CollectCsFiles(const std::string& vfs_prefix) {
 
 // The scripts of the app and the generated class they name assets with. Empty
 // when it has no scripts.
-static std::vector<std::string> CollectAppSources() {
+static std::vector<std::string> CollectAppSources(
+    const std::filesystem::path& catalog_dir) {
   std::vector<std::string> sources = CollectCsFiles("app://");
   if (!sources.empty()) {
-    sources.push_back(WriteAssetCatalog("out").string());
+    sources.push_back(WriteAssetCatalog(catalog_dir).string());
   }
   return sources;
 }
 
-// --- Helper: collect DLLs in working directory (excluding a specific one) ---
+// --- Helper: collect DLLs in a directory (excluding a specific one) ---
 static std::vector<std::string> CollectLinkLibs(
-    const std::string& exclude_name) {
+    const std::filesystem::path& dir, const std::string& exclude_name) {
   std::vector<std::string> libs;
-  for (const auto& entry : std::filesystem::directory_iterator(".")) {
+  for (const auto& entry : std::filesystem::directory_iterator(dir)) {
     if (entry.is_regular_file() && entry.path().extension() == ".dll" &&
         entry.path().filename() != exclude_name) {
       libs.push_back(entry.path().string());
     }
   }
   return libs;
+}
+
+// Compiles the scripts of the engine into Core.dll and those of the app into
+// App.dll, both in `dir`. One without sources stays as it is.
+static CompileResult BuildScripts(const std::filesystem::path& dir,
+                                  const std::vector<std::string>& core_sources,
+                                  const std::vector<std::string>& app_sources,
+                                  bool debug) {
+  CompileResult result{true, 0, "", ""};
+  if (!core_sources.empty()) {
+    DCON_LOG_INFO("Compiling core ({} files)...", core_sources.size());
+    DotNetProject core("Core");
+    core.SetOutputPath((dir / "Core.dll").string());
+    core.SetSources(core_sources);
+    core.SetGenerateDocs(true);
+    result = core.Build(debug);
+  }
+  if (result.success && !app_sources.empty()) {
+    DCON_LOG_INFO("Compiling app ({} files)...", app_sources.size());
+    DotNetProject app("App");
+    app.SetOutputPath((dir / "App.dll").string());
+    app.SetSources(app_sources);
+    // Scanned after Core was built, not before. Listing the references up
+    // front misses a Core.dll that this call just produced, so the first run
+    // of a fresh checkout failed with every engine type unresolved and the
+    // second run succeeded.
+    app.SetReferences(CollectLinkLibs(dir, "App.dll"));
+    result = app.Build(debug);
+  }
+  return result;
 }
 
 // --- Helper: register .cs files as script assets ---
@@ -950,42 +993,16 @@ static bool NeedsRecompile(const std::vector<std::string>& sources,
 
 void ScriptManager::Reload() {
   PROFILE_ZONE_SCOPED_N("ScriptManager::Reload");
-  auto core_sources = CollectCsFiles("engine://scripts");
-  std::vector<std::string> app_sources = CollectAppSources();
-  bool debug = enable_debugger_;
-
-  // Compile Core if needed
-  if (!core_sources.empty() && NeedsRecompile(core_sources, kCoreDllPath)) {
-    DCON_LOG_INFO("Compiling core ({} files)...", core_sources.size());
-    DotNetProject core("Core");
-    core.SetOutputPath(kCoreDllPath);
-    core.SetSources(core_sources);
-    core.SetGenerateDocs(true);
-    last_compile_result_ = core.Build(debug);
-    if (!last_compile_result_.success) {
-      DeveloperConsole::Get().LogError("Core compilation failed",
-                                       last_compile_result_.output);
-      return;
-    }
+  std::vector<std::string> core_sources = CollectCsFiles("engine://scripts");
+  if (!core_sources.empty() && !NeedsRecompile(core_sources, kCoreDllPath)) {
+    core_sources.clear();
   }
-
-  // Compile App
-  if (!app_sources.empty()) {
-    DCON_LOG_INFO("Compiling app ({} files)...", app_sources.size());
-    DotNetProject app("App");
-    app.SetOutputPath(kAppDllPath);
-    app.SetSources(app_sources);
-    // Scanned after Core was built, not before. Listing the references up
-    // front misses a Core.dll that this call just produced, so the first run
-    // of a fresh checkout failed with every engine type unresolved and the
-    // second run succeeded.
-    app.SetReferences(CollectLinkLibs("App.dll"));
-    last_compile_result_ = app.Build(debug);
-    if (!last_compile_result_.success) {
-      DeveloperConsole::Get().LogError("App compilation failed",
-                                       last_compile_result_.output);
-      return;
-    }
+  last_compile_result_ = BuildScripts(
+      ".", core_sources, CollectAppSources("out"), enable_debugger_);
+  if (!last_compile_result_.success) {
+    DeveloperConsole::Get().LogError("Script compilation failed",
+                                     last_compile_result_.output);
+    return;
   }
 
   SwapDomain();
@@ -997,11 +1014,11 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
   }
 
   std::vector<std::string> core_sources = CollectCsFiles("engine://scripts");
-  std::vector<std::string> app_sources = CollectAppSources();
-  bool need_core =
-      force_recompile_core || NeedsRecompile(core_sources, kCoreDllPath);
-
-  if (app_sources.empty() && !need_core) {
+  std::vector<std::string> app_sources = CollectAppSources("out");
+  if (!force_recompile_core && !NeedsRecompile(core_sources, kCoreDllPath)) {
+    core_sources.clear();
+  }
+  if (app_sources.empty() && core_sources.empty()) {
     return;
   }
 
@@ -1009,27 +1026,8 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
   bool debug = enable_debugger_;
   compiling_ = true;
 
-  std::thread([this, core_sources, app_sources, need_core, debug]() {
-    CompileResult result{true, 0, "", ""};
-
-    if (need_core && !core_sources.empty()) {
-      DCON_LOG_INFO("Compiling core ({} files)...", core_sources.size());
-      DotNetProject core("Core");
-      core.SetOutputPath(kCoreDllPath);
-      core.SetSources(core_sources);
-      core.SetGenerateDocs(true);
-      result = core.Build(debug);
-    }
-
-    if (result.success && !app_sources.empty()) {
-      std::vector<std::string> link_libs = CollectLinkLibs("App.dll");
-      DCON_LOG_INFO("Compiling app ({} files)...", app_sources.size());
-      DotNetProject app("App");
-      app.SetOutputPath(kAppDllPath);
-      app.SetSources(app_sources);
-      app.SetReferences(link_libs);
-      result = app.Build(debug);
-    }
+  std::thread([this, core_sources, app_sources, debug]() {
+    CompileResult result = BuildScripts(".", core_sources, app_sources, debug);
 
     Engine::app().SubmitToMainThread([this, result]() {
       last_compile_result_ = result;
@@ -1046,6 +1044,15 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
       SwapDomain();
     });
   }).detach();
+}
+
+CompileResult ScriptManager::BuildForExport(const std::filesystem::path& dir,
+                                            bool with_core) {
+  std::vector<std::string> core_sources;
+  if (with_core) {
+    core_sources = CollectCsFiles("engine://scripts");
+  }
+  return BuildScripts(dir, core_sources, CollectAppSources(dir), false);
 }
 
 void ScriptManager::SwapDomain() {
@@ -1081,8 +1088,9 @@ void ScriptManager::SwapDomain() {
   RegisterScriptAssets("app://");
 
   // Load App.dll (already compiled)
-  if (std::filesystem::exists(kAppDllPath)) {
-    LoadAppDll(kAppDllPath);
+  const std::string app_dll = AssemblyPath(kAppDllPath);
+  if (std::filesystem::exists(app_dll)) {
+    LoadAppDll(app_dll);
   }
 
   loaded_ = true;
@@ -1093,7 +1101,7 @@ void ScriptManager::SwapDomain() {
 
 void ScriptManager::LoadCoreDll() {
   PROFILE_ZONE_SCOPED_N("ScriptManager::LoadCoreDll");
-  std::string dll_path = kCoreDllPath;
+  std::string dll_path = AssemblyPath(kCoreDllPath);
 
   if (!std::filesystem::exists(dll_path)) {
     DCON_LOG_ERROR("Core.dll not found");

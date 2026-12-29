@@ -24,20 +24,25 @@ namespace {
 
 namespace fs = std::filesystem;
 
+constexpr const char* kAppMount = "app://";
+constexpr const char* kEngineMount = "engine://";
+
 // What was baked for the game, and the files that makes unnecessary.
 struct BakedAssets {
   std::vector<Wpak::PackEntry> files;
   std::set<std::string> sources;
 };
 
-BakedAssets CollectBaked() {
+BakedAssets CollectBaked(bool with_engine) {
   BakedAssets baked;
   const AssetManager& manager = Engine::asset_manager();
   const std::set<std::string> skies = FindSkyPictures();
   for (AssetType type : {AssetType::Model, AssetType::Texture}) {
     for (const AssetHandle& handle : manager.GetAllOfType(type)) {
       const AssetMetadata* meta = manager.GetMetadata(handle);
-      if (skies.contains(meta->virtual_source_path)) {
+      if (skies.contains(meta->virtual_source_path) ||
+          (!with_engine &&
+           meta->virtual_source_path.starts_with(kEngineMount))) {
         continue;
       }
       const std::optional<BakeKey> key = type == AssetType::Model
@@ -87,11 +92,17 @@ void RemoveOldArchives(const fs::path& dir) {
 
 }  // namespace
 
+std::string AssetExportSummary::Describe() const {
+  return std::format(
+      "{} files, {:.1f} MB, {} sources left out, {} assets could not be baked",
+      files, static_cast<double>(bytes) / 1e6, left_out, bake.failed);
+}
+
 std::expected<AssetExportSummary, std::string> ExportAssets(
-    const fs::path& export_dir) {
+    const fs::path& export_dir, bool with_engine) {
   AssetExportSummary summary;
   summary.bake = BakeAllAssets();
-  const BakedAssets baked = CollectBaked();
+  const BakedAssets baked = CollectBaked(with_engine);
 
   std::error_code error;
   fs::create_directories(export_dir, error);
@@ -119,7 +130,11 @@ std::expected<AssetExportSummary, std::string> ExportAssets(
     return std::nullopt;
   };
 
-  for (const std::string mount : {"app://", "engine://"}) {
+  std::vector<std::string> mounts = {kAppMount};
+  if (with_engine) {
+    mounts.push_back(kEngineMount);
+  }
+  for (const std::string& mount : mounts) {
     const std::optional<fs::path> folder =
         Engine::vfs()->GetPhysicalPath(mount);
     if (!folder) {
@@ -130,7 +145,7 @@ std::expected<AssetExportSummary, std::string> ExportAssets(
       return std::unexpected("Could not read " + folder->string() + ": " +
                              Wpak::ErrorToString(files.error()));
     }
-    const bool is_app = mount == "app://";
+    const bool is_app = mount == kAppMount;
     summary.left_out += std::erase_if(*files, [&](const Wpak::PackEntry& file) {
       return (is_app && IsLeftOut(file.relative_path)) ||
              baked.sources.contains(mount + file.relative_path);

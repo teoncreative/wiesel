@@ -10,6 +10,7 @@
 
 #include "asset/w_asset_baker.h"
 #include "game/w_game_application.h"
+#include "game/w_game_export.h"
 #include "layer/w_layerscene.h"
 #include "util/w_command.h"
 #include <urkern/platform.h>
@@ -43,13 +44,33 @@ class RuntimeApplication : public GameApplication {
       return;
     }
 
-    if (!LoadGame(game_info_path, props.app_assets_path)) {
+    const bool loaded = LoadGame(game_info_path, props.app_assets_path);
+    if (!loaded) {
       LOG_ERROR("Failed to load game from: {}", game_info_path.string());
     }
     if (props.bake) {
       BakeAllAssets();
       Close();
     }
+    if (!props.export_path.empty()) {
+      Close(loaded && Export() ? 0 : 1);
+    }
+  }
+
+ private:
+  static bool Export() {
+    const EngineProperties& props = Engine::properties();
+    const std::expected<AssetExportSummary, std::string> result = ExportGame(
+        *Engine::game_info(), props.export_path,
+        props.export_runtime_path.empty() ? FindRuntimeDirectory()
+                                          : props.export_runtime_path);
+    if (!result) {
+      LOG_ERROR("Export: {}", result.error());
+      return false;
+    }
+    LOG_INFO("Exported the game to {}: {}", props.export_path.string(),
+             result->Describe());
+    return true;
   }
 };
 
@@ -85,13 +106,14 @@ static int RunEngine(int argc, char** argv) {
   Engine::InitEngine(properties);
   Engine::InitApplication();
   Engine::app().Run();
+  const int exit_code = Engine::app().exit_code();
   Engine::CleanupApplication();
   Engine::CleanupAssets();
   Engine::CleanupWindow();
   Engine::CleanupEngine();
   Engine::CleanupRenderer();
   DeveloperConsole::Cleanup();
-  return 0;
+  return exit_code;
 }
 
 #ifdef WIN32

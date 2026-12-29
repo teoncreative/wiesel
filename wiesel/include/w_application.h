@@ -34,7 +34,10 @@ class Application {
   virtual void Init() = 0;
 
   void Run();
-  void Close();
+  // Ends the run after this frame, with what the program returns.
+  void Close(int exit_code = 0);
+
+  WIESEL_GETTER_FN int exit_code() const { return exit_code_; }
 
   void OnEvent(Event& event);
 
@@ -82,6 +85,7 @@ class Application {
   std::mutex main_thread_queue_mutex_;
 
   bool is_running_;
+  int exit_code_ = 0;
   bool is_minimized_;
   bool window_resized_;
   WindowSize window_size_;

@@ -12,7 +12,7 @@
 #include "asset/w_asset_registry.h"
 #include "asset/w_image_file.h"
 #include "asset/w_texture_loader.h"
-#include "game/w_asset_export.h"
+#include "game/w_game_export.h"
 #include "w_import_folder.h"
 #include "w_test.h"
 
@@ -141,6 +141,61 @@ WIESEL_TEST(ExportedSkyKeepsItsPicture) {
   game.Play();
   EXPECT_TRUE(Engine::vfs()->FileExists("app://sky.tga"));
   EXPECT_TRUE(!BakeCache::Has(picture));
+}
+
+WIESEL_TEST(ExportedGameTakesTheRestFromTheRuntimeFolder) {
+  SmallGame game("game_export");
+  game.folder.Write("words.txt", "words");
+  std::ofstream(game.engine / "newer.txt") << "not what the runtime knows";
+  GameInfo info;
+  info.name = "My: Game";
+
+  const std::filesystem::path runtime =
+      game.folder.root.parent_path() / "runtime";
+  const auto write = [](const std::filesystem::path& path) {
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream(path) << "content";
+  };
+  EXPECT_TRUE(!ExportGame(info, game.exported, runtime));
+  write(runtime / "wiesel-runtime.exe");
+  // Without Mono.
+  EXPECT_TRUE(!ExportGame(info, game.exported, runtime));
+  EXPECT_TRUE(!std::filesystem::exists(game.exported));
+  write(runtime / "mono/lib/mono/4.5/mscorlib.dll");
+  write(runtime / "libssl-3-x64.dll");
+  // Left behind by a game that ran here.
+  write(runtime / "App.dll");
+
+  // A bundle, with the engine its runtime was built with.
+  write(runtime / "Core.dll");
+  write(runtime / "wiesel-editor.exe");
+  const std::filesystem::path packed = runtime.parent_path() / "packed";
+  write(packed / "shader.txt");
+  auto files = Wpak::CollectFiles(packed);
+  EXPECT_TRUE(Wpak::WriteArchive(runtime, *files, "engine://", 1).has_value());
+  EXPECT_TRUE(Wpak::WriteArchive(runtime, *files, "editor://", 2).has_value());
+
+  auto summary = ExportGame(info, game.exported, runtime);
+  EXPECT_TRUE(summary && summary->files == 1);
+  std::set<std::string> names;
+  for (const auto& entry :
+       std::filesystem::recursive_directory_iterator(game.exported)) {
+    if (entry.is_regular_file()) {
+      names.insert(entry.path()
+                       .lexically_relative(game.exported)
+                       .generic_string());
+    }
+  }
+  const std::set<std::string> expected = {
+      "Core.dll",         "My_ Game.exe",  "gameinfo.wgame",
+      "libssl-3-x64.dll", "pak_01.wpak",   "mono/lib/mono/4.5/mscorlib.dll",
+      "pak_engine_pak_01.wpak"};
+  EXPECT_TRUE(names == expected);
+
+  game.Play();
+  EXPECT_TRUE(Engine::vfs()->FileExists("app://words.txt"));
+  EXPECT_TRUE(Engine::vfs()->FileExists("engine://shader.txt"));
+  EXPECT_TRUE(!Engine::vfs()->FileExists("engine://newer.txt"));
 }
 
 WIESEL_TEST(ArchiveGivesBackWhatWentIn) {

@@ -60,6 +60,15 @@ struct EngineProperties {
   // Runtime. Bake every asset of the game and quit, without a window.
   bool bake = false;
 
+  // Runtime. Export the game into this folder and quit, without a window.
+  // With the runtime from another folder than this program's, see ExportGame.
+  std::filesystem::path export_path;
+  std::filesystem::path export_runtime_path;
+
+  // Whether this is a game somebody exported, which has its gameinfo.wgame
+  // next to the executable.
+  bool is_exported = false;
+
   // Headless only. Quit after this many frames; zero runs until something
   // calls Application::Close(). A test harness sets this so a hang shows up
   // as a wrong result rather than as a job that never returns.

@@ -23,13 +23,16 @@ struct AssetExportSummary {
   size_t files = 0;       // in the archives
   size_t left_out = 0;    // sources the game does not need
   uint64_t bytes = 0;     // size of all archives
+
+  std::string Describe() const;
 };
 
 // Packs the assets of the mounted game and the ones of the engine into
 // archives in `export_dir`, in place of the archives there. Textures and
-// models go in as they are baked, without the files they were made from.
+// models go in as they are baked, without the files they were made from. The
+// assets of the engine can be left out for a game that gets them elsewhere.
 // Returns what went wrong otherwise.
 std::expected<AssetExportSummary, std::string> ExportAssets(
-    const std::filesystem::path& export_dir);
+    const std::filesystem::path& export_dir, bool with_engine = true);
 
 }  // namespace wiesel

@@ -246,8 +246,9 @@ void Application::Run() {
   }
 }
 
-void Application::Close() {
+void Application::Close(int exit_code) {
   LOG_INFO("Closing the application!");
+  exit_code_ = exit_code;
   is_running_ = false;
 }
 

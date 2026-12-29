@@ -10,17 +10,14 @@
 
 #include "w_editor.h"
 
-#include <wpak/wpak.h>
 #include "asset/w_asset_manager.h"
 #include "asset/w_model_loader.h"
 #include "audio/w_audio.h"
-#include "game/w_asset_export.h"
+#include "game/w_game_export.h"
 #include "game/w_game_loader.h"
-#include "mono_compiler.h"
 #include "scene/w_prefab.h"
 #include "scene/w_scene_manager.h"
 #include "scene/w_scene_serializer.h"
-#include "script/w_asset_catalog.h"
 #include "script/w_scriptmanager.h"
 #include "util/w_dialogs.h"
 #include "util/w_discord_rpc.h"
@@ -583,141 +580,17 @@ void EditorLayer::ExportGame() {
 }
 
 void EditorLayer::ExportGame(const std::filesystem::path& export_dir) {
-  namespace fs = std::filesystem;
-  fs::create_directories(export_dir);
-
   DCON_LOG_INFO("Exporting game to: {}", export_dir.string());
-
-  // Write gameinfo.wgame with search_paths for the export
-  {
-    GameInfo export_info = active_project_->GetGameInfo();
-    export_info.search_paths = {"."};
-    export_info.Save(export_dir / "gameinfo.wgame");
-  }
-
-  // TOCHECK: the editor's part of an export has not run since it packs baked
-  // assets. The packing itself has.
-  if (std::expected<AssetExportSummary, std::string> assets =
-          ExportAssets(export_dir)) {
-    DCON_LOG_INFO(
-        "Export: Packed {} files, {:.1f} MB. {} sources left out, {} assets "
-        "could not be baked",
-        assets->files, static_cast<double>(assets->bytes) / 1e6,
-        assets->left_out, assets->bake.failed);
-  } else {
-    DCON_LOG_ERROR("Export: {}", assets.error());
+  // TOCHECK: the export itself runs from wiesel-runtime --export. Nobody has
+  // used the menu entry since both share it.
+  const std::expected<AssetExportSummary, std::string> result =
+      wiesel::ExportGame(active_project_->GetGameInfo(), export_dir,
+                         FindRuntimeDirectory());
+  if (!result) {
+    DCON_LOG_ERROR("Export: {}", result.error());
     return;
   }
-
-  // Compile scripts (build in project's out/ dir, copy DLLs to export)
-  {
-    fs::path src_assets = active_project_->GetAssetsDirectory();
-    fs::path project_dir = active_project_->GetProjectDirectory();
-    fs::path build_out = project_dir / "out";
-#ifdef NDEBUG
-    bool debug_build = false;
-#else
-    bool debug_build = true;
-#endif
-
-    // Core.dll
-    std::vector<std::string> core_sources;
-    std::optional<fs::path> core_physical =
-        Engine::vfs()->GetPhysicalPath("engine://scripts");
-    if (core_physical.has_value() && fs::exists(*core_physical)) {
-      for (const fs::directory_entry& entry :
-           fs::recursive_directory_iterator(*core_physical)) {
-        if (entry.is_regular_file() && entry.path().extension() == ".cs") {
-          core_sources.push_back(entry.path().string());
-        }
-      }
-    }
-    if (!core_sources.empty()) {
-      DotNetProject core("Core");
-      core.SetOutputPath((build_out / "Core.dll").string());
-      core.SetSources(core_sources);
-      CompileResult result = core.Build(debug_build);
-      if (!result.success) {
-        DCON_LOG_ERROR("Export: Core compilation failed:\n{}", result.output);
-        return;
-      }
-      fs::copy_file(build_out / "Core.dll", export_dir / "Core.dll",
-                    fs::copy_options::overwrite_existing);
-      if (debug_build && fs::exists(build_out / "Core.pdb")) {
-        fs::copy_file(build_out / "Core.pdb", export_dir / "Core.pdb",
-                      fs::copy_options::overwrite_existing);
-      }
-    }
-
-    // App.dll
-    std::vector<std::string> app_sources;
-    for (const fs::directory_entry& entry :
-         fs::recursive_directory_iterator(src_assets)) {
-      if (entry.is_regular_file() && entry.path().extension() == ".cs") {
-        app_sources.push_back(entry.path().string());
-      }
-    }
-    if (!app_sources.empty()) {
-      app_sources.push_back(WriteAssetCatalog(build_out).string());
-      std::vector<std::string> link_libs;
-      fs::path core_dll = build_out / "Core.dll";
-      if (fs::exists(core_dll)) {
-        link_libs.push_back(core_dll.string());
-      }
-      DotNetProject app("App");
-      app.SetOutputPath((build_out / "App.dll").string());
-      app.SetSources(app_sources);
-      app.SetReferences(link_libs);
-      CompileResult result = app.Build(debug_build);
-      if (!result.success) {
-        DCON_LOG_ERROR("Export: App compilation failed:\n{}", result.output);
-        return;
-      }
-      fs::copy_file(build_out / "App.dll", export_dir / "App.dll",
-                    fs::copy_options::overwrite_existing);
-      if (debug_build && fs::exists(build_out / "App.pdb")) {
-        fs::copy_file(build_out / "App.pdb", export_dir / "App.pdb",
-                      fs::copy_options::overwrite_existing);
-      }
-    }
-  }
-
-  // Copy runtime executable, renamed to game name
-  {
-#ifdef _WIN32
-    std::string runtime_name = "wiesel-runtime.exe";
-    std::string game_ext = ".exe";
-#else
-    std::string runtime_name = "wiesel-runtime";
-    std::string game_ext = "";
-#endif
-    // Search next to the editor executable, then CWD
-    fs::path exe_dir = urkern::GetExecutableDirectory();
-    fs::path runtime_src;
-    for (const fs::path& search_dir :
-         {exe_dir, fs::current_path(), exe_dir / ".." / "runtime"}) {
-      fs::path candidate = search_dir / runtime_name;
-      if (fs::exists(candidate)) {
-        runtime_src = candidate;
-        break;
-      }
-    }
-
-    if (!runtime_src.empty()) {
-      fs::path dst_name =
-          export_dir / (active_project_->GetSettings().name + game_ext);
-      fs::copy_file(runtime_src, dst_name,
-                    fs::copy_options::overwrite_existing);
-      DCON_LOG_INFO("Export: Copied runtime as {}",
-                    dst_name.filename().string());
-    } else {
-      DCON_LOG_WARN(
-          "Export: wiesel-runtime not found. Build the 'wiesel-runtime' "
-          "target first.");
-    }
-  }
-
-  DCON_LOG_INFO("Export complete: {}", export_dir.string());
+  DCON_LOG_INFO("Export complete: {}", result->Describe());
 
   // Open the export directory
   urkern::OpenFileInDefaultEditor(export_dir);

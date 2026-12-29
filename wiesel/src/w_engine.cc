@@ -80,6 +80,12 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
       cxxopts::value<uint64_t>()->default_value("0"))(
       "bake", "Bake every asset of the game and quit (runtime)",
       cxxopts::value<bool>()->default_value("false"))(
+      "export", "Export the game into this folder and quit (runtime)",
+      cxxopts::value<std::string>())(
+      "export-runtime",
+      "Folder with the wiesel-runtime to export the game with, such as an "
+      "unpacked editor bundle for another system",
+      cxxopts::value<std::string>())(
       "fixed-delta",
       "Seconds per frame instead of wall clock, for reproducible runs "
       "(0 = wall clock)",
@@ -102,7 +108,8 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
     config.editor_enabled = result["editor"].as<bool>();
     config.enable_stdio = result["enable-stdio"].as<bool>();
     config.bake = result["bake"].as<bool>();
-    config.headless = result["headless"].as<bool>() || config.bake;
+    config.headless = result["headless"].as<bool>() || config.bake ||
+                      result.count("export") > 0;
     config.max_frames = result["frames"].as<uint64_t>();
     config.fixed_delta = result["fixed-delta"].as<float>();
 
@@ -129,6 +136,14 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
 
     if (result.count("game-data")) {
       config.game_data_path = result["game-data"].as<std::string>();
+    }
+
+    if (result.count("export")) {
+      config.export_path = result["export"].as<std::string>();
+    }
+
+    if (result.count("export-runtime")) {
+      config.export_runtime_path = result["export-runtime"].as<std::string>();
     }
 
     if (result.count("record-audio")) {
@@ -173,12 +188,13 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
   }
 
   // Auto-discover gameinfo.wgame next to exe or in CWD
+  std::filesystem::path exe_info = exe_dir / "gameinfo.wgame";
+  config.is_exported = std::filesystem::exists(exe_info);
   if (config.game_info_path.empty()) {
     std::filesystem::path cwd_info = "gameinfo.wgame";
-    std::filesystem::path exe_info = exe_dir / "gameinfo.wgame";
     if (std::filesystem::exists(cwd_info)) {
       config.game_info_path = cwd_info;
-    } else if (std::filesystem::exists(exe_info)) {
+    } else if (config.is_exported) {
       config.game_info_path = exe_info;
     }
   }
@@ -310,7 +326,8 @@ void Engine::InitEngine(const EngineProperties& props) {
     audio_manager_->Init({.record_to = props.record_audio_path});
   }
   script_manager_ = std::make_unique<ScriptManager>();
-  script_manager_->Init({.enable_debugger = true});
+  // It listens for connections, which is nothing for a player's computer.
+  script_manager_->Init({.enable_debugger = !props.is_exported});
 
   // After Mono, deliberately. Mono installs its own signal handlers during
   // init and the last one installed runs first, so installing here means the
