@@ -102,7 +102,9 @@ void main() {
     outWorldPos = vec4(inWorldPos, 1.0);
     // a: how much of this surface glows, read by the selective bloom.
     outNormal = vec4(normal * 0.5 + 0.5, clamp(s.glow, 0.0, 1.0));
-    outAlbedo = vec4(s.albedo, s.alpha);
+    // What is not cut out is solid. Compressed textures come back with a little
+    // less, and lighting would let the sky shine through dark surfaces.
+    outAlbedo = vec4(s.albedo, 1.0);
     // a: emissive strength, added by the lighting pass as albedo * emissive
     outMaterial = vec4(s.specular, s.roughness, s.metallic, s.emissive);
     outEntityId = inEntityId;
