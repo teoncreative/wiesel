@@ -23,6 +23,8 @@ target_compile_definitions(wiesel-editor PRIVATE
         WIESEL_ZMUSTR_DIR="${CMAKE_SOURCE_DIR}/vendor/zmustr")
 target_include_directories(wiesel-editor PRIVATE ${INCLUDE_DIRECTORY} ${TEXTEDIT_DIR} ${IMNODES_DIR})
 target_link_libraries(wiesel-editor PRIVATE wiesel)
+wiesel_stage_runtime(wiesel-editor wiesel-editor
+        $<TARGET_FILE_DIR:wiesel-editor> LINK)
 if (MSVC)
     target_compile_options(wiesel-editor PRIVATE /bigobj)
 endif ()

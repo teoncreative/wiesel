@@ -56,6 +56,27 @@ add_compile_definitions(
         WIESEL_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
 )
 
+##### RUNTIME FILES #####
+# Adds a step to `target` that puts what `program` needs from this computer
+# into `out`, see the script. With LINK as links, for a build that stays here.
+function(wiesel_stage_runtime target program out)
+    set(arguments -DEXECUTABLE=$<TARGET_FILE:${program}> -DOUT=${out}
+            -DMONO_LIB=${WIESEL_MONO_LIB_DIR} -DMONO_ETC=${WIESEL_MONO_ETC_DIR})
+    if(WIN32)
+        cmake_path(GET OPENSSL_INCLUDE_DIR PARENT_PATH openssl_dir)
+        cmake_path(GET CMAKE_LINKER PARENT_PATH tools_dir)
+        list(APPEND arguments -DLIBRARY_DIR=${openssl_dir}/bin
+                -DDUMPBIN=${tools_dir}/dumpbin.exe)
+    elseif("LINK" IN_LIST ARGN)
+        list(APPEND arguments -DLINK=ON)
+    endif()
+    add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} ${arguments}
+            -P ${PARENT_DIR}/cmake/stage_runtime.cmake
+            COMMENT "Staging the files ${program} needs in ${out}"
+            VERBATIM)
+endfunction()
+
 include(${VENDOR_DIR}/CMakeLists.txt)
 add_subdirectory(vendor/urkern)
 add_subdirectory(libs/wpak)
@@ -93,11 +114,8 @@ add_custom_target(bundle-editor
         ${CMAKE_CURRENT_SOURCE_DIR}/editor/assets
         ${BUNDLE_DIR}
 
-    # Copy Mono runtime
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_BINARY_DIR}/mono ${BUNDLE_DIR}/mono
-
     # Sources of the matchmaking server, for its export
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_SOURCE_DIR}/vendor/zmustr ${BUNDLE_DIR}/zmustr
 )
+wiesel_stage_runtime(bundle-editor wiesel-runtime ${BUNDLE_DIR})

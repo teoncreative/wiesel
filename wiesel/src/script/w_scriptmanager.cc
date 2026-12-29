@@ -796,11 +796,20 @@ void ScriptManager::Init(const ScriptManagerProperties&& props) {
   enable_debugger_ = props.enable_debugger;
   LOG_INFO("Initializing mono...");
 
-  mono_set_dirs("mono/lib", "mono/etc");
-  mono_config_parse("mono/etc/mono/config");
+  std::filesystem::path exe_dir = urkern::GetExecutableDirectory();
+  std::filesystem::path mono_dir = exe_dir / "mono";
+  if (std::filesystem::exists(mono_dir)) {
+    // Without it Mono looks for all but its core library in a GAC. Goes before
+    // the MONO_PATH somebody may have set.
+    mono_set_assemblies_path((mono_dir / "lib/mono/4.5").string().c_str());
+  } else {
+    mono_dir = "mono";
+  }
+  mono_set_dirs((mono_dir / "lib").string().c_str(),
+                (mono_dir / "etc").string().c_str());
+  mono_config_parse((mono_dir / "etc/mono/config").string().c_str());
 
   // Set up assembly search paths for automatic DLL resolution
-  std::filesystem::path exe_dir = urkern::GetExecutableDirectory();
   s_assembly_search_paths.clear();
   s_assembly_search_paths.push_back(exe_dir);
   s_assembly_search_paths.push_back(std::filesystem::current_path());
@@ -828,6 +837,11 @@ void ScriptManager::Init(const ScriptManagerProperties&& props) {
   //
   // Registered here rather than left to the config file so it holds in both
   // cases.
+  std::string native_library = "libmono-native";
+  if (std::filesystem::path bundled = mono_dir / "lib/libmono-native.so";
+      std::filesystem::exists(bundled)) {
+    native_library = bundled.string();
+  }
   static const char* const kNativeShims[] = {
       "System.Native",
       "System.Security.Cryptography.Native.OpenSsl",
@@ -835,7 +849,8 @@ void ScriptManager::Init(const ScriptManagerProperties&& props) {
       "System.Globalization.Native",
   };
   for (const char* shim : kNativeShims) {
-    mono_dllmap_insert(nullptr, shim, nullptr, "libmono-native", nullptr);
+    mono_dllmap_insert(nullptr, shim, nullptr, native_library.c_str(),
+                       nullptr);
   }
 
   root_domain_ = mono_jit_init("WieselJITRuntime");
@@ -1163,6 +1178,11 @@ bool ScriptManager::LoadAppDll(const std::string& dll_path) {
   PROFILE_ZONE_SCOPED_N("ScriptManager::LoadAppDll");
   app_domain_ =
       mono_domain_create_appdomain(const_cast<char*>("WieselApp"), nullptr);
+  // HttpClient and others ask for a config file. It does not have to exist.
+  const std::filesystem::path app_dir =
+      std::filesystem::absolute(dll_path).parent_path();
+  mono_domain_set_config(app_domain_, app_dir.string().c_str(),
+                         (app_dir / "App.config").string().c_str());
   mono_domain_set(app_domain_, true);
   LOG_INFO("Loading App.dll from {}", dll_path);
   app_assembly_ = mono_domain_assembly_open(app_domain_, dll_path.c_str());
