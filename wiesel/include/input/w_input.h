@@ -111,6 +111,7 @@ class InputManager {
   const PlayerSlot& GetPlayerSlot(int player);
 
   // --- Raw key queries (not context-aware) ---
+  // Knows a key as well when a layer or script handled its event.
   bool IsKeyPressed(KeyCode code);
   bool IsGamepadButtonPressed(int gamepad_index, GamepadButton button);
   float GetGamepadAxis(int gamepad_index, GamepadAxis axis);
@@ -131,6 +132,9 @@ class InputManager {
 
   // --- System ---
   void Update();
+  // Every event, before anybody can handle it.
+  void TrackKeys(Event& event);
+  // What nobody handled.
   void OnEvent(Event& event);
   void LoadFromSettings(const InputSettings& settings);
 
@@ -171,6 +175,7 @@ class InputManager {
 
   // --- Data ---
   std::map<KeyCode, KeyData> keys_;
+  std::map<KeyCode, KeyData> raw_keys_;  // see TrackKeys
   int mouse_x_ = 0;
   int mouse_y_ = 0;
   KeyData mouse_buttons_[kMaxMouseButtons] = {};

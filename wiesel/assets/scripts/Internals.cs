@@ -17,6 +17,15 @@ namespace WieselEngine
         public extern static bool Input_GetKeyUp(string key);
 
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public extern static bool Input_IsKeyHeld(int key);
+
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public extern static string Input_GetClipboard();
+
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public extern static void Input_SetClipboard(string text);
+
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public extern static void Input_SetCursorMode(ushort cursorMode);
 
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

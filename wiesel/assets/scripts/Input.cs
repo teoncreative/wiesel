@@ -176,6 +176,13 @@ namespace WieselEngine
             return Internals.Input_GetKey(keyName);
         }
 
+        // Whether the key itself is down, whatever action it belongs to and
+        // also while a text field takes all keys.
+        public static bool GetKey(KeyCode key)
+        {
+            return Internals.Input_IsKeyHeld((int) key);
+        }
+
         public static bool GetKeyDown(string keyName)
         {
             return Internals.Input_GetKeyDown(keyName);
@@ -184,6 +191,13 @@ namespace WieselEngine
         public static bool GetKeyUp(string keyName)
         {
             return Internals.Input_GetKeyUp(keyName);
+        }
+
+        // The text on the clipboard of the system, empty when it holds none.
+        public static string Clipboard
+        {
+            get { return Internals.Input_GetClipboard() ?? ""; }
+            set { Internals.Input_SetClipboard(value ?? ""); }
         }
 
         public static void SetCursorMode(CursorMode mode)

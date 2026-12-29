@@ -122,6 +122,22 @@ bool Internals_Input_GetKeyUp(MonoString* str) {
   return value;
 }
 
+bool Internals_Input_IsKeyHeld(int key) {
+  return Engine::input().IsKeyPressed(static_cast<KeyCode>(key));
+}
+
+MonoString* Internals_Input_GetClipboard() {
+  const std::string text =
+      Engine::window() ? Engine::window()->GetClipboardText() : "";
+  return mono_string_new(Engine::script_manager().app_domain(), text.c_str());
+}
+
+void Internals_Input_SetClipboard(MonoString* text) {
+  if (Engine::window()) {
+    Engine::window()->SetClipboardText(ToString(text));
+  }
+}
+
 // Common guard: validates scene pointer before dereferencing.
 // Prevents crashes when C# code calls internal methods before entity is set up.
 #define VALIDATE_SCENE_OR_RETURN(scene_ptr, entity_id, retval) \
@@ -4575,6 +4591,9 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_GetKey);
   WIESEL_ADD_INTERNAL_CALL(Input_GetKeyDown);
   WIESEL_ADD_INTERNAL_CALL(Input_GetKeyUp);
+  WIESEL_ADD_INTERNAL_CALL(Input_IsKeyHeld);
+  WIESEL_ADD_INTERNAL_CALL(Input_GetClipboard);
+  WIESEL_ADD_INTERNAL_CALL(Input_SetClipboard);
   WIESEL_ADD_INTERNAL_CALL(Input_SetCursorMode);
   WIESEL_ADD_INTERNAL_CALL(Input_GetCursorMode);
   WIESEL_ADD_INTERNAL_CALL(Behavior_GetComponent);

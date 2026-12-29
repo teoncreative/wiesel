@@ -84,3 +84,28 @@ WIESEL_TEST(RepeatedPressIsNoNewPress) {
   EXPECT_TRUE(!input.IsMouseButtonDown(kLeft));
   EXPECT_TRUE(input.IsMouseButtonPressed(kLeft));
 }
+
+// A text field that takes every key must not hide Ctrl from Ctrl+V.
+WIESEL_TEST(KeyIsHeldEvenWhenItsEventWasHandled) {
+  InputManager input;
+  input.Update();
+  KeyPressedEvent pressed(KeyLeftControl, false);
+  input.TrackKeys(pressed);
+  EXPECT_TRUE(input.IsKeyPressed(KeyLeftControl));
+  EXPECT_TRUE(!input.IsKeyPressed(KeyRightControl));
+  input.Update();
+  EXPECT_TRUE(input.IsKeyPressed(KeyLeftControl));
+  KeyReleasedEvent released(KeyLeftControl);
+  input.TrackKeys(released);
+  input.Update();
+  EXPECT_TRUE(!input.IsKeyPressed(KeyLeftControl));
+}
+
+WIESEL_TEST(NoKeyIsHeldOnceTheWindowLostTheFocus) {
+  InputManager input;
+  KeyPressedEvent pressed(KeyLeftControl, false);
+  input.TrackKeys(pressed);
+  WindowFocusLostEvent lost;
+  input.TrackKeys(lost);
+  EXPECT_TRUE(!input.IsKeyPressed(KeyLeftControl));
+}

@@ -224,6 +224,23 @@ void InputManager::LoadFromSettings(const InputSettings& settings) {
   LOG_INFO("Input: loaded {} contexts", contexts_.size());
 }
 
+void InputManager::TrackKeys(Event& event) {
+  EventDispatcher dispatcher(event);
+  dispatcher.Dispatch<KeyPressedEvent>([this](KeyPressedEvent& pressed) {
+    raw_keys_[pressed.GetKeyCode()].Press();
+    return false;
+  });
+  dispatcher.Dispatch<KeyReleasedEvent>([this](KeyReleasedEvent& released) {
+    raw_keys_[released.GetKeyCode()].Release();
+    return false;
+  });
+  // Another window hears of it when they are let go.
+  dispatcher.Dispatch<WindowFocusLostEvent>([this](WindowFocusLostEvent&) {
+    raw_keys_.clear();
+    return false;
+  });
+}
+
 void InputManager::OnEvent(Event& event) {
   EventDispatcher dispatcher(event);
 
@@ -252,6 +269,9 @@ void InputManager::Update() {
   mouse_axis_y_ = 0.0f;
 
   for (auto& [code, data] : keys_) {
+    data.NextFrame();
+  }
+  for (auto& [code, data] : raw_keys_) {
     data.NextFrame();
   }
   for (KeyData& button : mouse_buttons_) {
@@ -457,7 +477,7 @@ bool InputManager::IsKeyPressed(KeyCode code) {
   if (!input_enabled_) {
     return false;
   }
-  return keys_[code].IsHeld();
+  return raw_keys_[code].IsHeld();
 }
 
 bool InputManager::IsGamepadButtonPressed(int gamepad_index,
