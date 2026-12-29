@@ -18,9 +18,13 @@
 
 #include "asset/w_asset_manager.h"
 #include "audio/w_audio.h"
+#include "audio/w_audio_stages.h"
+#include "audio/w_wav_writer.h"
 #include "util/w_logger.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
+
+#include <urkern/thread_pool.h>
 
 namespace wiesel {
 
@@ -153,93 +157,73 @@ static WieselVfs g_wiesel_vfs = {{
     ma_vfs_wiesel_info,
 }};
 
-// -- AudioManager implementation --
+// -- Clips --
 
-struct AudioManager::Impl {
-  ma_engine engine{};
-  bool initialized = false;
+// Longer clips are not worth their memory.
+static constexpr uint64_t kLongestDecodedSeconds = 10;
+// 48 kHz stereo is 23 MB a minute.
+static constexpr size_t kDecodedBytes = size_t{256} << 20;
 
-  float master_volume = 1.0f;
-  float sfx_volume = 1.0f;
-  float music_volume = 1.0f;
+// A clip in memory, at the sample rate of the engine.
+struct DecodedClip {
+  // Held by whoever decodes it. If that is another thread, Play waits for it.
+  // If no thread has got to it yet, Play does it itself.
+  std::mutex mutex;
+  bool ready = false;
 
-  uint64_t next_id = 1;
+  // Empty when it is too long, or no sound.
+  std::vector<float> samples;
+  uint32_t channels = 0;
+  bool is_long = false;
+  std::atomic<size_t> bytes = 0;
 
-  struct ActiveSound {
-    ma_sound* sound = nullptr;
-    uint64_t id = 0;
-    AudioBus bus = AudioBus::SFX;
-    float base_volume = 1.0f;
-  };
-
-  std::vector<ActiveSound> active_sounds;
-  SoundHandle current_music;
-
-  // Reverb (delay node)
-  ma_delay_node* delay_node = nullptr;
-  bool reverb_active = false;
-
-  float GetBusVolume(AudioBus bus) const {
-    float base = master_volume;
-    switch (bus) {
-      case AudioBus::SFX:
-        return base * sfx_volume;
-      case AudioBus::Music:
-        return base * music_volume;
-      default:
-        return base;
-    }
-  }
-
-  ActiveSound* FindSound(uint64_t id) {
-    for (auto& s : active_sounds) {
-      if (s.id == id) {
-        return &s;
-      }
-    }
-    return nullptr;
-  }
+  uint64_t Frames() const { return samples.size() / channels; }
 };
 
-AudioManager::AudioManager() : impl_(std::make_unique<Impl>()) {}
-
-AudioManager::~AudioManager() {
-  Shutdown();
-}
-
-bool AudioManager::Init() {
-  ma_engine_config config = ma_engine_config_init();
-  config.pResourceManagerVFS = &g_wiesel_vfs;
-  config.listenerCount = 1;
-
-  ma_result result = ma_engine_init(&config, &impl_->engine);
-  if (result != MA_SUCCESS) {
-    LOG_ERROR("Failed to initialize audio engine: {}", (int)result);
-    return false;
-  }
-  impl_->initialized = true;
-  LOG_INFO("Audio engine initialized");
-  return true;
-}
-
-void AudioManager::Shutdown() {
-  if (!impl_ || !impl_->initialized) {
+static void ReadClip(DecodedClip& clip, const std::string& path,
+                     uint32_t sample_rate, bool even_long_ones) {
+  VfsFile file = Engine::vfs()->Open(path);
+  // Floats, since miniaudio loses the end of clips in any other format.
+  ma_decoder_config config =
+      ma_decoder_config_init(ma_format_f32, 0, sample_rate);
+  ma_decoder decoder;
+  if (!file || ma_decoder_init_memory(file.Data(), file.Size(), &config,
+                                      &decoder) != MA_SUCCESS) {
+    LOG_ERROR("Failed to load sound '{}'", path);
     return;
   }
+  clip.channels = decoder.outputChannels;
 
-  StopAll();
-  if (impl_->delay_node) {
-    ma_delay_node_uninit(impl_->delay_node, nullptr);
-    delete impl_->delay_node;
-    impl_->delay_node = nullptr;
+  ma_uint64 length = 0;
+  ma_decoder_get_length_in_pcm_frames(&decoder, &length);
+  if (length > kLongestDecodedSeconds * sample_rate && !even_long_ones) {
+    clip.is_long = true;
+  } else {
+    clip.samples.reserve(length * clip.channels);
+    constexpr ma_uint64 kFrames = 4096;
+    std::vector<float> part(kFrames * clip.channels);
+    ma_uint64 frames = 0;
+    do {
+      ma_decoder_read_pcm_frames(&decoder, part.data(), kFrames, &frames);
+      clip.samples.insert(clip.samples.end(), part.begin(),
+                          part.begin() + static_cast<ptrdiff_t>(
+                                             frames * clip.channels));
+    } while (frames == kFrames);
   }
-  ma_engine_uninit(&impl_->engine);
-  impl_->initialized = false;
-  LOG_INFO("Audio engine shut down");
+  ma_decoder_uninit(&decoder);
+  clip.bytes = clip.samples.size() * sizeof(float);
 }
 
-// The file of a clip, for miniaudio, which reads it through g_wiesel_vfs.
-// Empty when `clip` is not set or not a sound.
+static void DecodeClip(DecodedClip& clip, const std::string& path,
+                       uint32_t sample_rate, bool even_long_ones) {
+  std::scoped_lock lock(clip.mutex);
+  if (!clip.ready) {
+    ReadClip(clip, path, sample_rate, even_long_ones);
+    clip.ready = true;
+  }
+}
+
+// The file of a clip. Empty when `clip` is not set or not a sound.
 static std::string FindClipFile(const AssetHandle& clip) {
   if (!clip.IsValid()) {
     return "";
@@ -250,6 +234,361 @@ static std::string FindClipFile(const AssetHandle& clip) {
     return "";
   }
   return meta->virtual_source_path;
+}
+
+// When the file was changed, to notice a new one while a game is made. Nothing
+// for a file in an archive.
+static std::filesystem::file_time_type FindClipTime(const std::string& path) {
+  std::error_code error;
+  if (auto physical = Engine::vfs()->GetPhysicalPath(path)) {
+    return std::filesystem::last_write_time(*physical, error);
+  }
+  return {};
+}
+
+// -- Mix --
+
+// Puts a stage of the mix into the graph of miniaudio. With `kKeepsRunning` it
+// goes on when nothing comes in, for buses, whose stages remember something.
+template <class Stage, bool kKeepsRunning>
+class StageNode {
+ public:
+  StageNode() = default;
+  ~StageNode() {
+    if (stage_) {
+      ma_node_uninit(&node_, nullptr);
+    }
+  }
+
+  StageNode(const StageNode&) = delete;
+  StageNode& operator=(const StageNode&) = delete;
+
+  template <class Channels>
+  bool Init(ma_engine* engine, const Channels& channels, ma_node* output) {
+    static const ma_node_vtable kTable = {
+        Process, nullptr, 1, 1,
+        kKeepsRunning ? MA_NODE_FLAG_CONTINUOUS_PROCESSING : 0u};
+    const ma_uint32 count = ma_engine_get_channels(engine);
+    ma_node_config config = ma_node_config_init();
+    config.vtable = &kTable;
+    config.pInputChannels = &count;
+    config.pOutputChannels = &count;
+    node_.owner = this;
+    stage_.emplace(channels, ma_engine_get_sample_rate(engine));
+    if (ma_node_init(ma_engine_get_node_graph(engine), &config, nullptr,
+                     &node_) != MA_SUCCESS) {
+      stage_.reset();
+      return false;
+    }
+    return ma_node_attach_output_bus(&node_, 0, output, 0) == MA_SUCCESS;
+  }
+
+  ma_node* Node() { return &node_; }
+  Stage* operator->() { return &*stage_; }
+  const Stage* operator->() const { return &*stage_; }
+
+ private:
+  // miniaudio wants its own part first.
+  struct Base {
+    ma_node_base base;
+    StageNode* owner;
+  };
+
+  static void Process(ma_node* node, const float** in, ma_uint32* frames_in,
+                      float** out, ma_uint32* frames_out) {
+    const ma_uint32 frames = std::min(*frames_in, *frames_out);
+    static_cast<Base*>(node)->owner->stage_->Process(in[0], out[0], frames);
+    *frames_in = frames;
+    *frames_out = frames;
+  }
+
+  Base node_{};
+  std::optional<Stage> stage_;
+};
+
+static std::vector<GainStage::Side> FindSides(uint32_t channels) {
+  std::vector<ma_channel> map(channels);
+  ma_channel_map_init_standard(ma_standard_channel_map_default, map.data(),
+                               map.size(), channels);
+  std::vector<GainStage::Side> sides;
+  for (const ma_channel channel : map) {
+    switch (channel) {
+      case MA_CHANNEL_FRONT_LEFT:
+      case MA_CHANNEL_FRONT_LEFT_CENTER:
+      case MA_CHANNEL_SIDE_LEFT:
+      case MA_CHANNEL_BACK_LEFT:
+        sides.push_back(GainStage::Side::Left);
+        break;
+      case MA_CHANNEL_FRONT_RIGHT:
+      case MA_CHANNEL_FRONT_RIGHT_CENTER:
+      case MA_CHANNEL_SIDE_RIGHT:
+      case MA_CHANNEL_BACK_RIGHT:
+        sides.push_back(GainStage::Side::Right);
+        break;
+      default:
+        sides.push_back(GainStage::Side::Middle);
+    }
+  }
+  return sides;
+}
+
+// A sound that is playing. It never moves, since the mixing thread uses it.
+struct Voice {
+  ~Voice() {
+    if (has_sound) {
+      ma_sound_uninit(&sound);
+    }
+  }
+
+  uint64_t id = 0;
+  float volume = 1.0f;
+  float pitch = 1.0f;
+  float pan = 0.0f;
+  bool stopping = false;
+
+  std::shared_ptr<DecodedClip> clip;
+  ma_audio_buffer_ref samples{};
+  // Goes before the sound, which plays into it, and so is gone after it.
+  StageNode<GainStage, false> gain;
+  ma_sound sound{};
+  bool has_sound = false;
+
+  bool IsOver() const {
+    return ma_sound_at_end(&sound) || (stopping && gain->IsSilent());
+  }
+};
+
+struct AudioManager::Impl {
+  ma_engine engine{};
+  bool initialized = false;
+  bool has_device = false;
+  std::vector<GainStage::Side> sides;
+
+  float master_volume = 1.0f;
+  float sfx_volume = 1.0f;
+  float music_volume = 1.0f;
+  float music_level = 1.0f;
+  float music_cutoff = 0.0f;
+
+  // From the last to the first, as each plays into the one above it.
+  struct Mix {
+    StageNode<Limiter, true> limiter;
+    StageNode<Echo, true> echo;
+    StageNode<GainStage, true> master;
+    StageNode<GainStage, true> sfx;
+    StageNode<GainStage, true> ambience;
+    StageNode<LowPass, true> music_filter;
+    StageNode<GainStage, true> music;
+  };
+  std::unique_ptr<Mix> mix;
+
+  uint64_t next_id = 1;
+  std::vector<std::unique_ptr<Voice>> voices;
+  SoundHandle current_music;
+
+  struct CachedClip {
+    std::shared_ptr<DecodedClip> clip;
+    std::filesystem::file_time_type time;
+    uint64_t last_use = 0;
+  };
+  std::unordered_map<AssetHandle, CachedClip> clips;
+  uint64_t clip_uses = 0;
+
+  WavWriter recording;
+  // Frames that are due but not mixed yet.
+  double frames_due = 0.0;
+  std::vector<float> recorded;
+
+  bool BuildMix() {
+    mix = std::make_unique<Mix>();
+    const ma_uint32 channels = ma_engine_get_channels(&engine);
+    if (!mix->limiter.Init(&engine, channels,
+                           ma_engine_get_endpoint(&engine)) ||
+        !mix->echo.Init(&engine, channels, mix->limiter.Node()) ||
+        !mix->master.Init(&engine, sides, mix->echo.Node()) ||
+        !mix->sfx.Init(&engine, sides, mix->master.Node()) ||
+        !mix->ambience.Init(&engine, sides, mix->sfx.Node()) ||
+        !mix->music_filter.Init(&engine, channels, mix->master.Node()) ||
+        !mix->music.Init(&engine, sides, mix->music_filter.Node())) {
+      return false;
+    }
+    return true;
+  }
+
+  void ApplyVolumes() {
+    if (!initialized) {
+      return;
+    }
+    mix->master->SetVolume(master_volume);
+    mix->sfx->SetVolume(sfx_volume);
+    mix->music->SetVolume(music_volume * music_level);
+    mix->music_filter->SetCutoff(music_cutoff);
+  }
+
+  ma_node* FindBus(AudioBus bus) const {
+    switch (bus) {
+      case AudioBus::SFX:
+        return mix->sfx.Node();
+      case AudioBus::Music:
+        return mix->music.Node();
+      case AudioBus::Ambience:
+        return mix->ambience.Node();
+      default:
+        return mix->master.Node();
+    }
+  }
+
+  Voice* FindVoice(SoundHandle handle) const {
+    if (!handle.IsValid()) {
+      return nullptr;
+    }
+    for (const auto& voice : voices) {
+      if (voice->id == handle.Id()) {
+        const bool alive = !voice->stopping && !voice->IsOver();
+        return alive ? voice.get() : nullptr;
+      }
+    }
+    return nullptr;
+  }
+
+  // Lets go of the clips nobody has used for the longest time.
+  void TrimClips() {
+    size_t bytes = 0;
+    for (const auto& [handle, cached] : clips) {
+      bytes += cached.clip->bytes;
+    }
+    while (bytes > kDecodedBytes) {
+      auto oldest = clips.end();
+      for (auto it = clips.begin(); it != clips.end(); ++it) {
+        if (it->second.clip.use_count() == 1 &&
+            (oldest == clips.end() ||
+             it->second.last_use < oldest->second.last_use)) {
+          oldest = it;
+        }
+      }
+      if (oldest == clips.end()) {
+        return;
+      }
+      bytes -= oldest->second.clip->bytes;
+      clips.erase(oldest);
+    }
+  }
+
+  // The clip to decode or already decoded, made when it is new or its file has
+  // changed.
+  std::shared_ptr<DecodedClip> FindClip(const AssetHandle& handle,
+                                        const std::string& path) {
+    const std::filesystem::file_time_type time = FindClipTime(path);
+    auto it = clips.find(handle);
+    if (it == clips.end() || it->second.time != time) {
+      TrimClips();
+      it = clips
+               .insert_or_assign(
+                   handle, CachedClip{std::make_shared<DecodedClip>(), time})
+               .first;
+    }
+    it->second.last_use = ++clip_uses;
+    return it->second.clip;
+  }
+
+  // Without a device the mix does not wait for a stream to be read.
+  bool DecodesLongClips() const { return !has_device; }
+
+  bool OpenSound(Voice& voice, const AssetHandle& clip,
+                 const std::string& path, bool loop) {
+    ma_sound_config config = ma_sound_config_init_2(&engine);
+    config.pInitialAttachment = voice.gain.Node();
+    config.flags = loop ? MA_SOUND_FLAG_LOOPING : 0;
+    voice.clip = FindClip(clip, path);
+    DecodeClip(*voice.clip, path, ma_engine_get_sample_rate(&engine),
+               DecodesLongClips());
+    if (voice.clip->is_long) {
+      config.pFilePath = path.c_str();
+      config.flags |= MA_SOUND_FLAG_STREAM;
+    } else if (voice.clip->samples.empty()) {
+      return false;
+    } else {
+      ma_audio_buffer_ref_init(ma_format_f32, voice.clip->channels,
+                               voice.clip->samples.data(),
+                               voice.clip->Frames(), &voice.samples);
+      config.pDataSource = &voice.samples;
+    }
+    if (ma_sound_init_ex(&engine, &config, &voice.sound) != MA_SUCCESS) {
+      LOG_ERROR("Failed to play sound '{}'", path);
+      return false;
+    }
+    voice.has_sound = true;
+    return true;
+  }
+
+  void Record(float delta_time) {
+    frames_due += static_cast<double>(delta_time) *
+                  ma_engine_get_sample_rate(&engine);
+    const auto frames = static_cast<uint32_t>(frames_due);
+    frames_due -= frames;
+    recorded.resize(static_cast<size_t>(frames) *
+                    ma_engine_get_channels(&engine));
+    ma_engine_read_pcm_frames(&engine, recorded.data(), frames, nullptr);
+    recording.Write(recorded.data(), frames);
+  }
+};
+
+// -- AudioManager implementation --
+
+AudioManager::AudioManager() : impl_(std::make_unique<Impl>()) {}
+
+AudioManager::~AudioManager() {
+  Shutdown();
+}
+
+bool AudioManager::Init(const AudioConfig& config) {
+  ma_engine_config engine_config = ma_engine_config_init();
+  engine_config.pResourceManagerVFS = &g_wiesel_vfs;
+  engine_config.listenerCount = 1;
+  impl_->has_device = config.device && config.record_to.empty();
+  if (!impl_->has_device) {
+    engine_config.noDevice = MA_TRUE;
+    engine_config.channels = 2;
+    engine_config.sampleRate = 48000;
+  }
+
+  ma_result result = ma_engine_init(&engine_config, &impl_->engine);
+  if (result != MA_SUCCESS) {
+    LOG_ERROR("Failed to initialize audio engine: {}", (int)result);
+    return false;
+  }
+  impl_->sides = FindSides(ma_engine_get_channels(&impl_->engine));
+  if (!impl_->BuildMix()) {
+    LOG_ERROR("Failed to build the audio mix");
+    impl_->mix.reset();
+    ma_engine_uninit(&impl_->engine);
+    return false;
+  }
+  impl_->initialized = true;
+  impl_->ApplyVolumes();
+  if (!config.record_to.empty()) {
+    if (!impl_->recording.Open(config.record_to, 2, GetSampleRate())) {
+      LOG_ERROR("Cannot record the sound to {}", config.record_to.string());
+    } else {
+      LOG_INFO("Recording the sound to {}", config.record_to.string());
+    }
+  }
+  LOG_INFO("Audio engine initialized");
+  return true;
+}
+
+void AudioManager::Shutdown() {
+  if (!impl_ || !impl_->initialized) {
+    return;
+  }
+
+  StopAll();
+  impl_->recording.Close();
+  impl_->mix.reset();
+  ma_engine_uninit(&impl_->engine);
+  impl_->clips.clear();
+  impl_->initialized = false;
+  LOG_INFO("Audio engine shut down");
 }
 
 void AudioManager::PlaySound(const AssetHandle& clip, AudioBus bus,
@@ -263,10 +602,11 @@ void AudioManager::PlaySound(const AssetHandle& clip, AudioBus bus,
 void AudioManager::PlaySoundAt(const AssetHandle& clip,
                                const glm::vec3& position, AudioBus bus,
                                float volume, float min_distance,
-                               float max_distance) {
+                               float max_distance, float pitch) {
   SoundParams params;
   params.bus = bus;
   params.volume = volume;
+  params.pitch = pitch;
   params.spatial_blend = 1.0f;
   params.position = position;
   params.min_distance = min_distance;
@@ -274,35 +614,59 @@ void AudioManager::PlaySoundAt(const AssetHandle& clip,
   Play(clip, params);
 }
 
+void AudioManager::Preload(const AssetHandle& clip) {
+  if (!impl_->initialized) {
+    return;
+  }
+  const std::string path = FindClipFile(clip);
+  if (path.empty()) {
+    return;
+  }
+  std::shared_ptr<DecodedClip> decoded = impl_->FindClip(clip, path);
+  if (decoded->bytes > 0) {
+    return;
+  }
+  Engine::thread_pool().Submit([decoded = std::move(decoded), path,
+                                rate = GetSampleRate(),
+                                even_long_ones = impl_->DecodesLongClips()] {
+    DecodeClip(*decoded, path, rate, even_long_ones);
+  });
+}
+
+// Zero or less would never get to the end.
+static float LimitPitch(float pitch) {
+  return std::max(pitch, 0.01f);
+}
+
 SoundHandle AudioManager::Play(const AssetHandle& clip,
                                const SoundParams& params) {
   if (!impl_->initialized) {
     return {};
   }
-  std::string path = FindClipFile(clip);
+  const std::string path = FindClipFile(clip);
   if (path.empty()) {
     return {};
   }
 
-  auto* sound = new ma_sound;
-  // Short clips decode upfront for low latency.
-  ma_uint32 flags = params.stream ? MA_SOUND_FLAG_STREAM : MA_SOUND_FLAG_DECODE;
-  ma_result result = ma_sound_init_from_file(&impl_->engine, path.c_str(),
-                                             flags, nullptr, nullptr, sound);
-  if (result != MA_SUCCESS) {
-    LOG_ERROR("Failed to load sound '{}': {}", path, (int)result);
-    delete sound;
+  auto voice = std::make_unique<Voice>();
+  if (!voice->gain.Init(&impl_->engine, impl_->sides,
+                        impl_->FindBus(params.bus)) ||
+      !impl_->OpenSound(*voice, clip, path, params.loop)) {
     return {};
   }
+  voice->id = impl_->next_id++;
+  voice->volume = params.volume;
+  voice->pitch = LimitPitch(params.pitch);
+  voice->pan = std::clamp(params.pan, -1.0f, 1.0f);
 
-  float final_volume = params.volume * impl_->GetBusVolume(params.bus);
-  ma_sound_set_volume(sound, final_volume);
-  ma_sound_set_looping(sound, params.loop ? MA_TRUE : MA_FALSE);
-
-  if (params.pitch != 1.0f) {
-    ma_sound_set_pitch(sound, params.pitch);
+  voice->gain->SetVolume(voice->volume);
+  voice->gain->SetPan(voice->pan);
+  if (params.fade_in > 0.0f) {
+    voice->gain->FadeIn(params.fade_in);
   }
 
+  ma_sound* sound = &voice->sound;
+  ma_sound_set_pitch(sound, voice->pitch);
   // Spatialization
   if (params.spatial_blend > 0.0f) {
     ma_sound_set_spatialization_enabled(sound, MA_TRUE);
@@ -317,112 +681,127 @@ SoundHandle AudioManager::Play(const AssetHandle& clip,
   } else {
     ma_sound_set_spatialization_enabled(sound, MA_FALSE);
   }
-
   ma_sound_start(sound);
 
-  uint64_t id = impl_->next_id++;
-  impl_->active_sounds.push_back({sound, id, params.bus, params.volume});
-  return SoundHandle(id);
+  impl_->voices.push_back(std::move(voice));
+  return SoundHandle(impl_->voices.back()->id);
 }
 
-void AudioManager::Stop(SoundHandle handle) {
-  if (!handle.IsValid()) {
-    return;
-  }
-
-  for (auto it = impl_->active_sounds.begin(); it != impl_->active_sounds.end();
-       ++it) {
-    if (it->id == handle.Id()) {
-      ma_sound_stop(it->sound);
-      ma_sound_uninit(it->sound);
-      delete it->sound;
-      impl_->active_sounds.erase(it);
-      break;
-    }
+void AudioManager::Stop(SoundHandle handle, float fade) {
+  if (Voice* voice = impl_->FindVoice(handle)) {
+    voice->gain->FadeOut(fade);
+    voice->stopping = true;
   }
 }
 
 void AudioManager::StopAll() {
-  for (auto& s : impl_->active_sounds) {
-    ma_sound_stop(s.sound);
-    ma_sound_uninit(s.sound);
-    delete s.sound;
-  }
-  impl_->active_sounds.clear();
+  impl_->voices.clear();
   impl_->current_music = {};
+  SetMusicLevel(1.0f);
+  SetMusicCutoff(0.0f);
+}
+
+bool AudioManager::IsPlaying(SoundHandle handle) const {
+  return impl_->FindVoice(handle) != nullptr;
 }
 
 void AudioManager::SetSoundPosition(SoundHandle handle,
                                     const glm::vec3& position) {
-  if (!handle.IsValid()) {
-    return;
-  }
-  auto* s = impl_->FindSound(handle.Id());
-  if (s) {
-    ma_sound_set_position(s->sound, position.x, position.y, position.z);
+  if (Voice* voice = impl_->FindVoice(handle)) {
+    ma_sound_set_position(&voice->sound, position.x, position.y, position.z);
   }
 }
 
 void AudioManager::SetSoundVolume(SoundHandle handle, float volume) {
-  if (!handle.IsValid()) {
-    return;
-  }
-  auto* s = impl_->FindSound(handle.Id());
-  if (s) {
-    s->base_volume = volume;
-    ma_sound_set_volume(s->sound, volume * impl_->GetBusVolume(s->bus));
+  if (Voice* voice = impl_->FindVoice(handle)) {
+    voice->volume = volume;
+    voice->gain->SetVolume(volume);
   }
 }
 
-void AudioManager::PlayMusic(const AssetHandle& clip, float volume) {
+void AudioManager::SetSoundPitch(SoundHandle handle, float pitch) {
+  if (Voice* voice = impl_->FindVoice(handle)) {
+    voice->pitch = LimitPitch(pitch);
+    ma_sound_set_pitch(&voice->sound, voice->pitch);
+  }
+}
+
+void AudioManager::SetSoundPan(SoundHandle handle, float pan) {
+  if (Voice* voice = impl_->FindVoice(handle)) {
+    voice->pan = std::clamp(pan, -1.0f, 1.0f);
+    voice->gain->SetPan(voice->pan);
+  }
+}
+
+float AudioManager::GetSoundVolume(SoundHandle handle) const {
+  const Voice* voice = impl_->FindVoice(handle);
+  return voice ? voice->volume : 0.0f;
+}
+
+float AudioManager::GetSoundPitch(SoundHandle handle) const {
+  const Voice* voice = impl_->FindVoice(handle);
+  return voice ? voice->pitch : 0.0f;
+}
+
+float AudioManager::GetSoundPan(SoundHandle handle) const {
+  const Voice* voice = impl_->FindVoice(handle);
+  return voice ? voice->pan : 0.0f;
+}
+
+void AudioManager::PlayMusic(const AssetHandle& clip, float volume,
+                             float fade) {
   if (!clip.IsValid()) {
     return;
   }
-  StopMusic();
+  StopMusic(fade);
   SoundParams params;
   params.bus = AudioBus::Music;
   params.volume = volume;
   params.loop = true;
-  params.stream = true;
+  params.fade_in = fade;
   impl_->current_music = Play(clip, params);
 }
 
-void AudioManager::StopMusic() {
-  if (impl_->current_music.IsValid()) {
-    Stop(impl_->current_music);
-    impl_->current_music = {};
-  }
+void AudioManager::StopMusic(float fade) {
+  Stop(impl_->current_music, fade);
+  impl_->current_music = {};
 }
 
 bool AudioManager::IsMusicPlaying() const {
-  return impl_->current_music.IsValid();
+  return IsPlaying(impl_->current_music);
+}
+
+void AudioManager::SetMusicLevel(float level) {
+  impl_->music_level = std::clamp(level, 0.0f, 1.0f);
+  impl_->ApplyVolumes();
+}
+
+float AudioManager::GetMusicLevel() const {
+  return impl_->music_level;
+}
+
+void AudioManager::SetMusicCutoff(float hz) {
+  impl_->music_cutoff = std::max(hz, 0.0f);
+  impl_->ApplyVolumes();
+}
+
+float AudioManager::GetMusicCutoff() const {
+  return impl_->music_cutoff;
 }
 
 void AudioManager::SetMasterVolume(float volume) {
   impl_->master_volume = std::clamp(volume, 0.0f, 1.0f);
-  for (auto& s : impl_->active_sounds) {
-    ma_sound_set_volume(s.sound, s.base_volume * impl_->GetBusVolume(s.bus));
-  }
+  impl_->ApplyVolumes();
 }
 
 void AudioManager::SetSFXVolume(float volume) {
   impl_->sfx_volume = std::clamp(volume, 0.0f, 1.0f);
-  for (auto& s : impl_->active_sounds) {
-    if (s.bus == AudioBus::SFX) {
-      ma_sound_set_volume(s.sound,
-                          s.base_volume * impl_->GetBusVolume(AudioBus::SFX));
-    }
-  }
+  impl_->ApplyVolumes();
 }
 
 void AudioManager::SetMusicVolume(float volume) {
   impl_->music_volume = std::clamp(volume, 0.0f, 1.0f);
-  for (auto& s : impl_->active_sounds) {
-    if (s.bus == AudioBus::Music) {
-      ma_sound_set_volume(s.sound,
-                          s.base_volume * impl_->GetBusVolume(AudioBus::Music));
-    }
-  }
+  impl_->ApplyVolumes();
 }
 
 float AudioManager::GetMasterVolume() const {
@@ -456,66 +835,37 @@ void AudioManager::SetListenerDirection(const glm::vec3& forward,
 }
 
 void AudioManager::SetReverb(float delay_ms, float decay, float wet) {
-  if (!impl_->initialized) {
-    return;
+  if (impl_->initialized) {
+    impl_->mix->echo->Set(delay_ms / 1000.0f, decay, wet);
   }
-
-  ma_engine* engine = &impl_->engine;
-  ma_uint32 channels = ma_engine_get_channels(engine);
-  ma_uint32 sample_rate = ma_engine_get_sample_rate(engine);
-  ma_uint32 delay_frames = static_cast<ma_uint32>(
-      (delay_ms / 1000.0f) * static_cast<float>(sample_rate));
-
-  if (!impl_->delay_node) {
-    impl_->delay_node = new ma_delay_node;
-    ma_delay_node_config config =
-        ma_delay_node_config_init(channels, sample_rate, delay_frames, decay);
-    ma_result result = ma_delay_node_init(ma_engine_get_node_graph(engine),
-                                          &config, nullptr, impl_->delay_node);
-    if (result != MA_SUCCESS) {
-      LOG_ERROR("Failed to create delay node: {}", (int)result);
-      delete impl_->delay_node;
-      impl_->delay_node = nullptr;
-      return;
-    }
-
-    // Insert into the graph: endpoint -> delay_node -> endpoint
-    ma_node* endpoint = ma_engine_get_endpoint(engine);
-    ma_node_attach_output_bus(impl_->delay_node, 0, endpoint, 0);
-    ma_node_attach_output_bus(endpoint, 0, impl_->delay_node, 0);
-  }
-
-  ma_delay_node_set_decay(impl_->delay_node, decay);
-  ma_delay_node_set_wet(impl_->delay_node, wet);
-  ma_delay_node_set_dry(impl_->delay_node, 1.0f - wet);
-  impl_->reverb_active = true;
 }
 
 void AudioManager::ClearReverb() {
-  if (!impl_->delay_node) {
-    return;
+  if (impl_->initialized) {
+    impl_->mix->echo->Clear();
   }
-
-  ma_delay_node_set_wet(impl_->delay_node, 0.0f);
-  ma_delay_node_set_dry(impl_->delay_node, 1.0f);
-  impl_->reverb_active = false;
 }
 
-void AudioManager::Update() {
+void AudioManager::Update(float delta_time) {
   if (!impl_->initialized) {
     return;
   }
-
-  for (auto it = impl_->active_sounds.begin();
-       it != impl_->active_sounds.end();) {
-    if (!ma_sound_is_looping(it->sound) && ma_sound_at_end(it->sound)) {
-      ma_sound_uninit(it->sound);
-      delete it->sound;
-      it = impl_->active_sounds.erase(it);
-    } else {
-      ++it;
-    }
+  std::erase_if(impl_->voices,
+                [](const auto& voice) { return voice->IsOver(); });
+  if (impl_->recording.IsOpen()) {
+    impl_->Record(delta_time);
   }
+}
+
+void AudioManager::ReadMix(std::span<float> samples) {
+  if (impl_->initialized && !impl_->has_device) {
+    ma_engine_read_pcm_frames(&impl_->engine, samples.data(),
+                              samples.size() / 2, nullptr);
+  }
+}
+
+uint32_t AudioManager::GetSampleRate() const {
+  return impl_->initialized ? ma_engine_get_sample_rate(&impl_->engine) : 0;
 }
 
 }  // namespace wiesel

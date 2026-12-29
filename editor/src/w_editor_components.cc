@@ -1473,9 +1473,10 @@ void RenderComponentImGui(AudioSourceComponent& component, Entity entity) {
   }
 
   // Bus
-  const char* bus_names[] = {"Master", "SFX", "Music"};
+  const char* bus_names[] = {"Master", "SFX", "Music", "Ambience"};
   int bus_idx = static_cast<int>(component.bus);
-  if (ImGui::Combo(PrefixLabel("Bus").c_str(), &bus_idx, bus_names, 3)) {
+  if (ImGui::Combo(PrefixLabel("Bus").c_str(), &bus_idx, bus_names,
+                   IM_ARRAYSIZE(bus_names))) {
     component.bus = static_cast<AudioBus>(bus_idx);
   }
 
@@ -1508,7 +1509,7 @@ void RenderComponentImGui(AudioSourceComponent& component, Entity entity) {
 
   // Preview buttons
   if (component.clip.IsValid()) {
-    if (component.playing_handle_.IsValid()) {
+    if (Engine::audio().IsPlaying(component.playing_handle_)) {
       if (ImGui::Button("Stop")) {
         Engine::audio().Stop(component.playing_handle_);
         component.playing_handle_ = {};

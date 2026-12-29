@@ -13,6 +13,7 @@
 #include <wpak/wpak.h>
 #include "asset/w_asset_manager.h"
 #include "asset/w_model_loader.h"
+#include "audio/w_audio.h"
 #include "game/w_asset_export.h"
 #include "game/w_game_loader.h"
 #include "mono_compiler.h"
@@ -298,6 +299,7 @@ void EditorLayer::StopPlayingAndRestore() {
   }
   editor_state_ = EditorState::Edit;
   Engine::matchmaking().Disconnect();
+  Engine::audio().StopAll();
   RestoreSnapshot();
 }
 

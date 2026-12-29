@@ -175,7 +175,7 @@ void Internals_AudioSource_Stop(uint64_t scene_ptr, uint64_t entity_id) {
 bool Internals_AudioSource_GetIsPlaying(uint64_t scene_ptr,
                                         uint64_t entity_id) {
   GET_AUDIO_SRC_OR_RETURN(scene_ptr, entity_id, false);
-  return src.playing_handle_.IsValid();
+  return Engine::audio().IsPlaying(src.playing_handle_);
 }
 
 float Internals_AudioSource_GetVolume(uint64_t scene_ptr, uint64_t entity_id) {
@@ -187,9 +187,7 @@ void Internals_AudioSource_SetVolume(uint64_t scene_ptr, uint64_t entity_id,
                                      float v) {
   GET_AUDIO_SRC_OR_RETURN(scene_ptr, entity_id, );
   src.volume = v;
-  if (src.playing_handle_.IsValid()) {
-    Engine::audio().SetSoundVolume(src.playing_handle_, v);
-  }
+  Engine::audio().SetSoundVolume(src.playing_handle_, v);
 }
 
 float Internals_AudioSource_GetPitch(uint64_t scene_ptr, uint64_t entity_id) {
@@ -201,6 +199,7 @@ void Internals_AudioSource_SetPitch(uint64_t scene_ptr, uint64_t entity_id,
                                     float v) {
   GET_AUDIO_SRC_OR_RETURN(scene_ptr, entity_id, );
   src.pitch = v;
+  Engine::audio().SetSoundPitch(src.playing_handle_, v);
 }
 
 bool Internals_AudioSource_GetLoop(uint64_t scene_ptr, uint64_t entity_id) {
@@ -1963,30 +1962,86 @@ void Internals_BillboardText_SetOccludedAlpha(uint64_t sp, uint64_t eid,
 
 // --- Audio bindings ---
 
-void Internals_Audio_PlayClip(MonoString* clip, int bus, float volume,
-                              float pitch, bool loop) {
+uint64_t Internals_Audio_StartClip(MonoString* clip, int bus, float volume,
+                                   float pitch, float pan, bool loop,
+                                   float fade_in) {
   SoundParams params;
   params.bus = static_cast<AudioBus>(bus);
   params.volume = volume;
   params.pitch = pitch;
+  params.pan = pan;
   params.loop = loop;
-  Engine::audio().Play(ReadAssetHandle(clip), params);
+  params.fade_in = fade_in;
+  return Engine::audio().Play(ReadAssetHandle(clip), params).Id();
 }
 
 void Internals_Audio_PlayAtClip(MonoString* clip, float x, float y, float z,
                                 int bus, float volume, float minDist,
-                                float maxDist) {
+                                float maxDist, float pitch) {
   Engine::audio().PlaySoundAt(ReadAssetHandle(clip), {x, y, z},
                               static_cast<AudioBus>(bus), volume, minDist,
-                              maxDist);
+                              maxDist, pitch);
 }
 
-void Internals_Audio_PlayMusicClip(MonoString* clip, float volume) {
-  Engine::audio().PlayMusic(ReadAssetHandle(clip), volume);
+void Internals_Audio_PreloadClip(MonoString* clip) {
+  Engine::audio().Preload(ReadAssetHandle(clip));
 }
 
-void Internals_Audio_StopMusic() {
-  Engine::audio().StopMusic();
+void Internals_Audio_StopVoice(uint64_t voice, float fade) {
+  Engine::audio().Stop(SoundHandle(voice), fade);
+}
+
+bool Internals_Audio_IsVoicePlaying(uint64_t voice) {
+  return Engine::audio().IsPlaying(SoundHandle(voice));
+}
+
+float Internals_Audio_GetVoiceVolume(uint64_t voice) {
+  return Engine::audio().GetSoundVolume(SoundHandle(voice));
+}
+
+void Internals_Audio_SetVoiceVolume(uint64_t voice, float volume) {
+  Engine::audio().SetSoundVolume(SoundHandle(voice), volume);
+}
+
+float Internals_Audio_GetVoicePitch(uint64_t voice) {
+  return Engine::audio().GetSoundPitch(SoundHandle(voice));
+}
+
+void Internals_Audio_SetVoicePitch(uint64_t voice, float pitch) {
+  Engine::audio().SetSoundPitch(SoundHandle(voice), pitch);
+}
+
+float Internals_Audio_GetVoicePan(uint64_t voice) {
+  return Engine::audio().GetSoundPan(SoundHandle(voice));
+}
+
+void Internals_Audio_SetVoicePan(uint64_t voice, float pan) {
+  Engine::audio().SetSoundPan(SoundHandle(voice), pan);
+}
+
+void Internals_Audio_PlayMusicClip(MonoString* clip, float volume,
+                                   float fade) {
+  Engine::audio().PlayMusic(ReadAssetHandle(clip), volume, fade);
+}
+
+void Internals_Audio_StopMusic(float fade) {
+  Engine::audio().StopMusic(fade);
+}
+
+void Internals_Audio_SetMusicLevel(float level) {
+  Engine::audio().SetMusicLevel(level);
+}
+
+float Internals_Audio_GetMusicLevel() {
+  return Engine::audio().GetMusicLevel();
+}
+
+void Internals_Audio_SetMusicCutoff(float hz) {
+  Engine::audio().SetMusicCutoff(hz);
+}
+
+float Internals_Audio_GetMusicCutoff() {
+  return Engine::audio().GetMusicCutoff();
 }
 
 void Internals_Audio_SetMasterVolume(float volume) {
@@ -5031,10 +5086,23 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(AudioSource_GetSpatialBlend);
   WIESEL_ADD_INTERNAL_CALL(AudioSource_SetSpatialBlend);
 
-  WIESEL_ADD_INTERNAL_CALL(Audio_PlayClip);
+  WIESEL_ADD_INTERNAL_CALL(Audio_StartClip);
   WIESEL_ADD_INTERNAL_CALL(Audio_PlayAtClip);
+  WIESEL_ADD_INTERNAL_CALL(Audio_PreloadClip);
+  WIESEL_ADD_INTERNAL_CALL(Audio_StopVoice);
+  WIESEL_ADD_INTERNAL_CALL(Audio_IsVoicePlaying);
+  WIESEL_ADD_INTERNAL_CALL(Audio_GetVoiceVolume);
+  WIESEL_ADD_INTERNAL_CALL(Audio_SetVoiceVolume);
+  WIESEL_ADD_INTERNAL_CALL(Audio_GetVoicePitch);
+  WIESEL_ADD_INTERNAL_CALL(Audio_SetVoicePitch);
+  WIESEL_ADD_INTERNAL_CALL(Audio_GetVoicePan);
+  WIESEL_ADD_INTERNAL_CALL(Audio_SetVoicePan);
   WIESEL_ADD_INTERNAL_CALL(Audio_PlayMusicClip);
   WIESEL_ADD_INTERNAL_CALL(Audio_StopMusic);
+  WIESEL_ADD_INTERNAL_CALL(Audio_SetMusicLevel);
+  WIESEL_ADD_INTERNAL_CALL(Audio_GetMusicLevel);
+  WIESEL_ADD_INTERNAL_CALL(Audio_SetMusicCutoff);
+  WIESEL_ADD_INTERNAL_CALL(Audio_GetMusicCutoff);
   WIESEL_ADD_INTERNAL_CALL(Audio_SetMasterVolume);
   WIESEL_ADD_INTERNAL_CALL(Audio_GetMasterVolume);
   WIESEL_ADD_INTERNAL_CALL(Audio_SetSFXVolume);

@@ -129,9 +129,9 @@ void Application::Run() {
 
   const EngineProperties& props = Engine::properties();
   bool headless = props.headless;
-  // A fixed delta is what makes a headless run reproducible; wall-clock
-  // timing cannot promise the same sequence of physics steps twice.
-  bool use_fixed_delta = headless && props.fixed_delta > 0.0f;
+  // A fixed delta is what makes a run reproducible; wall-clock timing cannot
+  // promise the same sequence of physics steps twice.
+  bool use_fixed_delta = props.fixed_delta > 0.0f;
   uint64_t frames_run = 0;
 
   std::shared_ptr<Renderer> renderer = headless ? nullptr : Engine::renderer();
@@ -198,7 +198,7 @@ void Application::Run() {
       }
     }
 
-    Engine::audio().Update();
+    Engine::audio().Update(delta_time_);
     Engine::network().Update();
     Engine::matchmaking().Update([](const MatchmakingEvent& update) {
       MatchmakingUpdateEvent event(update);

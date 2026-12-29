@@ -81,9 +81,12 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
       "bake", "Bake every asset of the game and quit (runtime)",
       cxxopts::value<bool>()->default_value("false"))(
       "fixed-delta",
-      "Headless: seconds per frame instead of wall clock, for reproducible "
-      "runs (0 = wall clock)",
-      cxxopts::value<float>()->default_value("0"))("h,help",
+      "Seconds per frame instead of wall clock, for reproducible runs "
+      "(0 = wall clock)",
+      cxxopts::value<float>()->default_value("0"))(
+      "record-audio",
+      "Write the sound to a wav file instead of playing it",
+      cxxopts::value<std::string>())("h,help",
                                                    "Print usage information");
 
   try {
@@ -126,6 +129,10 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
 
     if (result.count("game-data")) {
       config.game_data_path = result["game-data"].as<std::string>();
+    }
+
+    if (result.count("record-audio")) {
+      config.record_audio_path = result["record-audio"].as<std::string>();
     }
 
   } catch (const cxxopts::exceptions::exception& e) {
@@ -298,7 +305,10 @@ void Engine::InitEngine(const EngineProperties& props) {
   RegisterReplicationPackets(*network_manager_);
   scene_manager_ = std::make_unique<SceneManager>();
   audio_manager_ = std::make_unique<AudioManager>();
-  audio_manager_->Init();
+  // Nobody listens to a headless run, unless it is recorded.
+  if (!props.headless || !props.record_audio_path.empty()) {
+    audio_manager_->Init({.record_to = props.record_audio_path});
+  }
   script_manager_ = std::make_unique<ScriptManager>();
   script_manager_->Init({.enable_debugger = true});
 

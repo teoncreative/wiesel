@@ -956,13 +956,39 @@ namespace WieselEngine
 
         // Audio
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Audio_PlayClip(string handle, int bus, float volume, float pitch, bool loop);
+        public static extern ulong Audio_StartClip(string handle, int bus, float volume, float pitch, float pan, bool loop, float fadeIn);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Audio_PlayAtClip(string handle, float x, float y, float z, int bus, float volume, float minDist, float maxDist);
+        public static extern void Audio_PlayAtClip(string handle, float x, float y, float z, int bus, float volume, float minDist, float maxDist, float pitch);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Audio_PlayMusicClip(string handle, float volume);
+        public static extern void Audio_PreloadClip(string handle);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
-        public static extern void Audio_StopMusic();
+        public static extern void Audio_StopVoice(ulong voice, float fade);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Audio_IsVoicePlaying(ulong voice);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Audio_GetVoiceVolume(ulong voice);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Audio_SetVoiceVolume(ulong voice, float volume);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Audio_GetVoicePitch(ulong voice);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Audio_SetVoicePitch(ulong voice, float pitch);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Audio_GetVoicePan(ulong voice);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Audio_SetVoicePan(ulong voice, float pan);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Audio_PlayMusicClip(string handle, float volume, float fade);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Audio_StopMusic(float fade);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Audio_SetMusicLevel(float level);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Audio_GetMusicLevel();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Audio_SetMusicCutoff(float hz);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern float Audio_GetMusicCutoff();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Audio_SetMasterVolume(float volume);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

@@ -65,11 +65,16 @@ struct EngineProperties {
   // as a wrong result rather than as a job that never returns.
   uint64_t max_frames = 0;
 
-  // Headless only. Feed this delta to every frame instead of the wall clock.
-  // This is what makes a headless run reproducible: identical input produces
-  // an identical sequence of physics steps, which wall-clock timing cannot
-  // promise. Zero keeps wall-clock timing.
+  // Feed this delta to every frame instead of the wall clock. This is what
+  // makes a run reproducible: identical input produces an identical sequence
+  // of physics steps, which wall-clock timing cannot promise. Zero keeps
+  // wall-clock timing.
   float fixed_delta = 0.0f;
+
+  // Write what the game sounds like to this wav file instead of playing it.
+  // Every frame adds as much as its delta. The only way to get sound out of a
+  // headless run.
+  std::filesystem::path record_audio_path;
 
   static EngineProperties Parse(int argc, char** argv);
 };
