@@ -132,30 +132,66 @@ float sampleShadowCascade(vec3 worldPos, vec3 normal, vec3 sunDir, uint cascadeI
 
 #ifndef USE_RT_SHADOWS
 const float CONTACT_LENGTH = 0.3;
-const float CONTACT_THICKNESS = 0.15;
-const int CONTACT_STEPS = 16;
+// What is on the screen has no back, so how thick it is has to be guessed:
+// this many pixels. Up close that is thin, or a strand of hair well in front
+// of a face would darken it. From far away it keeps the shadows of small things.
+const float CONTACT_THICKNESS_PIXELS = 8.0;
+const float CONTACT_MIN_THICKNESS = 0.02;
+const float CONTACT_MAX_THICKNESS = 0.15;
+// Enough that no step is longer than the thinnest thing.
+const float CONTACT_MIN_STEPS = 15.0;
+const float CONTACT_MAX_STEPS = 64.0;
+const float CONTACT_STEPS_PER_PIXEL = 0.4;
+
+// Where a point of the view is on the screen.
+vec2 onScreen(vec3 p) {
+    vec4 clip = cam.projection * vec4(p, 1.0);
+    return clip.xy / clip.w * 0.5 + 0.5;
+}
+
+// Whether what is on the screen at uv lies in front of a point, by no less
+// than reach.x and no more than reach.y.
+bool contactBlocked(vec3 p, vec2 uv, vec2 reach) {
+    float behind = p.z - texture(samplerDepth, uv).r;
+    return behind > reach.x && behind < reach.y;
+}
 
 // Short shadows for lights without a shadow map and for what is too fine for
 // the cascades. Follows the way to the light through what is on the screen.
 // Returns how much light arrives.
 float contactShadow(vec3 viewPos, vec3 normal, vec3 toLight, float dist) {
-    float pixel = pixelSize(cam.projection, viewPos.z,
-                            float(textureSize(samplerDepth, 0).y));
+    vec2 size = vec2(textureSize(samplerDepth, 0));
+    float pixel = pixelSize(cam.projection, viewPos.z, size.y);
+    float bias = pixel + 0.004;
+    vec2 reach = vec2(bias, bias + clamp(pixel * CONTACT_THICKNESS_PIXELS, CONTACT_MIN_THICKNESS, CONTACT_MAX_THICKNESS));
     vec3 start = viewPos + mat3(cam.viewMatrix) * normal * pixel * 1.5;
     vec3 way = mat3(cam.viewMatrix) * toLight * min(CONTACT_LENGTH, dist);
+    float across = length((onScreen(start + way) - onScreen(start)) * size);
+    int steps = int(clamp(across * CONTACT_STEPS_PER_PIXEL, CONTACT_MIN_STEPS, CONTACT_MAX_STEPS));
     float jitter = interleavedGradientNoise(gl_FragCoord.xy);
-    for (int i = 0; i < CONTACT_STEPS; ++i) {
-        float t = (float(i) + jitter) / float(CONTACT_STEPS);
+    float free = 0.0;
+    for (int i = 0; i < steps; ++i) {
+        float t = (float(i) + jitter) / float(steps);
         vec3 p = start + way * t;
-        vec4 clip = cam.projection * vec4(p, 1.0);
-        vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
+        vec2 uv = onScreen(p);
         if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
             break;
         }
-        float behind = p.z - texture(samplerDepth, uv).r;
-        if (behind > pixel + 0.004 && behind < CONTACT_THICKNESS) {
+        if (contactBlocked(p, uv, reach)) {
+            // How dark it is depends on where the shadow begins, not on where
+            // a step happened to land.
+            for (int k = 0; k < 3; ++k) {
+                float middle = 0.5 * (free + t);
+                p = start + way * middle;
+                if (contactBlocked(p, onScreen(p), reach)) {
+                    t = middle;
+                } else {
+                    free = middle;
+                }
+            }
             return smoothstep(0.4, 1.0, t);
         }
+        free = t;
     }
     return 1.0;
 }
