@@ -12,6 +12,7 @@
 
 #include <urkern/platform.h>
 
+#include "game/w_script_protection.h"
 #include "script/w_scriptmanager.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
@@ -80,9 +81,42 @@ void CopyInto(const fs::path& dir, const fs::path& path) {
            fs::copy_options::recursive | fs::copy_options::overwrite_existing);
 }
 
+// Puts the protected form of the App.dll in `build_dir` into the export and
+// the table of its names next to that, where nobody ships it by mistake.
+std::optional<std::string> ExportProtectedApp(const fs::path& export_dir,
+                                              const fs::path& build_dir,
+                                              const fs::path& runtime_dir) {
+  std::expected<ProtectedScripts, std::string> scripts =
+      ProtectScripts(build_dir, runtime_dir);
+  if (!scripts) {
+    return scripts.error() +
+           "\nThe game was not exported. Turn off the protection of scripts "
+           "(--export-plain-scripts) to export them readable.";
+  }
+  CopyInto(export_dir, scripts->app);
+  CopyInto(export_dir, scripts->machine_code);
+  const fs::path game = fs::weakly_canonical(export_dir);
+  const fs::path names =
+      game.parent_path() / (game.filename().string() + " names " +
+                            scripts->build + ".txt");
+  fs::copy_file(scripts->names, names, fs::copy_options::overwrite_existing);
+  LOG_INFO("Protected the scripts, the names to read crash logs are in {}",
+           names.string());
+  // What to look at, after the line that says which build it is.
+  std::ifstream table(names);
+  std::string line;
+  std::getline(table, line);
+  while (std::getline(table, line) && line.starts_with("# ")) {
+    LOG_WARN("Scripts: {}", line.substr(2));
+  }
+  return std::nullopt;
+}
+
 // Compiles in the folder next to the assets that the editor uses as well.
 std::optional<std::string> ExportScripts(const fs::path& export_dir,
-                                         const fs::path& bundled_core) {
+                                         const fs::path& runtime_dir,
+                                         const fs::path& bundled_core,
+                                         bool protect) {
   const std::optional<fs::path> assets =
       Engine::vfs()->GetPhysicalPath("app://");
   if (!assets) {
@@ -100,17 +134,26 @@ std::optional<std::string> ExportScripts(const fs::path& export_dir,
   if (!result.success) {
     return "The scripts do not compile:\n" + result.output;
   }
-  for (const char* name : {kCoreDll, kAppDll}) {
-    if (fs::exists(build_dir / name)) {
-      CopyInto(export_dir, build_dir / name);
-    }
+  // From an export before
+  for (const char* name : {"App.dll", "App.dll.dll", "App.dll.so"}) {
+    fs::remove(export_dir / name);
   }
+  if (fs::exists(build_dir / kCoreDll)) {
+    CopyInto(export_dir, build_dir / kCoreDll);
+  }
+  if (!fs::exists(build_dir / kAppDll)) {
+    return std::nullopt;
+  }
+  if (protect) {
+    return ExportProtectedApp(export_dir, build_dir, runtime_dir);
+  }
+  CopyInto(export_dir, build_dir / kAppDll);
   return std::nullopt;
 }
 
 std::expected<AssetExportSummary, std::string> Export(
     const GameInfo& info, const fs::path& export_dir,
-    const fs::path& runtime_dir) {
+    const fs::path& runtime_dir, bool protect_scripts) {
   std::expected<RuntimeFiles, std::string> runtime =
       FindRuntimeFiles(runtime_dir);
   if (!runtime) {
@@ -120,7 +163,8 @@ std::expected<AssetExportSummary, std::string> Export(
 
   fs::create_directories(export_dir);
   if (std::optional<std::string> problem = ExportScripts(
-          export_dir, is_bundle ? runtime_dir / kCoreDll : fs::path())) {
+          export_dir, runtime_dir,
+          is_bundle ? runtime_dir / kCoreDll : fs::path(), protect_scripts)) {
     return std::unexpected(*problem);
   }
 
@@ -157,9 +201,9 @@ std::expected<AssetExportSummary, std::string> Export(
 
 std::expected<AssetExportSummary, std::string> ExportGame(
     const GameInfo& info, const fs::path& export_dir,
-    const fs::path& runtime_dir) {
+    const fs::path& runtime_dir, bool protect_scripts) {
   try {
-    return Export(info, export_dir, runtime_dir);
+    return Export(info, export_dir, runtime_dir, protect_scripts);
   } catch (const fs::filesystem_error& e) {
     return std::unexpected(e.what());
   }

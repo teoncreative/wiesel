@@ -63,7 +63,8 @@ class RuntimeApplication : public GameApplication {
     const std::expected<AssetExportSummary, std::string> result = ExportGame(
         *Engine::game_info(), props.export_path,
         props.export_runtime_path.empty() ? FindRuntimeDirectory()
-                                          : props.export_runtime_path);
+                                          : props.export_runtime_path,
+        !props.export_plain_scripts);
     if (!result) {
       LOG_ERROR("Export: {}", result.error());
       return false;

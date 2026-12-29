@@ -613,6 +613,16 @@ void EditorLayer::RenderMainMenuBar() {
                           active_project_ != nullptr)) {
         ExportGame();
       }
+      bool protect = editor_config_->Get<bool>(kProtectScriptsKey, true);
+      if (ImGui::MenuItem("Protect Exported Scripts", nullptr, &protect)) {
+        editor_config_->Set(kProtectScriptsKey, protect);
+        editor_config_->Save();
+      }
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip(
+            "Exported games get machine code instead of scripts that anybody "
+            "can turn back into C#.");
+      }
       bool is_online =
           active_project_ && active_project_->GetGameInfo().matchmaking;
       if (ImGui::MenuItem("Export Matchmaking Server...", nullptr, false,

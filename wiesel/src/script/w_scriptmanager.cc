@@ -11,12 +11,15 @@
 #include "script/w_scriptmanager.h"
 #include "networking/w_matchmaking.h"
 
+#include <SDL3/SDL_messagebox.h>
 #include <imgui.h>
+#include <mono/utils/mono-logger.h>
 #include <urkern/platform.h>
 #include "asset/w_asset_manager.h"
 #include "audio/w_audio.h"
 #include "behavior/w_behavior.h"
 #include "game/w_game_loader.h"
+#include "game/w_script_protection.h"
 #include "input/w_input.h"
 #include "mono_wrappers.h"
 #include "networking/w_replication_types.h"
@@ -60,6 +63,28 @@ static std::string AssemblyPath(const char* path) {
   return (urkern::GetExecutableDirectory() /
           std::filesystem::path(path).filename())
       .string();
+}
+
+// The machine code of an exported game's scripts, if it has any.
+static std::string MachineCodePath() {
+  return AssemblyPath(kAppDllPath) + kMachineCodeExtension;
+}
+
+// Mono takes no machine code that does not fit, and goes on without a word.
+static bool s_machine_code_refused = false;
+
+// With MONO_LOG_LEVEL and MONO_LOG_MASK set, everything they ask for goes into
+// the log.
+static void LogFromMono(const char* domain, const char* level,
+                        const char* message, mono_bool fatal,
+                        void* user_data) {
+  const std::string_view text = message;
+  if (text.find("is unusable") != std::string_view::npos) {
+    s_machine_code_refused = true;
+    LOG_ERROR("Mono: {}", text);
+  } else if (std::getenv("MONO_LOG_LEVEL")) {
+    LOG_INFO("Mono: {}", text);
+  }
 }
 
 // Read a public string-valued property off a C# object (Message /
@@ -865,6 +890,16 @@ void ScriptManager::Init(const ScriptManagerProperties&& props) {
                        nullptr);
   }
 
+  if (Engine::properties().is_exported) {
+    if (!std::getenv("MONO_LOG_LEVEL")) {
+      mono_trace_set_level_string("info");
+      mono_trace_set_mask_string("aot");
+    }
+    mono_trace_set_log_handler(LogFromMono, nullptr);
+    if (std::filesystem::exists(MachineCodePath())) {
+      mono_jit_set_aot_mode(MONO_AOT_MODE_HYBRID);
+    }
+  }
   root_domain_ = mono_jit_init("WieselJITRuntime");
 }
 
@@ -1067,7 +1102,7 @@ void ScriptManager::SwapDomain() {
 
   // Unload old domain
   mono_domain_set(root_domain_, true);
-  if (app_domain_) {
+  if (app_domain_ && app_domain_ != root_domain_) {
     PROFILE_ZONE_SCOPED_N("mono_domain_unload");
     mono_domain_unload(app_domain_);
     app_domain_ = nullptr;
@@ -1184,8 +1219,12 @@ void ScriptManager::LoadCoreDll() {
 
 bool ScriptManager::LoadAppDll(const std::string& dll_path) {
   PROFILE_ZONE_SCOPED_N("ScriptManager::LoadAppDll");
-  app_domain_ =
-      mono_domain_create_appdomain(const_cast<char*>("WieselApp"), nullptr);
+  // A domain of its own can be unloaded, to load changed scripts. Mono uses
+  // machine code only in the first one, and an exported game never reloads.
+  app_domain_ = Engine::properties().is_exported
+                    ? root_domain_
+                    : mono_domain_create_appdomain(
+                          const_cast<char*>("WieselApp"), nullptr);
   // HttpClient and others ask for a config file. It does not have to exist.
   const std::filesystem::path app_dir =
       std::filesystem::absolute(dll_path).parent_path();
@@ -1200,6 +1239,24 @@ bool ScriptManager::LoadAppDll(const std::string& dll_path) {
   }
 
   app_assembly_image_ = mono_assembly_get_image(app_assembly_);
+  // Nothing is left in it to run then, and Mono crashes when it tries.
+  if (mono_class_from_name(app_assembly_image_, "", "Protected") &&
+      (s_machine_code_refused || !std::filesystem::exists(MachineCodePath()))) {
+    const std::string message =
+        std::format("{} is missing or does not fit this computer. A virus "
+                    "scanner may have removed it.",
+                    MachineCodePath());
+    LOG_ERROR("{}", message);
+    if (Engine::window()) {
+      SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "The game cannot start",
+                               message.c_str(), nullptr);
+    }
+    Engine::app().Close(1);
+    return false;
+  }
+  // Which table of names belongs to it, see ProtectScripts
+  LOG_INFO("App.dll is build {}",
+           std::string(mono_image_get_guid(app_assembly_image_)).substr(0, 8));
 
   const MonoTableInfo* table_info =
       mono_image_get_table_info(app_assembly_image_, MONO_TABLE_TYPEDEF);

@@ -13,6 +13,7 @@
 #include "asset/w_image_file.h"
 #include "asset/w_texture_loader.h"
 #include "game/w_game_export.h"
+#include "game/w_script_protection.h"
 #include "w_import_folder.h"
 #include "w_test.h"
 
@@ -196,6 +197,27 @@ WIESEL_TEST(ExportedGameTakesTheRestFromTheRuntimeFolder) {
   EXPECT_TRUE(Engine::vfs()->FileExists("app://words.txt"));
   EXPECT_TRUE(Engine::vfs()->FileExists("engine://shader.txt"));
   EXPECT_TRUE(!Engine::vfs()->FileExists("engine://newer.txt"));
+}
+
+// As Mono writes it, made on a processor from AMD.
+WIESEL_TEST(MachineCodeOfScriptsRunsOnOtherProcessors) {
+  const auto file = [](const std::string& features) {
+    return "mono_aot_file_info:\n\t.globl mono_aot_file_info\n"
+           "\t.long 172,0\n\t.balign 8\n\t.quad plt\n\t.quad 0\n"
+           "\t.long 4250,44784,1348,2205,101,32,391211519," +
+           features + "\n\t.long 199227,128,8\n";
+  };
+  std::string assembly = file("127");
+  EXPECT_TRUE(AllowOtherProcessors(assembly));
+  EXPECT_TRUE(assembly == file("63"));
+  // What is not understood is left alone.
+  for (const std::string& strange : {file("4096"), file("3"), file("x"),
+                                     std::string("mono_aot_file_info:\n"),
+                                     std::string()}) {
+    assembly = strange;
+    EXPECT_TRUE(!AllowOtherProcessors(assembly));
+    EXPECT_TRUE(assembly == strange);
+  }
 }
 
 WIESEL_TEST(ArchiveGivesBackWhatWentIn) {

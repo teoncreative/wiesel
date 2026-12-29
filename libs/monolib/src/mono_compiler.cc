@@ -11,17 +11,24 @@
 #include "mono_compiler.h"
 
 #include <fstream>
+#include <random>
 
 namespace fs = std::filesystem;
 
-static std::pair<int, std::string> ExecuteAndGetOutput(const std::string& cmd,
-                                                       const fs::path& tmp) {
-  int rc = std::system(cmd.c_str());
+CommandResult RunCommand(const std::string& command) {
+  const fs::path tmp =
+      fs::temp_directory_path() /
+      ("wiesel_cmd_" + std::to_string(std::random_device()()) + ".txt");
+  std::string full_command = command + " > \"" + tmp.string() + "\" 2>&1";
+#ifdef WIN32
+  full_command = "\"" + full_command + "\"";
+#endif
+  const int exit_code = std::system(full_command.c_str());
   std::ifstream in(tmp, std::ios::binary);
-  std::string out((std::istreambuf_iterator<char>(in)), {});
+  std::string output((std::istreambuf_iterator<char>(in)), {});
   std::error_code ec;
   fs::remove(tmp, ec);
-  return {rc, out};
+  return {exit_code, output};
 }
 
 DotNetProject::DotNetProject(const std::string& assembly_name)
@@ -161,13 +168,6 @@ CompileResult DotNetProject::Build(bool debug) {
     command += " -p:DebugType=none -p:DebugSymbols=false";
   }
 
-  auto tmp = fs::temp_directory_path() / "wiesel_cmd_out.txt";
-  std::string full_command = command + " > \"" + tmp.string() + "\" 2>&1";
-
-#ifdef WIN32
-  full_command = "\"" + full_command + "\"";
-#endif
-
-  auto [exit_code, output] = ExecuteAndGetOutput(full_command, tmp);
+  auto [exit_code, output] = RunCommand(command);
   return {exit_code == 0, exit_code, output, command};
 }

@@ -86,6 +86,9 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
       "Folder with the wiesel-runtime to export the game with, such as an "
       "unpacked editor bundle for another system",
       cxxopts::value<std::string>())(
+      "export-plain-scripts",
+      "Export the scripts as they are compiled, which anybody can read",
+      cxxopts::value<bool>()->default_value("false"))(
       "fixed-delta",
       "Seconds per frame instead of wall clock, for reproducible runs "
       "(0 = wall clock)",
@@ -142,6 +145,7 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
       config.export_path = result["export"].as<std::string>();
     }
 
+    config.export_plain_scripts = result["export-plain-scripts"].as<bool>();
     if (result.count("export-runtime")) {
       config.export_runtime_path = result["export-runtime"].as<std::string>();
     }

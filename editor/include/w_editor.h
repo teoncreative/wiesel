@@ -143,6 +143,8 @@ class EditorLayer : public Layer {
   void UpdateWindowTitle();
   void AutoSave();
   void ScanProjectAssets();
+  // In the settings of the editor, on by default.
+  static constexpr const char* kProtectScriptsKey = "export.protect_scripts";
   void ExportGame();
   void ExportGame(const std::filesystem::path& path);
 

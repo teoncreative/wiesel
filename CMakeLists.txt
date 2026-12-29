@@ -71,7 +71,9 @@ add_compile_definitions(
 # into `out`, see the script. With LINK as links, for a build that stays here.
 function(wiesel_stage_runtime target program out)
     set(arguments -DEXECUTABLE=$<TARGET_FILE:${program}> -DOUT=${out}
-            -DMONO_LIB=${WIESEL_MONO_LIB_DIR} -DMONO_ETC=${WIESEL_MONO_ETC_DIR})
+            -DMONO_LIB=${WIESEL_MONO_LIB_DIR} -DMONO_ETC=${WIESEL_MONO_ETC_DIR}
+            -DMONO_BIN=${WIESEL_MONO_BIN_DIR}
+            -DEXPORT_TOOL=${PARENT_DIR}/tools/script_protector/ScriptProtector.cs)
     if(WIN32)
         cmake_path(GET OPENSSL_INCLUDE_DIR PARENT_PATH openssl_dir)
         cmake_path(GET CMAKE_LINKER PARENT_PATH tools_dir)

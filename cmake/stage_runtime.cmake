@@ -3,6 +3,7 @@
 # shared libraries that do not come with the system.
 #
 #   cmake -DEXECUTABLE=FILE -DOUT=DIR -DMONO_LIB=DIR -DMONO_ETC=DIR
+#         -DMONO_BIN=DIR -DEXPORT_TOOL=ScriptProtector.cs
 #         [-DLIBRARY_DIR=DIR] [-DDUMPBIN=FILE] [-DLINK=ON]
 #         -P stage_runtime.cmake
 #
@@ -45,7 +46,19 @@ foreach (name libmono-native libMonoPosixHelper libmono-btls-shared)
     endforeach ()
 endforeach ()
 foreach (file MonoPosixHelper.dll libmono-btls-shared.dll)
-    stage(${MONO_LIB}/../bin/${file} ${OUT}/${file})
+    stage(${MONO_BIN}/${file} ${OUT}/${file})
+endforeach ()
+
+# To protect the scripts of exported games. No game gets these.
+stage(${EXPORT_TOOL} ${OUT}/export/ScriptProtector.cs)
+file(GLOB cecil ${MONO_LIB}/mono/gac/Mono.Cecil/0.11.*/Mono.Cecil.dll)
+if (cecil)
+    list(GET cecil 0 cecil)
+    stage(${cecil} ${OUT}/export/Mono.Cecil.dll)
+endif ()
+stage(${MONO_BIN}/mono-sgen ${OUT}/export/mono)
+foreach (file mono.exe mono-2.0-sgen.dll)
+    stage(${MONO_BIN}/${file} ${OUT}/export/${file})
 endforeach ()
 
 # On macOS a program names its libraries by where they were on this computer.

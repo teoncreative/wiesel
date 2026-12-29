@@ -21,6 +21,14 @@ struct CompileResult {
   std::string command;
 };
 
+struct CommandResult {
+  int exit_code;
+  std::string output;  // of both streams
+};
+
+// Runs a command line of the system's shell and waits for it.
+CommandResult RunCommand(const std::string& command);
+
 class DotNetProject {
  public:
   explicit DotNetProject(const std::string& assembly_name);

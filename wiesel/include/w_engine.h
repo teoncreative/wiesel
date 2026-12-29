@@ -64,6 +64,7 @@ struct EngineProperties {
   // With the runtime from another folder than this program's, see ExportGame.
   std::filesystem::path export_path;
   std::filesystem::path export_runtime_path;
+  bool export_plain_scripts = false;
 
   // Whether this is a game somebody exported, which has its gameinfo.wgame
   // next to the executable.
