@@ -699,12 +699,7 @@ void EditorLayer::ProcessDeferredActions() {
       UpdateWindowTitle();
       break;
     case DeferredAction::StopPlaying:
-      Engine::network().Disconnect();
-      Engine::network().StopServer();
-      editor_state_ = EditorState::Edit;
-      Engine::window()->SetCursorMode(CursorModeNormal);
-      Engine::window()->SetCursorCaptureSource(CursorCaptureSource::None);
-      RestoreSnapshot();
+      StopPlayingAndRestore();
       ImGui::SetWindowFocus(ICON_LC_EYE " Scene");
       break;
     default:

@@ -298,9 +298,14 @@ void EditorLayer::StopPlayingAndRestore() {
     return;
   }
   editor_state_ = EditorState::Edit;
+  Engine::network().Disconnect();
+  Engine::network().StopServer();
   Engine::matchmaking().Disconnect();
-  Engine::audio().StopAll();
+  Engine::window()->SetCursorMode(CursorModeNormal);
+  Engine::window()->SetCursorCaptureSource(CursorCaptureSource::None);
   RestoreSnapshot();
+  // After the scripts have ended, which may start a last sound.
+  Engine::audio().StopAll();
 }
 
 void EditorLayer::AutoSave() {
