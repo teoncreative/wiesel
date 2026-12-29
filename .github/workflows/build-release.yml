@@ -4,8 +4,10 @@ on:
   push:
     branches:
       - main
+      - dev
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -64,13 +66,6 @@ jobs:
         run: |
           echo "C:\Program Files\Mono\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           echo "MONO_ROOT=C:\Program Files\Mono" >> $env:GITHUB_ENV
-
-      - name: Cache CMake build
-        uses: actions/cache@v4
-        with:
-          path: build
-          key: cmake-build-windows-${{ hashFiles('wiesel/CMakeLists.txt', 'vendor/CMakeLists.txt', 'CMakeLists.txt') }}
-          restore-keys: cmake-build-windows-
 
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_OPT=0
@@ -150,17 +145,8 @@ jobs:
           echo "VULKAN_SDK=$HOME/vulkan-sdk/x86_64" >> $GITHUB_ENV
           echo "$HOME/vulkan-sdk/x86_64/bin" >> $GITHUB_PATH
 
-      - name: Cache CMake build
-        uses: actions/cache@v4
-        with:
-          path: build
-          key: cmake-build-linux-${{ hashFiles('wiesel/CMakeLists.txt', 'vendor/CMakeLists.txt', 'CMakeLists.txt') }}
-          restore-keys: cmake-build-linux-
-
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_OPT=0
-        env:
-          MONO_ROOT: /usr
 
       - name: Build bundle-editor
         run: cmake --build build --config Release --target bundle-editor -j$(nproc)
@@ -186,7 +172,7 @@ jobs:
           generate_release_notes: true
 
   build-macos:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -195,9 +181,6 @@ jobs:
 
       - name: Install system dependencies
         run: brew install mono pkg-config
-
-      - name: Set Mono env
-        run: echo "MONO_ROOT=$(brew --prefix mono)" >> $GITHUB_ENV
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
@@ -227,13 +210,6 @@ jobs:
           echo "VULKAN_SDK=$HOME/VulkanSDK/macOS" >> $GITHUB_ENV
           echo "$HOME/VulkanSDK/macOS/bin" >> $GITHUB_PATH
           echo "DYLD_LIBRARY_PATH=$HOME/VulkanSDK/macOS/lib" >> $GITHUB_ENV
-
-      - name: Cache CMake build
-        uses: actions/cache@v4
-        with:
-          path: build
-          key: cmake-build-macos-${{ hashFiles('wiesel/CMakeLists.txt', 'vendor/CMakeLists.txt', 'CMakeLists.txt') }}
-          restore-keys: cmake-build-macos-
 
       - name: Configure CMake
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_OPT=0
