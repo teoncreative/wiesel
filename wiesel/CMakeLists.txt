@@ -6,6 +6,7 @@ option(ENABLE_VULKAN_VALIDATION "Enables Vulkan validation layer" OFF)
 option(WIESEL_ENABLE_TRACY "Enables tracy profiler" OFF)
 option(WIESEL_ENABLE_GPU_PROFILING "Enable per-pass GPU timing queries" OFF)
 option(WIESEL_ENABLE_DISCORD_RPC "Enable Discord Rich Presence" ON)
+option(WIESEL_NATIVE_ARCH "Release build for the processor of this computer, may not run on others" OFF)
 
 if (UNIX)
     execute_process(COMMAND uname -m COMMAND tr -d '\n' OUTPUT_VARIABLE DEVICEARCHITECTURE)
@@ -139,8 +140,14 @@ if (MSVC)
         target_compile_options(wiesel PRIVATE /fsanitize=address)
     endif()
 else()
+    if (WIESEL_NATIVE_ARCH)
+        set(ARCH_OPTION -march=native)
+    elseif (DEVICEARCHITECTURE STREQUAL "x86_64")
+        # AVX2 and what came with it, which Jolt asks for as well
+        set(ARCH_OPTION -march=x86-64-v3)
+    endif ()
     target_compile_options(wiesel PRIVATE
-            $<$<CONFIG:Release>:-O2 -march=native -DNDEBUG -ffast-math>
+            $<$<CONFIG:Release>:-O2 ${ARCH_OPTION} -DNDEBUG -ffast-math>
             $<$<CONFIG:Debug>:-g -O0 -DDEBUG>
     )
     if (WIESEL_ENABLE_SANITIZE_ADDRESS)
