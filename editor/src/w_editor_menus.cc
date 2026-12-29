@@ -1354,29 +1354,40 @@ void EditorLayer::RenderInfoBar() {
   ImGui::End();
 }
 
+// The branch checked out in the repository `dir` is in. Empty without one, and
+// when a commit is checked out instead.
+static std::string ReadGitBranch(std::filesystem::path dir) {
+  namespace fs = std::filesystem;
+  std::error_code error;
+  while (!fs::exists(dir / ".git", error)) {
+    if (!dir.has_relative_path()) {
+      return "";
+    }
+    dir = dir.parent_path();
+  }
+
+  std::string line;
+  fs::path git_dir = dir / ".git";
+  // A file in worktrees and submodules, which names the folder.
+  constexpr std::string_view kGitDir = "gitdir: ";
+  if (fs::is_regular_file(git_dir, error) &&
+      std::getline(std::ifstream(git_dir), line) &&
+      line.starts_with(kGitDir)) {
+    git_dir = dir / line.substr(kGitDir.size());
+  }
+
+  constexpr std::string_view kBranch = "ref: refs/heads/";
+  if (!std::getline(std::ifstream(git_dir / "HEAD"), line) ||
+      !line.starts_with(kBranch)) {
+    return "";
+  }
+  return line.substr(kBranch.size());
+}
+
 void EditorLayer::RefreshGitBranch() {
-  git_branch_.clear();
-  if (!active_project_) {
-    return;
-  }
-  const std::string dir = active_project_->GetProjectDirectory().string();
-  std::string cmd =
-      "git -C \"" + dir + "\" branch --show-current 2>/dev/null";
-  FILE* pipe = ::popen(cmd.c_str(), "r");
-  if (!pipe) {
-    return;
-  }
-  char buf[256];
-  if (std::fgets(buf, sizeof(buf), pipe)) {
-    std::string line(buf);
-    while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) {
-      line.pop_back();
-    }
-    if (!line.empty()) {
-      git_branch_ = std::move(line);
-    }
-  }
-  ::pclose(pipe);
+  git_branch_ = active_project_ ? ReadGitBranch(std::filesystem::absolute(
+                                      active_project_->GetProjectDirectory()))
+                                : "";
 }
 
 }  // namespace wiesel::editor

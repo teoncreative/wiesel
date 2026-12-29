@@ -24,6 +24,9 @@ endif()
 
 if(MSVC)
     add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus>)
+    # The standard library refuses to sort or store glm's aligned types
+    # without it
+    add_compile_definitions(_ENABLE_EXTENDED_ALIGNED_STORAGE)
 endif()
 
 ##### BUILD INFO #####

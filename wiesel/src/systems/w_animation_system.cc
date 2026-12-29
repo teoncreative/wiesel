@@ -157,7 +157,7 @@ void AnimationSystem::Update(Scene& scene, float delta_time) {
       continue;
     }
     if (registry.all_of<SpriteRendererComponent>(entity)) {
-      registry.get_or_emplace<SpriteAnimRuntime>(entity);
+      static_cast<void>(registry.get_or_emplace<SpriteAnimRuntime>(entity));
     }
 
     animator.player.Advance(delta_time * animator.playback_speed, LoadedClip);

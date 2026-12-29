@@ -10,6 +10,10 @@
 
 #pragma once
 
+#include <map>
+#include <string>
+#include <variant>
+
 #include <nlohmann/json.hpp>
 
 #include "w_pch.h"
