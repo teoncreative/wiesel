@@ -340,7 +340,7 @@ struct MatchmakingClient::Link {
     std::string error;
     // http becomes ws and https becomes wss
     if (!socket.Connect("ws" + config.endpoint.substr(4) + "/v1/connect",
-                        kAnswerTimeout, error, &stopping)) {
+                        kAnswerTimeout, error, &canceled)) {
       return {.reason = error};
     }
     socket.Send(json{{"type", "hello"},
@@ -351,7 +351,18 @@ struct MatchmakingClient::Link {
     Clock::time_point welcome_by = Clock::now() + kAnswerTimeout;
     double allowance = kMessageBurst;
     Clock::time_point refilled = Clock::now();
-    while (!stopping) {
+    std::optional<Clock::time_point> leave_by;
+    while (true) {
+      if (stopping) {
+        // What was asked for before still has to arrive, such as giving up the
+        // place in a match. Only an answer tells that it did.
+        if (!leave_by) {
+          leave_by = Clock::now() + kLeaveTimeout;
+        }
+        if (!online || !HasOpenRequests() || Clock::now() > *leave_by) {
+          return {.reason = "stopped"};
+        }
+      }
       std::string text;
       WebSocket::Status status = socket.Receive(text, kReceiveTick);
       if (status == WebSocket::Status::kClosed) {
@@ -391,7 +402,6 @@ struct MatchmakingClient::Link {
             next->message.dump(-1, ' ', false, json::error_handler_t::replace));
       }
     }
-    return {.reason = "stopped"};
   }
 
   std::optional<Ending> LogIn() {
@@ -423,7 +433,7 @@ struct MatchmakingClient::Link {
                              json& answer) {
     std::string error;
     auto response = HttpPostJson(config.endpoint + path, body.dump(),
-                                 kAnswerTimeout, error, &stopping);
+                                 kAnswerTimeout, error, &canceled);
     if (!response) {
       return Ending{.reason = error};
     }
@@ -503,6 +513,12 @@ struct MatchmakingClient::Link {
     return std::nullopt;
   }
 
+  // Not sent or not answered yet.
+  bool HasOpenRequests() {
+    std::scoped_lock lock(mutex);
+    return !outbox.empty() || !waiting.empty();
+  }
+
   std::optional<Outgoing> NextRequest() {
     std::scoped_lock lock(mutex);
     if (outbox.empty()) {
@@ -537,6 +553,8 @@ struct MatchmakingClient::Link {
   DeviceKey key;
 
   std::atomic<bool> stopping{false};
+  // Whatever waits for the network gives up at once.
+  std::atomic<bool> canceled{false};
   std::atomic<bool> online{false};
 
   std::mutex mutex;
@@ -558,6 +576,7 @@ MatchmakingClient::~MatchmakingClient() {
   for (const auto& link : leaving_) {
     std::unique_lock lock(link->mutex);
     link->wake.wait_until(lock, deadline, [&] { return link->finished; });
+    link->canceled = true;
   }
 }
 
@@ -592,6 +611,8 @@ void MatchmakingClient::Disconnect() {
   {
     std::scoped_lock lock(link_->mutex);
     link_->stopping = true;
+    // nothing to tell a service that is not there
+    link_->canceled = !link_->online;
     link_->wake.notify_all();
   }
   leaving_.push_back(std::move(link_));

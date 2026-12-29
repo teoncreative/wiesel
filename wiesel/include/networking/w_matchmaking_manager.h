@@ -38,6 +38,8 @@ DeviceKey LoadDeviceKey(VirtualFileSystem& vfs, const std::string& profile);
 class MatchmakingManager {
  public:
   void Connect(const OnlineConfig& config, DeviceKey key);
+  // Gives up match, lobby and search for good. Just destroying this is like a
+  // crash: the service keeps them for a while, for the player to come back.
   void Disconnect();
 
   // Changes with kOnline and kOffline, not in between.

@@ -152,6 +152,7 @@ class MatchmakingClient {
   MatchmakingClient(const MatchmakingClient&) = delete;
 
   void Connect(MatchmakingConfig config, DeviceKey key);
+  // Returns at once, what was requested before still goes out.
   void Disconnect();
   WIESEL_GETTER_FN bool is_online() const;
 

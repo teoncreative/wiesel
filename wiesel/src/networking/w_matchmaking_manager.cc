@@ -73,7 +73,17 @@ void MatchmakingManager::Connect(const OnlineConfig& config, DeviceKey key) {
 }
 
 void MatchmakingManager::Disconnect() {
+  if (match_ && !match_->over) {
+    left_ = match_->info.id;
+  }
   DropMatch();
+  if (client_.is_online()) {
+    // All of it, also what the service did a moment ago and is not known here.
+    // It refuses the rest, which nobody hears about.
+    client_.CancelSearch();
+    client_.LeaveLobby();
+    client_.LeaveMatch();
+  }
   client_.Disconnect();
   mesh_.Stop();
   events_.clear();

@@ -314,7 +314,11 @@ void Engine::CleanupEngine() {
   replication_manager_ = nullptr;
   network_scene_manager_ = nullptr;
   // before the network manager shuts znet down
-  matchmaking_manager_ = nullptr;
+  if (matchmaking_manager_) {
+    // Whoever quits on purpose does not come back into the match.
+    matchmaking_manager_->Disconnect();
+    matchmaking_manager_ = nullptr;
+  }
   if (network_manager_) {
     network_manager_->Shutdown();
     network_manager_ = nullptr;

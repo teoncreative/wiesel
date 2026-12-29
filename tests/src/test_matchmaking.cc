@@ -204,6 +204,28 @@ WIESEL_TEST(ServiceMatchesTwoPlayers) {
   EXPECT_TRUE(other.Wait(Type::kMatchEnded)->reason == "finished");
 }
 
+WIESEL_TEST(ServiceHearsWhatCameBeforeADisconnect) {
+  if (Service() == nullptr) {
+    return;
+  }
+  DeviceKey key = DeviceKey::Create();
+  Player a(key);
+  Player b;
+  EXPECT_TRUE(a.Arrive() && b.Arrive());
+  a.client.Find("duo", {{"map", 3.0}}, "");
+  b.client.Find("duo", {{"map", 3.0}}, "");
+  EXPECT_TRUE(a.Wait(Type::kMatched) && b.Wait(Type::kMatched));
+  a.client.LeaveMatch();
+  auto asked = std::chrono::steady_clock::now();
+  a.client.Disconnect();
+  EXPECT_TRUE(std::chrono::steady_clock::now() - asked <
+              std::chrono::milliseconds(20));
+  std::this_thread::sleep_for(std::chrono::milliseconds(300));
+  Player again(key);
+  auto online = again.Wait(Type::kOnline);
+  EXPECT_TRUE(online && !online->match);
+}
+
 WIESEL_TEST(ServiceKeepsLobbies) {
   if (Service() == nullptr) {
     return;

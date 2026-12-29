@@ -348,6 +348,50 @@ WIESEL_TEST(ServicePlayerComesBackAfterACrash) {
   EXPECT_TRUE(Talk(a, *b, "welcome back") && Talk(*b, a, "thanks"));
 }
 
+// Unlike after a crash. The way a game ends, see Engine::CleanupEngine.
+WIESEL_TEST(ServiceForgetsAPlayerWhoQuits) {
+  if (Service() == nullptr) {
+    return;
+  }
+  Relay relay;
+  DeviceKey key = DeviceKey::Create();
+  Online a;
+  auto b = std::make_unique<Online>(key);
+  EXPECT_TRUE(Meet(a, *b, 210));
+  auto quit = std::chrono::steady_clock::now();
+  b->manager.Disconnect();
+  b = nullptr;
+  EXPECT_TRUE(std::chrono::steady_clock::now() - quit <
+              std::chrono::milliseconds(500));
+  b = std::make_unique<Online>(key);
+  auto online = b->events.Wait(Type::kOnline);
+  EXPECT_TRUE(online && !online->match);
+  // free for the next one, without leaving anything first
+  Online c;
+  EXPECT_TRUE(c.events.Wait(Type::kOnline).has_value());
+  b->manager.Find("duo", {{"map", 211.0}}, "");
+  c.manager.Find("duo", {{"map", 211.0}}, "");
+  EXPECT_TRUE(b->events.Wait(Type::kMatchReady).has_value());
+}
+
+// A search that has only just been asked for, and a lobby.
+WIESEL_TEST(ServiceForgetsSearchAndLobbyOfAPlayerWhoQuits) {
+  if (Service() == nullptr) {
+    return;
+  }
+  DeviceKey key = DeviceKey::Create();
+  auto player = std::make_unique<Online>(key);
+  EXPECT_TRUE(player->events.Wait(Type::kOnline).has_value());
+  player->manager.CreateLobby({}, "", 2);
+  EXPECT_TRUE(player->events.Wait(Type::kLobby).has_value());
+  player->manager.Find("duo", {{"map", 220.0}}, "");
+  player->manager.Disconnect();
+  player = nullptr;
+  player = std::make_unique<Online>(key);
+  auto online = player->events.Wait(Type::kOnline);
+  EXPECT_TRUE(online && !online->lobby && online->queue.empty());
+}
+
 // The relay goes away for a moment and forgets everybody.
 WIESEL_TEST(ServiceRepairsALostConnection) {
   if (Service() == nullptr) {
