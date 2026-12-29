@@ -197,6 +197,9 @@ endif()
 # Libraries an exported game brings along lie next to it.
 if (UNIX AND NOT APPLE)
     target_link_options(wiesel INTERFACE "LINKER:-rpath,$ORIGIN")
+    # Libraries that are built with debug information bring paths along
+    target_link_options(wiesel INTERFACE
+            $<$<CONFIG:Release>:LINKER:--strip-debug>)
 endif()
 # Paths and names are UTF-8 everywhere in the engine and in Mono.
 if (MSVC)

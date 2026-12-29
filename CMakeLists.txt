@@ -29,6 +29,16 @@ if(MSVC)
     add_compile_definitions(_ENABLE_EXTENDED_ALIGNED_STORAGE)
 endif()
 
+# File names in messages and asserts, without where this computer keeps them
+if(MSVC)
+    cmake_path(NATIVE_PATH CMAKE_SOURCE_DIR WIESEL_NATIVE_SOURCE_DIR)
+    add_compile_options(
+            "$<$<COMPILE_LANGUAGE:C,CXX>:/d1trimfile:${WIESEL_NATIVE_SOURCE_DIR}>")
+else()
+    add_compile_options(
+            $<$<COMPILE_LANGUAGE:C,CXX>:-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=>)
+endif()
+
 ##### BUILD INFO #####
 execute_process(
         COMMAND git rev-parse --short HEAD
