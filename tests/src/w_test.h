@@ -38,7 +38,7 @@ struct Registrar {
   }
 };
 
-int RunAll();
+int RunAll(const std::vector<std::string>& names);
 
 inline void Fail(const std::string& where, const std::string& what) {
   if (!g_current_failed) {

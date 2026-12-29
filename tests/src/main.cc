@@ -31,11 +31,18 @@ std::vector<TestCase>& Registry() {
 bool g_current_failed = false;
 std::string g_current_message;
 
-int RunAll() {
+// Every test, or those with one of `names` in their name.
+int RunAll(const std::vector<std::string>& names) {
   int passed = 0;
   int failed = 0;
 
   for (TestCase& test : Registry()) {
+    if (!names.empty() &&
+        std::ranges::none_of(names, [&](const std::string& name) {
+          return test.name.find(name) != std::string::npos;
+        })) {
+      continue;
+    }
     g_current_failed = false;
     g_current_message.clear();
 
@@ -58,11 +65,11 @@ int RunAll() {
 
 }  // namespace wiesel::test
 
-int main() {
+int main(int argc, char** argv) {
   // Engine::InitEngine normally does this, and tests do not call it. Without
   // it the serializer registry is empty, and DeserializeAll skips every
   // component in silence rather than failing: an entity deserialized in a test
   // comes back with nothing on it and nothing to say why.
   wiesel::InitializeComponentSerializers();
-  return wiesel::test::RunAll();
+  return wiesel::test::RunAll({argv + 1, argv + argc});
 }
