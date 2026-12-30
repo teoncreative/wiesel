@@ -183,6 +183,14 @@ namespace WieselEngine
             return Internals.Input_IsKeyHeld((int) key);
         }
 
+        // What is printed on the key in the keyboard layout of the player,
+        // which may be another letter than the KeyCode is called. For showing.
+        public static string GetKeyName(KeyCode key)
+        {
+            string name = Internals.Input_GetKeyName((int) key);
+            return string.IsNullOrEmpty(name) ? key.ToString() : name;
+        }
+
         public static bool GetKeyDown(string keyName)
         {
             return Internals.Input_GetKeyDown(keyName);
@@ -238,6 +246,19 @@ namespace WieselEngine
         public static bool GetMouseButtonUp(int button)
         {
             return Internals.Input_GetMouseButtonUp(button);
+        }
+
+        // A gamepad gets the first free index from 0 to 15 and keeps it until it
+        // is unplugged. Indices may have holes, ConnectedGamepadCount is no limit.
+        public static bool IsGamepadConnected(int gamepadIndex)
+        {
+            return Internals.Input_IsGamepadConnected(gamepadIndex);
+        }
+
+        // As the gamepad calls itself, empty when there is none.
+        public static string GetGamepadName(int gamepadIndex)
+        {
+            return Internals.Input_GetGamepadName(gamepadIndex);
         }
 
         public static bool GetGamepadButton(int gamepadIndex, GamepadButton button)

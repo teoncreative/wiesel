@@ -49,6 +49,7 @@ class SdlAppWindow : public AppWindow {
   bool IsAltDown() const override;
   void SetClipboardText(const std::string& text) override;
   std::string GetClipboardText() override;
+  std::string GetKeyName(KeyCode key) override;
 
   void SetCustomCursor(const uint8_t* pixels, int width, int height,
                        int hotspot_x, int hotspot_y) override;

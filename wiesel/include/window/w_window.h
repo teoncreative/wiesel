@@ -104,6 +104,10 @@ class AppWindow {
 
   virtual std::string GetClipboardText() { return ""; }
 
+  // What is printed on the key in the keyboard layout of the player. Empty for
+  // a key without a name.
+  virtual std::string GetKeyName(KeyCode key) { return ""; }
+
   virtual void GetCursorDelta(double& dx, double& dy) {
     dx = 0;
     dy = 0;

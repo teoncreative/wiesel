@@ -83,6 +83,9 @@ KeyCode SdlAppWindow::TranslateKeyCode(SDL_Scancode scancode) {
     case SDL_SCANCODE_Z:             return KeyZ;
     case SDL_SCANCODE_LEFTBRACKET:   return KeyLeftBracket;
     case SDL_SCANCODE_BACKSLASH:     return KeyBackslash;
+    case SDL_SCANCODE_NONUSHASH:     return KeyWorld1;
+    // Next to the left shift on keyboards with one key more, such as Turkish
+    case SDL_SCANCODE_NONUSBACKSLASH: return KeyWorld2;
     case SDL_SCANCODE_RIGHTBRACKET:  return KeyRightBracket;
     case SDL_SCANCODE_GRAVE:         return KeyGraveAccent;
     case SDL_SCANCODE_ESCAPE:        return KeyEscape;
@@ -517,6 +520,20 @@ bool SdlAppWindow::IsAltDown() const {
 
 void SdlAppWindow::SetClipboardText(const std::string& text) {
   SDL_SetClipboardText(text.c_str());
+}
+
+std::string SdlAppWindow::GetKeyName(KeyCode key) {
+  if (key == KeyUnknown) {
+    return "";
+  }
+  for (int i = 0; i < SDL_SCANCODE_COUNT; i++) {
+    const SDL_Scancode scancode = static_cast<SDL_Scancode>(i);
+    if (TranslateKeyCode(scancode) == key) {
+      return SDL_GetKeyName(
+          SDL_GetKeyFromScancode(scancode, SDL_KMOD_NONE, false));
+    }
+  }
+  return "";
 }
 
 std::string SdlAppWindow::GetClipboardText() {

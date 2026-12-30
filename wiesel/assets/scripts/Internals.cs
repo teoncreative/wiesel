@@ -20,6 +20,9 @@ namespace WieselEngine
         public extern static bool Input_IsKeyHeld(int key);
 
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public extern static string Input_GetKeyName(int key);
+
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public extern static string Input_GetClipboard();
 
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
@@ -1130,6 +1133,10 @@ namespace WieselEngine
         public static extern float Input_GetGamepadAxis(int gamepadIndex, int axis);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern int Input_GetConnectedGamepadCount();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Input_IsGamepadConnected(int gamepadIndex);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string Input_GetGamepadName(int gamepadIndex);
 
         // Entity tags
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

@@ -126,6 +126,14 @@ bool Internals_Input_IsKeyHeld(int key) {
   return Engine::input().IsKeyPressed(static_cast<KeyCode>(key));
 }
 
+MonoString* Internals_Input_GetKeyName(int key) {
+  const std::string name =
+      Engine::window()
+          ? Engine::window()->GetKeyName(static_cast<KeyCode>(key))
+          : "";
+  return mono_string_new(Engine::script_manager().app_domain(), name.c_str());
+}
+
 MonoString* Internals_Input_GetClipboard() {
   const std::string text =
       Engine::window() ? Engine::window()->GetClipboardText() : "";
@@ -553,6 +561,16 @@ float Internals_Input_GetGamepadAxis(int gamepad_index, int axis) {
 
 int Internals_Input_GetConnectedGamepadCount() {
   return Engine::input().GetConnectedGamepadCount();
+}
+
+bool Internals_Input_IsGamepadConnected(int gamepad_index) {
+  return Engine::input().GetGamepadState(gamepad_index).connected;
+}
+
+MonoString* Internals_Input_GetGamepadName(int gamepad_index) {
+  return mono_string_new(
+      Engine::script_manager().app_domain(),
+      Engine::input().GetGamepadState(gamepad_index).name.c_str());
 }
 
 // --- Entity tag bindings ---
@@ -4592,6 +4610,7 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_GetKeyDown);
   WIESEL_ADD_INTERNAL_CALL(Input_GetKeyUp);
   WIESEL_ADD_INTERNAL_CALL(Input_IsKeyHeld);
+  WIESEL_ADD_INTERNAL_CALL(Input_GetKeyName);
   WIESEL_ADD_INTERNAL_CALL(Input_GetClipboard);
   WIESEL_ADD_INTERNAL_CALL(Input_SetClipboard);
   WIESEL_ADD_INTERNAL_CALL(Input_SetCursorMode);
@@ -4924,6 +4943,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadButton);
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadAxis);
   WIESEL_ADD_INTERNAL_CALL(Input_GetConnectedGamepadCount);
+  WIESEL_ADD_INTERNAL_CALL(Input_IsGamepadConnected);
+  WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadName);
 
   WIESEL_ADD_INTERNAL_CALL(Entity_HasTag);
   WIESEL_ADD_INTERNAL_CALL(Entity_AddTag);

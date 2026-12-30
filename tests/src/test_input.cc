@@ -243,6 +243,10 @@ WIESEL_TEST(EveryGamepadButtonArrivesUnderItsCode) {
   window.OnUpdate();
   EXPECT_TRUE(!input.GetGamepadState(slot).connected);
 
+  // Without a keyboard SDL takes it for an American one.
+  EXPECT_TRUE(window.GetKeyName(KeyW) == "W");
+  EXPECT_TRUE(window.GetKeyName(KeyLeftShift) == "Left Shift");
+  EXPECT_TRUE(window.GetKeyName(KeyUnknown).empty());
   SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
   SDL_ResetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS);
 }
