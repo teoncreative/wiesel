@@ -65,7 +65,7 @@ constexpr int kMaxPlayers = 4;
 // Per-gamepad state
 struct GamepadState {
   bool connected = false;
-  int jid = -1;  // GLFW joystick ID
+  int jid = -1;  // of the window's events, grows with every connection
   std::string name;
   KeyData buttons[GamepadButtonCount] = {};
   float axes[GamepadAxisCount] = {};
@@ -124,6 +124,8 @@ class InputManager {
   bool IsMouseButtonUp(MouseCode button);
 
   // --- Gamepad info ---
+  // A gamepad gets the first free slot and keeps it until it is unplugged, so
+  // there may be empty ones before it.
   int GetConnectedGamepadCount();
   const GamepadState& GetGamepadState(int index);
 
@@ -160,6 +162,11 @@ class InputManager {
   bool RawBtnPressed(int gp, GamepadButton btn);
   bool RawBtnDown(int gp, GamepadButton btn);
   bool RawBtnUp(int gp, GamepadButton btn);
+
+  // Null when it has no slot.
+  GamepadState* FindGamepad(int jid);
+  // One that was never touched for a slot or button that does not exist.
+  const KeyData& GetGamepadButton(int slot, GamepadButton button) const;
 
   // --- Event handlers ---
   bool OnKeyPressed(KeyPressedEvent& event);

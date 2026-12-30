@@ -15,6 +15,7 @@
 #include <SDL3/SDL_vulkan.h>
 #include "w_pch.h"
 
+#include "util/w_gamepadcodes.h"
 #include "window/w_window.h"
 
 namespace wiesel {
@@ -55,6 +56,8 @@ class SdlAppWindow : public AppWindow {
 
  private:
   static KeyCode TranslateKeyCode(SDL_Scancode scancode);
+  // Negative for a button that has no code.
+  static GamepadButton TranslateGamepadButton(uint8_t sdl_button);
 
   WindowSize window_size_;
   WindowSize framebuffer_size_;

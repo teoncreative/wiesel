@@ -123,50 +123,64 @@ bool InputManager::OnMouseButtonReleased(MouseButtonReleasedEvent& event) {
   return false;
 }
 
-bool InputManager::OnJoystickConnect(JoystickConnectedEvent& event) {
-  int jid = event.GetJoystickId();
-  if (jid >= 0 && jid < kMaxGamepads) {
-    gamepads_[jid].connected = true;
-    gamepads_[jid].jid = jid;
-    gamepads_[jid].name = event.GetJoystickName();
-    LOG_INFO("Gamepad connected: {} (slot {})", event.GetJoystickName(), jid);
+GamepadState* InputManager::FindGamepad(int jid) {
+  for (GamepadState& gamepad : gamepads_) {
+    if (gamepad.connected && gamepad.jid == jid) {
+      return &gamepad;
+    }
   }
+  return nullptr;
+}
+
+bool InputManager::OnJoystickConnect(JoystickConnectedEvent& event) {
+  const int jid = event.GetJoystickId();
+  GamepadState* gamepad = FindGamepad(jid);
+  if (gamepad == nullptr) {
+    gamepad = std::ranges::find(gamepads_, false, &GamepadState::connected);
+  }
+  if (gamepad == std::end(gamepads_)) {
+    LOG_WARN("Gamepad ignored, all slots are taken: {}",
+             event.GetJoystickName());
+    return false;
+  }
+  *gamepad = {.connected = true, .jid = jid, .name = event.GetJoystickName()};
+  LOG_INFO("Gamepad connected: {} (slot {})", gamepad->name,
+           gamepad - gamepads_);
   return false;
 }
 
 bool InputManager::OnJoystickDisconnect(JoystickDisconnectedEvent& event) {
-  int jid = event.GetJoystickId();
-  if (jid >= 0 && jid < kMaxGamepads) {
-    gamepads_[jid] = GamepadState{};
-    LOG_INFO("Gamepad disconnected: slot {}", jid);
+  if (GamepadState* gamepad = FindGamepad(event.GetJoystickId())) {
+    *gamepad = {};
+    LOG_INFO("Gamepad disconnected: slot {}", gamepad - gamepads_);
   }
   return false;
 }
 
 bool InputManager::OnJoystickButtonPressed(JoystickButtonPressedEvent& event) {
-  int jid = event.GetJoystickId();
-  int btn = event.GetButton();
-  if (jid >= 0 && jid < kMaxGamepads && btn >= 0 && btn < GamepadButtonCount) {
-    gamepads_[jid].buttons[btn].Press();
+  GamepadState* gamepad = FindGamepad(event.GetJoystickId());
+  const int button = event.GetButton();
+  if (gamepad != nullptr && button >= 0 && button < GamepadButtonCount) {
+    gamepad->buttons[button].Press();
   }
   return false;
 }
 
 bool InputManager::OnJoystickButtonReleased(
     JoystickButtonReleasedEvent& event) {
-  int jid = event.GetJoystickId();
-  int btn = event.GetButton();
-  if (jid >= 0 && jid < kMaxGamepads && btn >= 0 && btn < GamepadButtonCount) {
-    gamepads_[jid].buttons[btn].Release();
+  GamepadState* gamepad = FindGamepad(event.GetJoystickId());
+  const int button = event.GetButton();
+  if (gamepad != nullptr && button >= 0 && button < GamepadButtonCount) {
+    gamepad->buttons[button].Release();
   }
   return false;
 }
 
 bool InputManager::OnJoystickAxisMoved(JoystickAxisMovedEvent& event) {
-  int jid = event.GetJoystickId();
-  int axis = event.GetAxis();
-  if (jid >= 0 && jid < kMaxGamepads && axis >= 0 && axis < GamepadAxisCount) {
-    gamepads_[jid].axes[axis] = event.GetValue();
+  GamepadState* gamepad = FindGamepad(event.GetJoystickId());
+  const int axis = event.GetAxis();
+  if (gamepad != nullptr && axis >= 0 && axis < GamepadAxisCount) {
+    gamepad->axes[axis] = event.GetValue();
   }
   return false;
 }
@@ -185,25 +199,26 @@ bool InputManager::RawKeyUp(KeyCode code) {
   return keys_[code].WasReleased();
 }
 
-bool InputManager::RawBtnPressed(int gp, GamepadButton btn) {
-  if (gp < 0 || gp >= kMaxGamepads) {
-    return false;
+const KeyData& InputManager::GetGamepadButton(int slot,
+                                              GamepadButton button) const {
+  static const KeyData untouched;
+  if (slot < 0 || slot >= kMaxGamepads || button < 0 ||
+      button >= GamepadButtonCount) {
+    return untouched;
   }
-  return gamepads_[gp].buttons[btn].IsHeld();
+  return gamepads_[slot].buttons[button];
+}
+
+bool InputManager::RawBtnPressed(int gp, GamepadButton btn) {
+  return GetGamepadButton(gp, btn).IsHeld();
 }
 
 bool InputManager::RawBtnDown(int gp, GamepadButton btn) {
-  if (gp < 0 || gp >= kMaxGamepads) {
-    return false;
-  }
-  return gamepads_[gp].buttons[btn].WasPressed();
+  return GetGamepadButton(gp, btn).WasPressed();
 }
 
 bool InputManager::RawBtnUp(int gp, GamepadButton btn) {
-  if (gp < 0 || gp >= kMaxGamepads) {
-    return false;
-  }
-  return gamepads_[gp].buttons[btn].WasReleased();
+  return GetGamepadButton(gp, btn).WasReleased();
 }
 
 // --- InputManager ---
@@ -482,13 +497,7 @@ bool InputManager::IsKeyPressed(KeyCode code) {
 
 bool InputManager::IsGamepadButtonPressed(int gamepad_index,
                                           GamepadButton button) {
-  if (gamepad_index < 0 || gamepad_index >= kMaxGamepads) {
-    return false;
-  }
-  if (button < 0 || button >= GamepadButtonCount) {
-    return false;
-  }
-  return gamepads_[gamepad_index].buttons[button].IsHeld();
+  return GetGamepadButton(gamepad_index, button).IsHeld();
 }
 
 float InputManager::GetGamepadAxis(int gamepad_index, GamepadAxis axis) {

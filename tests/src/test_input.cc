@@ -9,8 +9,12 @@
 //
 
 #include "input/w_input.h"
+
+#include <SDL3/SDL.h>
+
 #include "game/w_game_info.h"
 #include "w_test.h"
+#include "window/w_sdlwindow.h"
 
 using namespace wiesel;
 
@@ -25,6 +29,12 @@ void Press(InputManager& input) {
 
 void Release(InputManager& input) {
   MouseButtonReleasedEvent event(kLeft);
+  input.OnEvent(event);
+}
+
+template <typename T, typename... Args>
+void Send(InputManager& input, Args... args) {
+  T event(args...);
   input.OnEvent(event);
 }
 
@@ -108,4 +118,131 @@ WIESEL_TEST(NoKeyIsHeldOnceTheWindowLostTheFocus) {
   WindowFocusLostEvent lost;
   input.TrackKeys(lost);
   EXPECT_TRUE(!input.IsKeyPressed(KeyLeftControl));
+}
+
+// The window gives every connection a new number, also to the same gamepad.
+WIESEL_TEST(GamepadIsTheFirstOneAgainAfterReplugging) {
+  InputManager input;
+  Send<JoystickConnectedEvent>(input, 7, "pad", true);
+  Send<JoystickButtonPressedEvent>(input, 7, GamepadButtonLB);
+  Send<JoystickAxisMovedEvent>(input, 7, GamepadAxisLeftX, 0.5f);
+  EXPECT_TRUE(input.GetGamepadState(0).name == "pad");
+  EXPECT_TRUE(input.IsGamepadButtonPressed(0, GamepadButtonLB));
+  EXPECT_TRUE(input.GetGamepadAxis(0, GamepadAxisLeftX) == 0.5f);
+
+  Send<JoystickDisconnectedEvent>(input, 7);
+  EXPECT_TRUE(input.GetConnectedGamepadCount() == 0);
+  Send<JoystickConnectedEvent>(input, 9, "pad", true);
+  EXPECT_TRUE(input.GetGamepadState(0).connected);
+  // nothing left of what was held when the cable came off
+  EXPECT_TRUE(!input.IsGamepadButtonPressed(0, GamepadButtonLB));
+  EXPECT_TRUE(input.GetGamepadAxis(0, GamepadAxisLeftX) == 0);
+  Send<JoystickButtonPressedEvent>(input, 7, GamepadButtonLB);
+  EXPECT_TRUE(!input.IsGamepadButtonPressed(0, GamepadButtonLB));
+}
+
+WIESEL_TEST(GamepadKeepsItsSlotWhenAnotherOneGoes) {
+  InputManager input;
+  Send<JoystickConnectedEvent>(input, 1, "first", true);
+  Send<JoystickConnectedEvent>(input, 2, "second", true);
+  Send<JoystickDisconnectedEvent>(input, 1);
+  EXPECT_TRUE(!input.GetGamepadState(0).connected);
+  EXPECT_TRUE(input.GetGamepadState(1).name == "second");
+  for (int jid = 3; jid < 30; jid++) {
+    Send<JoystickConnectedEvent>(input, jid, "more", true);
+  }
+  EXPECT_TRUE(input.GetConnectedGamepadCount() == kMaxGamepads);
+  EXPECT_TRUE(input.GetGamepadState(0).name == "more");
+  EXPECT_TRUE(input.GetGamepadState(1).name == "second");
+}
+
+WIESEL_TEST(ActionBoundToNoSuchButtonStaysQuiet) {
+  InputSettings settings;
+  settings.contexts["pad"].actions = {{"Jump", {}, {-1, 99, GamepadButtonA}}};
+  InputManager input;
+  input.LoadFromSettings(settings);
+  input.AssignPlayer(0, "pad", 0);
+  Send<JoystickConnectedEvent>(input, 1, "pad", true);
+  EXPECT_TRUE(!input.GetAction("Jump"));
+  Send<JoystickButtonPressedEvent>(input, 1, GamepadButtonA);
+  EXPECT_TRUE(input.GetActionDown("Jump"));
+}
+
+// All the way through the window, with a gamepad that SDL makes up.
+WIESEL_TEST(EveryGamepadButtonArrivesUnderItsCode) {
+  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+  SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+  InputManager input;
+  SdlAppWindow window({"", {64, 64}, false});
+  window.SetEventHandler([&input](Event& event) { input.OnEvent(event); });
+
+  SDL_VirtualJoystickDesc description;
+  SDL_INIT_INTERFACE(&description);
+  description.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+  description.naxes = SDL_GAMEPAD_AXIS_COUNT;
+  description.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+  description.name = "made up";
+  const SDL_JoystickID jid = SDL_AttachVirtualJoystick(&description);
+  EXPECT_TRUE(jid != 0);
+  window.OnUpdate();
+  // Somebody may have a real one plugged in.
+  int slot = 0;
+  while (slot < kMaxGamepads &&
+         input.GetGamepadState(slot).jid != static_cast<int>(jid)) {
+    slot++;
+  }
+  EXPECT_TRUE(slot < kMaxGamepads && input.GetGamepadState(slot).connected);
+
+  const std::map<SDL_GamepadButton, GamepadButton> codes = {
+      {SDL_GAMEPAD_BUTTON_SOUTH, GamepadButtonA},
+      {SDL_GAMEPAD_BUTTON_EAST, GamepadButtonB},
+      {SDL_GAMEPAD_BUTTON_WEST, GamepadButtonX},
+      {SDL_GAMEPAD_BUTTON_NORTH, GamepadButtonY},
+      {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, GamepadButtonLB},
+      {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, GamepadButtonRB},
+      {SDL_GAMEPAD_BUTTON_BACK, GamepadButtonBack},
+      {SDL_GAMEPAD_BUTTON_START, GamepadButtonStart},
+      {SDL_GAMEPAD_BUTTON_GUIDE, GamepadButtonGuide},
+      {SDL_GAMEPAD_BUTTON_LEFT_STICK, GamepadButtonLeftStick},
+      {SDL_GAMEPAD_BUTTON_RIGHT_STICK, GamepadButtonRightStick},
+      {SDL_GAMEPAD_BUTTON_DPAD_UP, GamepadButtonDPadUp},
+      {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, GamepadButtonDPadRight},
+      {SDL_GAMEPAD_BUTTON_DPAD_DOWN, GamepadButtonDPadDown},
+      {SDL_GAMEPAD_BUTTON_DPAD_LEFT, GamepadButtonDPadLeft},
+  };
+  EXPECT_TRUE(codes.size() == GamepadButtonCount);
+  SDL_Joystick* joystick = SDL_OpenJoystick(jid);
+  for (int button = 0; button < SDL_GAMEPAD_BUTTON_COUNT; button++) {
+    SDL_SetJoystickVirtualButton(joystick, button, true);
+    window.OnUpdate();
+    auto code = codes.find(static_cast<SDL_GamepadButton>(button));
+    for (GamepadButton other = 0; other < GamepadButtonCount; other++) {
+      EXPECT_TRUE(input.IsGamepadButtonPressed(slot, other) ==
+                  (code != codes.end() && code->second == other));
+    }
+    SDL_SetJoystickVirtualButton(joystick, button, false);
+    // SDL holds the guide button for a quarter of a second at least.
+    for (int i = 0; i < 100; i++) {
+      window.OnUpdate();
+      input.Update();
+      if (code == codes.end() ||
+          !input.IsGamepadButtonPressed(slot, code->second)) {
+        break;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+  }
+  for (int axis = 0; axis < GamepadAxisCount; axis++) {
+    SDL_SetJoystickVirtualAxis(joystick, axis, SDL_JOYSTICK_AXIS_MAX);
+    window.OnUpdate();
+    EXPECT_TRUE(input.GetGamepadAxis(slot, axis) == 1);
+  }
+
+  SDL_CloseJoystick(joystick);
+  SDL_DetachVirtualJoystick(jid);
+  window.OnUpdate();
+  EXPECT_TRUE(!input.GetGamepadState(slot).connected);
+
+  SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+  SDL_ResetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS);
 }

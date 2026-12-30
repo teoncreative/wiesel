@@ -159,6 +159,29 @@ KeyCode SdlAppWindow::TranslateKeyCode(SDL_Scancode scancode) {
   // clang-format on
 }
 
+GamepadButton SdlAppWindow::TranslateGamepadButton(uint8_t sdl_button) {
+  // clang-format off
+  switch (sdl_button) {
+    case SDL_GAMEPAD_BUTTON_SOUTH:          return GamepadButtonA;
+    case SDL_GAMEPAD_BUTTON_EAST:           return GamepadButtonB;
+    case SDL_GAMEPAD_BUTTON_WEST:           return GamepadButtonX;
+    case SDL_GAMEPAD_BUTTON_NORTH:          return GamepadButtonY;
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:  return GamepadButtonLB;
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return GamepadButtonRB;
+    case SDL_GAMEPAD_BUTTON_BACK:           return GamepadButtonBack;
+    case SDL_GAMEPAD_BUTTON_START:          return GamepadButtonStart;
+    case SDL_GAMEPAD_BUTTON_GUIDE:          return GamepadButtonGuide;
+    case SDL_GAMEPAD_BUTTON_LEFT_STICK:     return GamepadButtonLeftStick;
+    case SDL_GAMEPAD_BUTTON_RIGHT_STICK:    return GamepadButtonRightStick;
+    case SDL_GAMEPAD_BUTTON_DPAD_UP:        return GamepadButtonDPadUp;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:     return GamepadButtonDPadRight;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN:      return GamepadButtonDPadDown;
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT:      return GamepadButtonDPadLeft;
+    default:                                return -1;
+  }
+  // clang-format on
+}
+
 SdlAppWindow::SdlAppWindow(const WindowProperties&& properties)
     : AppWindow(properties) {
   SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
@@ -310,7 +333,8 @@ void SdlAppWindow::OnUpdate() {
           SDL_Gamepad* gp = SDL_OpenGamepad(jid);
           if (gp) {
             gamepads_[jid].gamepad = gp;
-            JoystickConnectedEvent event(jid, SDL_GetGamepadName(gp), true);
+            const char* name = SDL_GetGamepadName(gp);
+            JoystickConnectedEvent event(jid, name ? name : "Gamepad", true);
             GetEventHandler()(event);
           }
           break;
@@ -329,13 +353,15 @@ void SdlAppWindow::OnUpdate() {
         }
 
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN: {
-          JoystickButtonPressedEvent event(e.gbutton.which, e.gbutton.button);
+          JoystickButtonPressedEvent event(
+              e.gbutton.which, TranslateGamepadButton(e.gbutton.button));
           GetEventHandler()(event);
           break;
         }
 
         case SDL_EVENT_GAMEPAD_BUTTON_UP: {
-          JoystickButtonReleasedEvent event(e.gbutton.which, e.gbutton.button);
+          JoystickButtonReleasedEvent event(
+              e.gbutton.which, TranslateGamepadButton(e.gbutton.button));
           GetEventHandler()(event);
           break;
         }

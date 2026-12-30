@@ -90,7 +90,8 @@ struct InputUIState {
   // bind popup is open. Primed on popup open with the keys currently held
   // so "keys already pressed" don't fire a spurious capture.
   std::array<bool, 350> prev_key_pressed{};
-  std::array<std::array<bool, GamepadButtonCount>, 8> prev_btn_pressed{};
+  std::array<std::array<bool, GamepadButtonCount>, kMaxGamepads>
+      prev_btn_pressed{};
 };
 
 InputUIState& State() {
@@ -113,8 +114,7 @@ void PrimeCaptureSnapshot() {
       State().prev_key_pressed[code] = Engine::input().IsKeyPressed(code);
     }
   }
-  const int gp_count = Engine::input().GetConnectedGamepadCount();
-  for (int gp = 0; gp < gp_count && gp < 8; gp++) {
+  for (size_t gp = 0; gp < State().prev_btn_pressed.size(); gp++) {
     for (int b = 0; b < GamepadButtonCount; b++) {
       State().prev_btn_pressed[gp][b] =
           Engine::input().IsGamepadButtonPressed(gp, b);
@@ -143,8 +143,7 @@ KeyCode CaptureKey() {
 
 GamepadButton CaptureGamepadButton() {
   GamepadButton captured = -1;
-  const int gp_count = Engine::input().GetConnectedGamepadCount();
-  for (int gp = 0; gp < gp_count && gp < 8; gp++) {
+  for (size_t gp = 0; gp < State().prev_btn_pressed.size(); gp++) {
     for (int b = 0; b < GamepadButtonCount; b++) {
       const bool now = Engine::input().IsGamepadButtonPressed(gp, b);
       const bool prev = State().prev_btn_pressed[gp][b];

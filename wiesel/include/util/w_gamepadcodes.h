@@ -10,7 +10,8 @@
 
 //
 // Gamepad button and axis codes.
-// Values match GLFW gamepad layout (which mirrors SDL GameController).
+// Buttons are numbered like GLFW does it, which is not the order of SDL. Saved
+// bindings and the C# enum use the same numbers.
 //
 
 #pragma once
