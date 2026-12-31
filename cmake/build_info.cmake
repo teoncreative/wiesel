@@ -25,7 +25,13 @@ else()
     set(commit "$ENV{WIESEL_GIT_COMMIT}")
     set(branch "$ENV{WIESEL_GIT_BRANCH}")
 endif()
-set(built_from "// ${commit} ${branch}")
+set(script_api "")
+if(EXISTS ${SOURCE}/wiesel/assets/scripts/Internals.cs)
+    file(READ ${SOURCE}/wiesel/assets/scripts/Internals.cs script_api)
+    string(REPLACE "\r" "" script_api "${script_api}")
+    string(SHA256 script_api "${script_api}")
+endif()
+set(built_from "// ${commit} ${branch} ${script_api}")
 
 set(current OFF)
 if(EXISTS ${OUT})
@@ -62,6 +68,7 @@ const BuildInfo kBuildInfo = {
     .commit = \"${commit}\",
     .branch = \"${branch}\",
     .time = \"${time}\",
+    .script_api = \"${script_api}\",
 };
 
 }  // namespace wiesel

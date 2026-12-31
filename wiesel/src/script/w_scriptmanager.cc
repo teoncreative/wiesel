@@ -14,6 +14,7 @@
 #include <SDL3/SDL_messagebox.h>
 #include <imgui.h>
 #include <mono/metadata/mono-gc.h>
+#include <openssl/sha.h>
 #include <mono/utils/mono-logger.h>
 #include <urkern/platform.h>
 #include "asset/w_asset_manager.h"
@@ -46,6 +47,7 @@
 #include "script/w_scriptglue.h"
 #include "ui/w_canvas.h"
 #include "ui/w_ui_document.h"
+#include "util/w_build_info.h"
 #include "util/w_git.h"
 #include "util/w_logger.h"
 #include "w_engine.h"
@@ -1028,8 +1030,33 @@ static bool NeedsRecompile(const std::vector<std::string>& sources,
   return false;
 }
 
+// Calls between engine scripts and a program of another version do nothing or
+// the wrong thing, without any error.
+static void WarnOfOtherEngineScripts() {
+  VfsFile file = Engine::vfs()->Open("engine://scripts/Internals.cs");
+  if (!file || kBuildInfo.script_api.empty()) {
+    return;
+  }
+  std::string source(reinterpret_cast<const char*>(file.Data()), file.Size());
+  std::erase(source, '\r');
+  std::array<unsigned char, SHA256_DIGEST_LENGTH> digest;
+  SHA256(reinterpret_cast<const unsigned char*>(source.data()), source.size(),
+         digest.data());
+  std::string hex;
+  for (unsigned char byte : digest) {
+    std::format_to(std::back_inserter(hex), "{:02x}", byte);
+  }
+  if (hex != kBuildInfo.script_api) {
+    DCON_LOG_WARN(
+        "The engine scripts are not from the build of this program ({}, {} "
+        "UTC). Calls into the engine may do nothing, so build it again.",
+        kBuildInfo.commit, kBuildInfo.time);
+  }
+}
+
 void ScriptManager::Reload() {
   PROFILE_ZONE_SCOPED_N("ScriptManager::Reload");
+  WarnOfOtherEngineScripts();
   std::vector<std::string> core_sources = CollectCsFiles("engine://scripts");
   if (!core_sources.empty() && !NeedsRecompile(core_sources, kCoreDllPath)) {
     core_sources.clear();
@@ -1063,6 +1090,7 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
     return;
   }
 
+  WarnOfOtherEngineScripts();
   DCON_LOG_INFO("Compiling scripts (async)...");
   bool debug = enable_debugger_;
   compiling_ = true;

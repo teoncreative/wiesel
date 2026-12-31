@@ -21,6 +21,8 @@ struct BuildInfo {
   std::string_view commit;  // as FindGitCommit has it
   std::string_view branch;
   std::string_view time;  // UTC, when there was last something to build
+  // SHA-256 of Internals.cs, which has to fit to the program.
+  std::string_view script_api;
 };
 
 extern const BuildInfo kBuildInfo;
