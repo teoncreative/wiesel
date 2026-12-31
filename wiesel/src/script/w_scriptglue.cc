@@ -4574,15 +4574,23 @@ static int64_t ReadModifiedTime(const std::string& vfs_path) {
       .count();
 }
 
+static std::string ReadString(MonoString* string) {
+  if (!string) {
+    return "";
+  }
+  char* chars = mono_string_to_utf8(string);
+  std::string result = chars;
+  mono_free(chars);
+  return result;
+}
+
 // The path of a file of the player. Empty, with an error, for anything else:
 // what ships with the game is an asset and has a handle.
 static std::string ReadUserPath(MonoString* path) {
   if (!path) {
     return "";
   }
-  char* cstr = mono_string_to_utf8(path);
-  std::string vfs_path = cstr;
-  mono_free(cstr);
+  std::string vfs_path = ReadString(path);
   if (!VirtualFileSystem::IsUserPath(vfs_path)) {
     LOG_ERROR("Files only reaches user://, use a TextAsset for '{}'", vfs_path);
     return "";
@@ -4623,26 +4631,51 @@ int64_t Internals_TextAsset_GetModifiedTime(MonoString* asset) {
 }
 
 bool Internals_Files_WriteText(MonoString* path, MonoString* text) {
-  if (!path || !text) {
+  return path && text &&
+         Engine::vfs()->WriteUserFile(ReadString(path), ReadString(text));
+}
+
+MonoArray* Internals_Files_ReadBytes(MonoString* path) {
+  const std::string vfs_path = ReadUserPath(path);
+  if (vfs_path.empty() || !Engine::vfs()->FileExists(vfs_path)) {
+    return nullptr;
+  }
+  VfsFile file = Engine::vfs()->Open(vfs_path);
+  MonoArray* bytes = mono_array_new(Engine::script_manager().app_domain(),
+                                    mono_get_byte_class(), file.Size());
+  if (file.Size() > 0) {
+    std::memcpy(mono_array_addr(bytes, uint8_t, 0), file.Data(), file.Size());
+  }
+  return bytes;
+}
+
+bool Internals_Files_WriteBytes(MonoString* path, MonoArray* bytes) {
+  const std::string vfs_path = bytes ? ReadUserPath(path) : "";
+  if (vfs_path.empty()) {
     return false;
   }
-  char* cpath = mono_string_to_utf8(path);
-  std::string virtual_path = cpath;
-  mono_free(cpath);
-  char* ctext = mono_string_to_utf8(text);
-  std::string content = ctext;
-  mono_free(ctext);
-  return Engine::vfs()->WriteUserFile(virtual_path, content);
+  const size_t size = mono_array_length(bytes);
+  std::string content;
+  if (size > 0) {
+    content.assign(mono_array_addr(bytes, char, 0), size);
+  }
+  return Engine::vfs()->WriteUserFile(vfs_path, content);
+}
+
+MonoArray* Internals_Files_List(MonoString* folder) {
+  const std::vector<std::string> files =
+      Engine::vfs()->ListUserFiles(ReadString(folder));
+  MonoDomain* domain = Engine::script_manager().app_domain();
+  MonoArray* names =
+      mono_array_new(domain, mono_get_string_class(), files.size());
+  for (size_t i = 0; i < files.size(); i++) {
+    mono_array_setref(names, i, mono_string_new(domain, files[i].c_str()));
+  }
+  return names;
 }
 
 bool Internals_Files_Delete(MonoString* path) {
-  if (!path) {
-    return false;
-  }
-  char* cpath = mono_string_to_utf8(path);
-  std::string virtual_path = cpath;
-  mono_free(cpath);
-  return Engine::vfs()->DeleteUserFile(virtual_path);
+  return path && Engine::vfs()->DeleteUserFile(ReadString(path));
 }
 
 void RegisterScriptGlue() {
@@ -5309,6 +5342,9 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(TextAsset_ReadText);
   WIESEL_ADD_INTERNAL_CALL(TextAsset_GetModifiedTime);
   WIESEL_ADD_INTERNAL_CALL(Files_WriteText);
+  WIESEL_ADD_INTERNAL_CALL(Files_ReadBytes);
+  WIESEL_ADD_INTERNAL_CALL(Files_WriteBytes);
+  WIESEL_ADD_INTERNAL_CALL(Files_List);
   WIESEL_ADD_INTERNAL_CALL(Trails_Begin);
   WIESEL_ADD_INTERNAL_CALL(Trails_Append);
   WIESEL_ADD_INTERNAL_CALL(Trails_Stop);

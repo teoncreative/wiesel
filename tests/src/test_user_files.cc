@@ -120,3 +120,28 @@ WIESEL_TEST(GameNameBecomesOneDirectoryName) {
   info.name = " trailing. ";
   EXPECT_TRUE(info.DataDirectoryName() == "trailing");
 }
+
+WIESEL_TEST(UserFilesHoldAnyBytesAndAreListed) {
+  UserFiles files("list");
+  std::string bytes;
+  for (int i = 0; i < 1000; i++) {
+    bytes.push_back(static_cast<char>(i));
+  }
+  EXPECT_TRUE(files.vfs.WriteUserFile("user://replays/b.run", bytes));
+  EXPECT_TRUE(files.Read("user://replays/b.run") == bytes);
+  EXPECT_TRUE(files.vfs.WriteUserFile("user://replays/a.run", ""));
+  EXPECT_TRUE(files.vfs.WriteUserFile("user://replays/old/c.run", "c"));
+  EXPECT_TRUE(files.vfs.WriteUserFile("user://save.txt", "1"));
+
+  const std::vector<std::string> replays = {"user://replays/a.run",
+                                            "user://replays/b.run"};
+  EXPECT_TRUE(files.vfs.ListUserFiles("user://replays") == replays);
+  EXPECT_TRUE(files.vfs.ListUserFiles("user://replays/") == replays);
+  EXPECT_TRUE(files.vfs.ListUserFiles("user://") ==
+              std::vector<std::string>{"user://save.txt"});
+  EXPECT_TRUE(files.vfs.ListUserFiles("user://none").empty());
+  // Nothing outside of it.
+  EXPECT_TRUE(files.vfs.WriteFile("app://secret.txt", "s"));
+  EXPECT_TRUE(files.vfs.ListUserFiles("app://").empty());
+  EXPECT_TRUE(files.vfs.ListUserFiles("user://../app").empty());
+}

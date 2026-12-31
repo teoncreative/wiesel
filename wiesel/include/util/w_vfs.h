@@ -154,6 +154,8 @@ class VirtualFileSystem {
   // new one is fully on disk.
   bool WriteUserFile(const std::string& vfs_path, const std::string& content);
   bool DeleteUserFile(const std::string& vfs_path);
+  // The paths of the files in a folder of it, or in user:// itself, by name.
+  std::vector<std::string> ListUserFiles(const std::string& vfs_folder);
   // Whether a path is one of those.
   static bool IsUserPath(const std::string& vfs_path);
 

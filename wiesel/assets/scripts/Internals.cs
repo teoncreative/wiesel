@@ -1283,6 +1283,12 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Files_WriteText(string virtualPath, string text);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern byte[] Files_ReadBytes(string path);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Files_WriteBytes(string path, byte[] bytes);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string[] Files_List(string folder);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Files_Delete(string virtualPath);
 
         // TextAsset

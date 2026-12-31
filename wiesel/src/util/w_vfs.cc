@@ -656,6 +656,16 @@ bool VirtualFileSystem::DeleteUserFile(const std::string& vfs_path) {
   return std::filesystem::remove(*physical, ec) && !ec;
 }
 
+std::vector<std::string> VirtualFileSystem::ListUserFiles(
+    const std::string& vfs_folder) {
+  if (NormalizePath(vfs_folder) != kUserMount && !IsUserPath(vfs_folder)) {
+    LOG_WARN("Not listed, a game can only look under {}: {}", kUserMount,
+             vfs_folder);
+    return {};
+  }
+  return ListFiles(vfs_folder);
+}
+
 void VirtualFileSystem::RegisterVirtualEntry(const std::string& vfs_path) {
   virtual_entries_.insert(NormalizePath(vfs_path));
 }

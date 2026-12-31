@@ -48,6 +48,32 @@ namespace WieselEngine
         }
 
         /// <summary>
+        /// The bytes of the file, or null when it does not exist.
+        /// </summary>
+        public static byte[] ReadBytes(string virtualPath)
+        {
+            return Internals.Files_ReadBytes(virtualPath);
+        }
+
+        /// <summary>
+        /// Writes bytes the way <see cref="WriteText"/> writes text.
+        /// </summary>
+        public static bool WriteBytes(string virtualPath, byte[] bytes)
+        {
+            return Internals.Files_WriteBytes(virtualPath, bytes);
+        }
+
+        /// <summary>
+        /// The files in a folder under <c>user://</c> by name, each with its
+        /// whole path, which the other calls take. Files in folders below it
+        /// are not among them. Empty when there is no such folder.
+        /// </summary>
+        public static string[] List(string virtualFolder)
+        {
+            return Internals.Files_List(virtualFolder);
+        }
+
+        /// <summary>
         /// Deletes a file under <c>user://</c>. False when there was none.
         /// </summary>
         public static bool Delete(string virtualPath)
