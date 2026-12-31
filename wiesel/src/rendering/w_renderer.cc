@@ -4275,7 +4275,9 @@ void Renderer::SetCameraData(std::shared_ptr<CameraData> camera_data) {
     camera_uniform_data_.cascade_splits[i] =
         camera_data->shadow_map_cascades[i].SplitDepth;
   }
-  camera_uniform_data_.time = Time::GetTime();
+  // Starts over every four hours, where a float still knows milliseconds.
+  camera_uniform_data_.time = static_cast<float>(
+      std::fmod(Engine::app().GetWorldTime(), 4.0 * 3600.0));
   camera_uniform_data_.enable_ssao = options_.ssao_enabled;
   camera_uniform_data_.debug_cascades = options_.debug_cascades;
 

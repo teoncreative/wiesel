@@ -43,7 +43,7 @@ class FogFeature : public RenderFeature {
   std::shared_ptr<Pipeline> blur_pipelines_[2];
   std::shared_ptr<Pipeline> apply_pipeline_;
   glm::vec3 drift_ = glm::vec3(0.0f);
-  float last_time_ = 0.0f;
+  double last_time_ = 0.0;
 };
 
 }  // namespace wiesel

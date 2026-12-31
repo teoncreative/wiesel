@@ -64,9 +64,16 @@ class Application {
 
   void SetIdleTimeout(float_t seconds) { idle_timeout_ = seconds; }
 
-  void SetTimeScale(float_t time_scale) { time_scale_ = time_scale; }
+  // 0 lets the world stand still. The UI goes on.
+  void SetTimeScale(float_t time_scale) {
+    time_scale_ = std::max(time_scale, 0.0f);
+  }
 
   WIESEL_GETTER_FN float_t GetTimeScale() const { return time_scale_; }
+
+  // Seconds that passed in the world, at its time scale. The clock of whatever
+  // moves by itself in it, such as shaders.
+  WIESEL_GETTER_FN double GetWorldTime() const { return world_time_; }
 
   WIESEL_GETTER_FN const WindowSize& GetWindowSize();
 
@@ -110,6 +117,7 @@ class Application {
   bool is_idle_ = false;
   bool had_input_this_frame_ = false;
   float_t time_scale_ = 1.0f;
+  double world_time_ = 0.0;
 };
 
 }  // namespace wiesel

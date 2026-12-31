@@ -63,6 +63,10 @@ bool FindGround(Scene& scene, entt::entity entity, const glm::vec3& position,
 
 void CharacterControllerSystem::Update(Scene& scene, float delta_time) {
   PROFILE_ZONE_SCOPED_N("CharacterControllerSystem::Update");
+  // Physics makes no step then, and what is added to a body would pile up.
+  if (delta_time <= 0.0f) {
+    return;
+  }
   entt::registry& registry = scene.GetRegistry();
 
   for (entt::entity entity :

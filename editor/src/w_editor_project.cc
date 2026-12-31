@@ -297,6 +297,7 @@ void EditorLayer::StopPlayingAndRestore() {
   Engine::network().Disconnect();
   Engine::network().StopServer();
   Engine::matchmaking().Disconnect();
+  app_.SetTimeScale(1.0f);
   Engine::window()->SetCursorMode(CursorModeNormal);
   Engine::window()->SetCursorCaptureSource(CursorCaptureSource::None);
   RestoreSnapshot();

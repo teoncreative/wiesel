@@ -268,3 +268,32 @@ WIESEL_TEST(UprightSpringRateIsIndependentOfMassInFreeFall) {
   EXPECT_GT(light, 0.9f);
   EXPECT_NEAR(light, heavy, 0.02f);
 }
+
+// Physics makes no step at a time scale of 0, so whatever the controller added
+// to a body in the meantime would hit it all at once afterwards.
+WIESEL_TEST(CharacterGoesOnAfterAPauseAsIfThereWasNone) {
+  auto rotation_after = [](int paused_frames) {
+    Scene scene;
+    SetUpScene(scene);
+    Entity character = MakeCharacter(scene, {0.0f, 20.0f, 0.0f});
+    character.GetComponent<TransformComponent>().SetRotation(
+        {0.0f, 0.0f, 20.0f});
+    character.GetComponent<CharacterControllerComponent>().upright_stiffness =
+        50.0f;
+    scene.GetPhysicsWorld().EnsureBodiesExist();
+
+    CharacterControllerSystem system;
+    Frame(scene, system, 5);
+    for (int i = 0; i < paused_frames; i++) {
+      system.Update(scene, 0.0f);
+      scene.GetPhysicsWorld().Update(0.0f);
+    }
+    Frame(scene, system, 5);
+    return character.GetComponent<TransformComponent>().GetRotation();
+  };
+
+  const glm::vec3 straight = rotation_after(0);
+  const glm::vec3 paused = rotation_after(100);
+  EXPECT_NEAR(paused.z, straight.z, 0.001f);
+  EXPECT_NEAR(paused.x, straight.x, 0.001f);
+}

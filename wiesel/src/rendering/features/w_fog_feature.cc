@@ -13,6 +13,8 @@
 #include "rendering/w_pipeline.h"
 #include "rendering/w_renderer.h"
 #include "scene/w_scene.h"
+#include "w_application.h"
+#include "w_engine.h"
 
 namespace wiesel {
 
@@ -79,8 +81,8 @@ void FogFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
   PROFILE_ZONE_SCOPED_N("FogFeature::AddPasses");
   const SceneFog& fog = ctx.scenes.primary().GetFog();
   // Another camera in the same frame finds no time has passed.
-  const float now = Time::GetTime();
-  drift_ = AdvanceFogDrift(drift_, fog, now - last_time_);
+  const double now = Engine::app().GetWorldTime();
+  drift_ = AdvanceFogDrift(drift_, fog, static_cast<float>(now - last_time_));
   last_time_ = now;
 
   auto renderer = renderer_;

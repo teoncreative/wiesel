@@ -255,6 +255,7 @@ void Application::Run() {
     Engine::replication_manager().Update(delta_time_);
 
     float_t scaled_delta = delta_time_ * time_scale_;
+    world_time_ += scaled_delta;
     {
       ProfileScope zone("Update");
       for (const auto& layer : layers_) {
