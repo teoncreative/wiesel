@@ -142,6 +142,7 @@ class EditorLayer : public Layer {
   void ResetForProjectSwitch();
   void RenderStartupDialog();
   void UpdateWindowTitle();
+  void ShowDiscordStatus(const std::string& details, const std::string& state);
   void AutoSave();
   void ScanProjectAssets();
   // In the settings of the editor, on by default.
@@ -216,6 +217,10 @@ class EditorLayer : public Layer {
   bool panel_console_ = true;
   bool panel_stats_ = true;
   ProfilerView profiler_view_;
+  // For the clock in Discord, in seconds since 1970.
+  int64_t started_at_ = std::chrono::duration_cast<std::chrono::seconds>(
+                            std::chrono::system_clock::now().time_since_epoch())
+                            .count();
   bool panel_scene_view_ = true;
   bool panel_game_view_ = true;
   bool panel_lsp_debug_ = false;

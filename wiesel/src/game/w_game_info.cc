@@ -377,6 +377,7 @@ std::unique_ptr<GameInfo> GameInfo::Load(const std::filesystem::path& path) {
   if (auto it = j.find("matchmaking"); it != j.end() && it->is_object()) {
     info->matchmaking = MatchmakingSettings{.rules = *it};
   }
+  info->discord_application_id = j.value("discord_application_id", "");
   if (auto it = j.find("developer_tools"); it != j.end() && it->is_object()) {
     info->developer_tools = {.console = it->value("console", false),
                              .profiler = it->value("profiler", false)};
@@ -400,6 +401,9 @@ bool GameInfo::Save(const std::filesystem::path& path) const {
   SerializeInputSettings(j, input);
   if (matchmaking) {
     j["matchmaking"] = matchmaking->rules;
+  }
+  if (!discord_application_id.empty()) {
+    j["discord_application_id"] = discord_application_id;
   }
   if (developer_tools.console || developer_tools.profiler) {
     j["developer_tools"] = {{"console", developer_tools.console},

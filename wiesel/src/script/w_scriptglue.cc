@@ -11,6 +11,7 @@
 #include "script/w_scriptglue.h"
 #include "script/mono/w_mono_util.h"
 #include "util/w_build_info.h"
+#include "util/w_discord_rpc.h"
 #include "util/w_logger.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
@@ -608,6 +609,31 @@ MonoString* Internals_Application_GetEngineCommit() {
   return mono_string_new_len(Engine::script_manager().app_domain(),
                              kBuildInfo.commit.data(),
                              static_cast<uint32_t>(kBuildInfo.commit.size()));
+}
+
+// --- Discord bindings ---
+
+void Internals_Discord_Show(MonoString* details, MonoString* state,
+                            MonoString* large_image, MonoString* large_text,
+                            MonoString* small_image, MonoString* small_text,
+                            int64_t since, int players, int most) {
+  if (Engine::discord_rpc().BelongsToGame()) {
+    Engine::discord_rpc().Show({.details = ReadString(details),
+                                .state = ReadString(state),
+                                .large_image = ReadString(large_image),
+                                .large_text = ReadString(large_text),
+                                .small_image = ReadString(small_image),
+                                .small_text = ReadString(small_text),
+                                .since = since,
+                                .players = players,
+                                .most_players = most});
+  }
+}
+
+void Internals_Discord_Clear() {
+  if (Engine::discord_rpc().BelongsToGame()) {
+    Engine::discord_rpc().Clear();
+  }
 }
 
 // --- Developer tools bindings ---
@@ -5079,6 +5105,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_Rumble);
   WIESEL_ADD_INTERNAL_CALL(Application_GetGameCommit);
   WIESEL_ADD_INTERNAL_CALL(Application_GetEngineCommit);
+  WIESEL_ADD_INTERNAL_CALL(Discord_Show);
+  WIESEL_ADD_INTERNAL_CALL(Discord_Clear);
   WIESEL_ADD_INTERNAL_CALL(DeveloperTools_GetConsoleAllowed);
   WIESEL_ADD_INTERNAL_CALL(DeveloperTools_SetConsoleAllowed);
   WIESEL_ADD_INTERNAL_CALL(DeveloperTools_GetProfilerAllowed);

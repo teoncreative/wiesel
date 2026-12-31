@@ -334,6 +334,9 @@ inline VkSampleCountFlagBits ToVkSampleCountFlagBits(SamplingMode mode) {
   }
 }
 
+// The start of a text that fits into max_bytes and ends with a whole letter.
+std::string TruncateUtf8(std::string_view text, size_t max_bytes);
+
 std::vector<char> ReadVirtualFile(const std::string& virtual_path);
 std::vector<uint32_t> ReadVirtualFileUint32(const std::string& virtual_path);
 

@@ -14,9 +14,11 @@
 // linked into it either.
 
 #include "game/w_game_application.h"
+#include "game/w_game_info.h"
 #include "layer/w_layerdevtools.h"
 #include "layer/w_layerscene.h"
 #include "util/w_command.h"
+#include "util/w_discord_rpc.h"
 #include "w_engine.h"
 
 #ifdef WIESEL_DEV_TOOLS
@@ -74,6 +76,12 @@ class RuntimeApplication : public GameApplication {
       Close(loaded && Export() ? 0 : 1);
     }
 #endif
+    // Tests, bakes and exports are nothing to show around.
+    if (loaded && !props.headless && !props.bake && props.export_path.empty()) {
+      Engine::discord_rpc().Connect(
+          Engine::game_info()->discord_application_id,
+          DiscordRPC::Owner::kGame);
+    }
   }
 
 #ifdef WIESEL_DEV_TOOLS

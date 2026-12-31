@@ -37,9 +37,7 @@ class UserConfig;
 class InputManager;
 struct DeveloperToolsSettings;
 struct GameInfo;
-#ifdef WIESEL_DISCORD_RPC
 class DiscordRPC;
-#endif
 
 struct EngineProperties {
   bool editor_enabled = false;
@@ -208,9 +206,7 @@ class Engine {
 
   static void InitGameConfig(const std::string& game_name);
 
-#ifdef WIESEL_DISCORD_RPC
   WIESEL_GETTER_FN static DiscordRPC& discord_rpc() { return *discord_rpc_; }
-#endif
   WIESEL_GETTER_FN static const EngineProperties& properties() {
     return properties_;
   }
@@ -260,9 +256,7 @@ class Engine {
   static std::shared_ptr<GameInfo> game_info_;
   static std::unique_ptr<UserConfig> game_config_;
   static Application* application_;
-#ifdef WIESEL_DISCORD_RPC
   static std::unique_ptr<DiscordRPC> discord_rpc_;
-#endif
 };
 
 Application* CreateApp();

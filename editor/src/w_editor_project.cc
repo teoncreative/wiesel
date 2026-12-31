@@ -20,7 +20,6 @@
 #include "scene/w_scene_serializer.h"
 #include "script/w_scriptmanager.h"
 #include "util/w_dialogs.h"
-#include "util/w_discord_rpc.h"
 #include <urkern/platform.h>
 #include "networking/w_matchmaking_manager.h"
 #include "w_engine.h"
@@ -448,10 +447,7 @@ void EditorLayer::LoadProjectFromPath(const std::filesystem::path& path) {
 
   RecentProjects::Add(fs::absolute(path).string());
   UpdateWindowTitle();
-#ifdef WIESEL_DISCORD_RPC
-  Engine::discord_rpc().SetPresence("Working on " + project->GetSettings().name,
-                                    "Editing", "wiesel_logo", "Wiesel Engine");
-#endif
+  ShowDiscordStatus("Working on " + project->GetSettings().name, "Editing");
   DCON_LOG_INFO("Opened project: {}", project->GetSettings().name);
 }
 

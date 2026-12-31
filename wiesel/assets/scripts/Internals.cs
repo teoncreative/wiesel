@@ -1152,6 +1152,13 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern string Application_GetEngineCommit();
 
+        // Discord
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Discord_Show(string details, string state, string largeImage, string largeText,
+            string smallImage, string smallText, long since, int players, int most);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Discord_Clear();
+
         // Developer tools
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool DeveloperTools_GetConsoleAllowed();

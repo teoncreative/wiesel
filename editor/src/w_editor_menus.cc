@@ -274,6 +274,22 @@ void EditorLayer::RenderProjectSettingsPopup() {
         changed = true;
       }
 
+      {
+        char id_buf[32];
+        strncpy(id_buf, game_info.discord_application_id.c_str(),
+                sizeof(id_buf) - 1);
+        id_buf[sizeof(id_buf) - 1] = '\0';
+        if (ImGui::InputText(PrefixLabel("Discord Application ID").c_str(),
+                             id_buf, sizeof(id_buf),
+                             ImGuiInputTextFlags_CharsDecimal)) {
+          game_info.discord_application_id = id_buf;
+          changed = true;
+        }
+        ImGui::SetItemTooltip(
+            "From discord.com/developers. Scripts can then show a status with "
+            "Discord.Show. Empty is no status.");
+      }
+
       ImGui::SeparatorText("Allowed in the Exported Game");
       changed |= ImGui::Checkbox(PrefixLabel("Developer Console").c_str(),
                                  &game_info.developer_tools.console);

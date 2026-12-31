@@ -550,11 +550,9 @@ void EditorLayer::OnAttach() {
   // Cap FPS until a project is loaded
   app_.SetMaxFPS(60.0f);
 
-#ifdef WIESEL_DISCORD_RPC
-  Engine::discord_rpc().Initialize("1483104533247688866");
-  Engine::discord_rpc().SetPresence("Wiesel Editor", "Idle", "wiesel_logo",
-                                    "Wiesel Engine");
-#endif
+  Engine::discord_rpc().Connect("1483104533247688866",
+                                DiscordRPC::Owner::kEditor);
+  ShowDiscordStatus("Wiesel Editor", "Idle");
 
   // Initialize editor free camera
   editor_camera_transform_.SetPosition(glm::vec3(0.0f, 5.0f, -10.0f));
@@ -653,6 +651,15 @@ void EditorLayer::OnAttach() {
   RegisterPaletteCommands();
 }
 
+void EditorLayer::ShowDiscordStatus(const std::string& details,
+                                    const std::string& state) {
+  Engine::discord_rpc().Show({.details = details,
+                              .state = state,
+                              .large_image = "wiesel_logo",
+                              .large_text = "Wiesel Engine",
+                              .since = started_at_});
+}
+
 void EditorLayer::OnDetach() {
   ImNodes::DestroyContext();
   LOG_DEBUG("OnDetach");
@@ -728,10 +735,6 @@ void EditorLayer::OnUpdate(float_t delta_time) {
 
   // Process deferred scene switches (safe point between frames)
   ProcessDeferredActions();
-
-#ifdef WIESEL_DISCORD_RPC
-  Engine::discord_rpc().RunCallbacks();
-#endif
 
   // Only let scripts read input when the Game panel is focused during play
   Engine::input().SetEnabled(editor_state_ == EditorState::Playing &&

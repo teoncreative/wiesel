@@ -87,9 +87,7 @@ AssetHandle Engine::primitive_sphere_;
 AssetHandle Engine::primitive_plane_;
 AssetHandle Engine::primitive_cylinder_;
 AssetHandle Engine::primitive_capsule_;
-#ifdef WIESEL_DISCORD_RPC
 std::unique_ptr<DiscordRPC> Engine::discord_rpc_;
-#endif
 
 void Engine::InitEngine(const EngineProperties& props) {
   properties_ = props;
@@ -155,9 +153,7 @@ void Engine::InitEngine(const EngineProperties& props) {
   if (!properties_.user_data_path.empty()) {
     CrashHandler::Install(properties_.user_data_path / "crashes");
   }
-#ifdef WIESEL_DISCORD_RPC
   discord_rpc_ = std::make_unique<DiscordRPC>();
-#endif
 }
 
 void Engine::InitWindow(const WindowProperties&& props) {
@@ -312,9 +308,7 @@ void Engine::CleanupEngine() {
 
   // Shut down thread pool first (waits for pending tasks)
   thread_pool_ = nullptr;
-#ifdef WIESEL_DISCORD_RPC
   discord_rpc_ = nullptr;
-#endif
   replication_manager_ = nullptr;
   network_scene_manager_ = nullptr;
   // before the network manager shuts znet down

@@ -25,6 +25,7 @@
 #include "scene/w_scene_manager.h"
 #include "script/w_scriptmanager.h"
 #include "systems/w_particle_system.h"
+#include "util/w_discord_rpc.h"
 #include "w_engine.h"
 
 namespace wiesel {
@@ -239,6 +240,9 @@ void Application::Run() {
         MatchmakingUpdateEvent event(update);
         Engine::BroadcastEvent(event);
       });
+      if (!headless) {
+        Engine::discord_rpc().Update();
+      }
     }
     if (!headless) {
       // Cursor state is a window concept.

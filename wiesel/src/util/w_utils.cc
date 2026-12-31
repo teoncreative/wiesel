@@ -48,6 +48,18 @@ std::string GetNameFromVulkanResult(VkResult error_code) {
   }
 }
 
+std::string TruncateUtf8(std::string_view text, size_t max_bytes) {
+  if (text.size() > max_bytes) {
+    // Bytes after the first one of a letter start with the bits 10.
+    while (max_bytes > 0 &&
+           (static_cast<unsigned char>(text[max_bytes]) & 0xC0) == 0x80) {
+      max_bytes--;
+    }
+    text = text.substr(0, max_bytes);
+  }
+  return std::string(text);
+}
+
 std::vector<char> ReadVirtualFile(const std::string& virtual_path) {
   VfsFile file = Engine::vfs()->Open(virtual_path);
   return file.AsChars();

@@ -110,6 +110,7 @@ struct GameInfo {
   RenderOptionsSerialized render_options;
   InputSettings input;
   std::optional<MatchmakingSettings> matchmaking;  // online games only
+  std::string discord_application_id;      // empty = no status in Discord
   DeveloperToolsSettings developer_tools;  // for whoever plays it exported
   std::vector<std::string> search_paths;   // ordered pak search directories
   std::string commit;  // of the project, only in an exported game
