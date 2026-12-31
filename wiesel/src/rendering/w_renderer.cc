@@ -13,7 +13,6 @@
 #include "asset/w_asset_properties.h"
 #include "asset/w_image_file.h"
 #include "rendering/features/w_billboard_feature.h"
-#include "rendering/features/w_canvas_feature.h"
 #include "rendering/features/w_debug_collider_feature.h"
 #include "rendering/w_acceleration_structure.h"
 #include "rendering/w_mesh_instance_batcher.h"
@@ -22,6 +21,7 @@
 #include "rendering/w_perf_marker.h"
 #include "rendering/w_sampler.h"
 #include "rendering/w_transient_resource_pool.h"
+#include "rendering/w_ui_document_renderer.h"
 #include "rendering/w_texture_image.h"
 #include "util/w_spirv.h"
 #include "w_engine.h"
@@ -2168,6 +2168,17 @@ void Renderer::CreateDescriptorLayouts() {
     RegisterDescriptorLayout("SpriteDraw", std::move(layout));
   }
 
+  // One element of a canvas, see CanvasElementUniformData
+  {
+    auto layout = std::make_shared<DescriptorSetLayout>();
+    layout->AddBinding(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                       VK_SHADER_STAGE_VERTEX_BIT);
+    layout->AddBinding(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                       VK_SHADER_STAGE_FRAGMENT_BIT);
+    layout->Bake();
+    RegisterDescriptorLayout("CanvasElement", std::move(layout));
+  }
+
   // 2-sampler layout for bloom composite and motion blur
   {
     auto layout = std::make_shared<DescriptorSetLayout>();
@@ -2490,11 +2501,11 @@ void Renderer::TransitionImageLayout(VkCommandBuffer command_buffer,
       barrier.srcAccessMask = VK_ACCESS_2_SHADER_READ_BIT;
       break;
     case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
-      barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+      barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
       barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
       break;
     case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
-      barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+      barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
       barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
       break;
     case VK_IMAGE_LAYOUT_GENERAL:
@@ -2537,11 +2548,11 @@ void Renderer::TransitionImageLayout(VkCommandBuffer command_buffer,
       barrier.dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT;
       break;
     case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
-      barrier.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+      barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
       barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
       break;
     case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
-      barrier.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+      barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
       barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
       break;
     case VK_IMAGE_LAYOUT_GENERAL:
@@ -2564,6 +2575,17 @@ void Renderer::TransitionImageLayout(VkCommandBuffer command_buffer,
   dep.imageMemoryBarrierCount = 1;
   dep.pImageMemoryBarriers = &barrier;
   vkCmdPipelineBarrier2(command_buffer, &dep);
+}
+
+void Renderer::MakeReadable(AttachmentTexture& texture) {
+  if (texture.images_.empty() ||
+      texture.current_layout_ == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+    return;
+  }
+  TransitionImageLayout(GetCommandBuffer().handle_, texture.images_[0],
+                        texture.format_, texture.current_layout_,
+                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1, 0, 1);
+  texture.current_layout_ = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 }
 
 void Renderer::CreateCommandPools() {
@@ -2854,7 +2876,7 @@ void Renderer::GenerateMipmaps(VkCommandBuffer cmd, VkImage image,
     barrier.subresourceRange.baseMipLevel = i - 1;
     barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-    barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+    barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
     barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
     barrier.dstStageMask = VK_PIPELINE_STAGE_2_BLIT_BIT;
     barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
@@ -2899,7 +2921,7 @@ void Renderer::GenerateMipmaps(VkCommandBuffer cmd, VkImage image,
   barrier.subresourceRange.baseMipLevel = mip_levels - 1;
   barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
   barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-  barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+  barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
   barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
   barrier.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
                          VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
@@ -3110,11 +3132,16 @@ void Renderer::SetViewport(VkExtent2D extent, VkCommandBuffer cmd) {
 }
 
 void Renderer::SetViewport(glm::vec2 extent, VkCommandBuffer cmd) {
+  SetViewport({0.0f, 0.0f}, extent, cmd);
+}
+
+void Renderer::SetViewport(glm::vec2 position, glm::vec2 extent,
+                           VkCommandBuffer cmd) {
   PROFILE_ZONE_SCOPED();
   VkCommandBuffer cb = ResolveCmd(cmd);
   VkViewport viewport{};
-  viewport.x = 0.0f;
-  viewport.y = 0.0f;
+  viewport.x = position.x;
+  viewport.y = position.y;
   viewport.width = extent.x;
   viewport.height = extent.y;
   viewport.minDepth = 0.0f;
@@ -3122,9 +3149,10 @@ void Renderer::SetViewport(glm::vec2 extent, VkCommandBuffer cmd) {
   vkCmdSetViewport(cb, 0, 1, &viewport);
 
   VkRect2D scissor{};
-  scissor.offset = {0, 0};
-  scissor.extent.width = extent.x;
-  scissor.extent.height = extent.y;
+  scissor.offset.x = static_cast<int32_t>(position.x);
+  scissor.offset.y = static_cast<int32_t>(position.y);
+  scissor.extent.width = static_cast<uint32_t>(extent.x);
+  scissor.extent.height = static_cast<uint32_t>(extent.y);
   vkCmdSetScissor(cb, 0, 1, &scissor);
 }
 
@@ -3251,18 +3279,6 @@ bool Renderer::BeginPresent() {
   }*/
 
   VkCommandBuffer cmd = command_buffers_[current_frame_]->handle_;
-
-  if (camera_) {
-    auto final_image = GetFinalOutputImage();
-    if (final_image &&
-        final_image->current_layout_ !=
-            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
-      TransitionImageLayout(cmd, final_image->images_[0], final_image->format_,
-                            final_image->current_layout_,
-                            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1, 0, 1);
-      final_image->current_layout_ = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    }
-  }
 
   const bool msaa = options_.msaa_mode > SamplingMode::DISABLED;
 
@@ -3469,13 +3485,40 @@ void Renderer::EndPresent() {
   camera_ = nullptr;
 }
 
-void Renderer::RecordBufferWrite(VkCommandBuffer cmd, VkBuffer buffer,
-                                 const void* data, VkDeviceSize size) {
+void Renderer::RecordBufferWrites(VkCommandBuffer cmd,
+                                  VkPipelineStageFlags2 readers,
+                                  VkAccessFlags2 access,
+                                  std::initializer_list<BufferWrite> writes) {
+  // vkCmdUpdateBuffer counts as a clear and not as a copy.
+  constexpr VkPipelineStageFlags2 kWriteStage = VK_PIPELINE_STAGE_2_CLEAR_BIT;
   constexpr VkDeviceSize kMaxPiece = 65536;
-  for (VkDeviceSize at = 0; at < size; at += kMaxPiece) {
-    vkCmdUpdateBuffer(cmd, buffer, at, std::min(size - at, kMaxPiece),
-                      static_cast<const std::byte*>(data) + at);
+  VkMemoryBarrier2 barrier{};
+  barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
+  VkDependencyInfo dependency{};
+  dependency.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+  dependency.memoryBarrierCount = 1;
+  dependency.pMemoryBarriers = &barrier;
+
+  // Also after the last write, which nobody may have read.
+  barrier.srcStageMask = readers | kWriteStage;
+  barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+  barrier.dstStageMask = kWriteStage;
+  barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+  vkCmdPipelineBarrier2(cmd, &dependency);
+
+  for (const BufferWrite& write : writes) {
+    for (VkDeviceSize at = 0; at < write.size; at += kMaxPiece) {
+      vkCmdUpdateBuffer(cmd, write.buffer, at,
+                        std::min(write.size - at, kMaxPiece),
+                        static_cast<const std::byte*>(write.data) + at);
+    }
   }
+
+  barrier.srcStageMask = kWriteStage;
+  barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+  barrier.dstStageMask = readers;
+  barrier.dstAccessMask = access;
+  vkCmdPipelineBarrier2(cmd, &dependency);
 }
 
 void Renderer::UpdateUniformData() {
@@ -3487,45 +3530,21 @@ void Renderer::UpdateUniformData() {
   lights_uniform_data_.cluster_start = light_clusters_.start();
   lights_uniform_data_.cluster_scale = light_clusters_.scale();
 
-  constexpr VkPipelineStageFlags2 kShaders =
+  RecordBufferWrites(
+      command_buffers_[current_frame_]->handle_,
       VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT |
-      VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
-  VkMemoryBarrier2 barrier{};
-  barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
-  VkDependencyInfo dep{};
-  dep.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-  dep.memoryBarrierCount = 1;
-  dep.pMemoryBarriers = &barrier;
-
-  // A camera drawn before this one still reads the same buffers.
-  VkCommandBuffer cmd = command_buffers_[current_frame_]->handle_;
-  barrier.srcStageMask = kShaders;
-  barrier.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
-  vkCmdPipelineBarrier2(cmd, &dep);
-
-  // Recorded in the command buffer, so that it is safe with multiple frames
-  // in flight.
-  RecordBufferWrite(cmd, lights_uniform_buffer_->buffer_handle_,
-                    &lights_uniform_data_, sizeof(lights_uniform_data_));
-  RecordBufferWrite(cmd, point_light_buffer_->buffer_handle_,
-                    point_lights_.data(),
-                    point_lights_.size() * sizeof(LightPoint));
-  RecordBufferWrite(cmd, light_cluster_buffer_->buffer_handle_,
-                    light_clusters_.words().data(),
-                    light_clusters_.words().size() * sizeof(uint32_t));
-  RecordBufferWrite(cmd, camera_uniform_buffer_->buffer_handle_,
-                    &camera_uniform_data_, sizeof(camera_uniform_data_));
-  RecordBufferWrite(cmd, shadow_camera_uniform_buffer_->buffer_handle_,
-                    &shadow_camera_uniform_data_,
-                    sizeof(shadow_camera_uniform_data_));
-
-  // The writes must be visible before shaders read the buffers.
-  barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
-  barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-  barrier.dstStageMask = kShaders;
-  barrier.dstAccessMask =
-      VK_ACCESS_2_UNIFORM_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
-  vkCmdPipelineBarrier2(cmd, &dep);
+          VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+      VK_ACCESS_2_UNIFORM_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT,
+      {{lights_uniform_buffer_->buffer_handle_, &lights_uniform_data_,
+        sizeof(lights_uniform_data_)},
+       {point_light_buffer_->buffer_handle_, point_lights_.data(),
+        point_lights_.size() * sizeof(LightPoint)},
+       {light_cluster_buffer_->buffer_handle_, light_clusters_.words().data(),
+        light_clusters_.words().size() * sizeof(uint32_t)},
+       {camera_uniform_buffer_->buffer_handle_, &camera_uniform_data_,
+        sizeof(camera_uniform_data_)},
+       {shadow_camera_uniform_buffer_->buffer_handle_,
+        &shadow_camera_uniform_data_, sizeof(shadow_camera_uniform_data_)}});
 }
 
 // Templated helpers for MeshRendererComponent and SkinnedMeshRendererComponent
@@ -4160,19 +4179,13 @@ void Renderer::DrawTexturedRect(glm::vec2 position, glm::vec2 size,
   }
 }
 
-void Renderer::DrawCanvasDescriptor(
-    glm::vec2 position, glm::vec2 size,
-    std::shared_ptr<DescriptorSet> descriptor,
-    std::shared_ptr<DescriptorSetLayout> /*layout*/, uint32_t entity_id) {
-  if (!descriptor) {
-    return;
-  }
-
-  VkDescriptorSet sets[] = {descriptor->descriptor_set_};
-  vkCmdBindDescriptorSets(command_buffers_[current_frame_]->handle_,
-                          VK_PIPELINE_BIND_POINT_GRAPHICS,
-                          bound_pipeline_->layout_, 0, 1, sets, 0, nullptr);
-  vkCmdDraw(command_buffers_[current_frame_]->handle_, 6, 1, 0, 0);
+void Renderer::DrawCanvasElement(const std::shared_ptr<DescriptorSet>& element,
+                                 VkCommandBuffer cmd) {
+  VkCommandBuffer cb = ResolveCmd(cmd);
+  vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                          bound_pipeline_->layout_, 0, 1,
+                          &element->descriptor_set_, 0, nullptr);
+  vkCmdDraw(cb, 6, 1, 0, 0);
   stats_.draw_calls++;
 }
 
@@ -4251,17 +4264,16 @@ void Renderer::SetCameraData(std::shared_ptr<CameraData> camera_data) {
   camera_uniform_data_.prev_view_projection =
       camera_data->prev_view_projection;
 
-  // TAA jitter
+  // TAA jitter. Counted per camera, or each of several would only ever see
+  // some of the positions.
   if (options_.aa_mode == AntiAliasingMode::TAA) {
-    int idx = static_cast<int>((taa_frame_index_ % 16) + 1);
+    int idx = static_cast<int>((camera_data->taa_frame_count % 16) + 1);
     float jitter_x = Halton(idx, 2) - 0.5f;
     float jitter_y = Halton(idx, 3) - 0.5f;
     camera_uniform_data_.projection[2][0] += jitter_x * 2.0f / viewport_size_.x;
     camera_uniform_data_.projection[2][1] += jitter_y * 2.0f / viewport_size_.y;
     camera_uniform_data_.taa_jitter_offset =
         glm::vec2(jitter_x / viewport_size_.x, jitter_y / viewport_size_.y);
-
-    taa_frame_index_++;
   } else {
     camera_uniform_data_.taa_jitter_offset = glm::vec2(0.0f);
   }
@@ -4269,20 +4281,6 @@ void Renderer::SetCameraData(std::shared_ptr<CameraData> camera_data) {
   camera_uniform_data_.ambient =
       glm::vec4(SrgbToLinear(options_.ambient_color),
                 options_.ambient_intensity);
-}
-
-std::shared_ptr<DescriptorSet> Renderer::GetFinalOutputDescriptor() const {
-  if (!camera_ || !camera_->resource_pool) {
-    return nullptr;
-  }
-  return camera_->resource_pool->GetDescriptor("PipelineOutputDescriptor");
-}
-
-std::shared_ptr<AttachmentTexture> Renderer::GetFinalOutputImage() const {
-  if (!camera_ || !camera_->resource_pool) {
-    return nullptr;
-  }
-  return camera_->resource_pool->GetTexture("PipelineOutput");
 }
 
 std::vector<const char*> Renderer::GetRequiredExtensions() {

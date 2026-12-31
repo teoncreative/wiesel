@@ -613,8 +613,6 @@ void EditorLayer::RenderSceneViewportPanel() {
 }
 
 void EditorLayer::RenderGameViewportPanel() {
-  Renderer* renderer = Engine::renderer().get();
-
   game_panel_hovered_ = false;
   bool& game_view_open = panel_game_view_;
   if (game_view_open) {
@@ -669,37 +667,20 @@ void EditorLayer::RenderGameViewportPanel() {
             kResolutionPresets[resolution_preset_index_].size;
         const ImVec2 avail = ImGui::GetContentRegionAvail();
 
-        // Sync resolution + find first enabled camera in a single pass.
+        // Sync resolution and look for an enabled camera in a single pass.
         bool has_camera = false;
         for (const auto& loaded_scene :
              Engine::scene_manager().GetLoadedScenes()) {
-          if (loaded_scene->GetRenderResolution() != desired_res) {
-            loaded_scene->SetRenderResolution(desired_res);
-          }
+          loaded_scene->SetRenderResolution(desired_res);
           for (auto entity :
                loaded_scene->GetAllEntitiesWith<CameraComponent>()) {
-            auto& cam = loaded_scene->GetComponent<CameraComponent>(entity);
-            if (!cam.enabled) {
-              continue;
-            }
-            has_camera = true;
-            // Free Aspect: camera tracks panel size.
-            if (desired_res.x <= 0) {
-              uint32_t w = static_cast<uint32_t>(avail.x);
-              uint32_t h = static_cast<uint32_t>(avail.y);
-              if (w > 0 && h > 0 &&
-                  (w != static_cast<uint32_t>(cam.viewport_size.x) ||
-                   h != static_cast<uint32_t>(cam.viewport_size.y))) {
-                cam.viewport_size = {w, h};
-                cam.aspect_ratio =
-                    static_cast<float>(w) / static_cast<float>(h);
-                cam.view_changed = true;
-                cam.resource_pipeline_version = 0;
-              }
-            }
-            break;
+            has_camera |=
+                loaded_scene->GetComponent<CameraComponent>(entity).enabled;
           }
         }
+        // Without a resolution the game takes the size of the panel.
+        Engine::scene_manager().FitCameras(
+            glm::floor(glm::vec2(avail.x, avail.y)));
 
         if (!has_camera) {
           const char* text = "No camera in scene";
@@ -709,8 +690,9 @@ void EditorLayer::RenderGameViewportPanel() {
                      ImGui::GetCursorPosY() + (avail.y - textSize.y) * 0.5f));
           ImGui::TextDisabled("%s", text);
         } else {
-          auto final_output_desc = renderer->GetFinalOutputDescriptor();
-          auto final_output_image = renderer->GetFinalOutputImage();
+          auto final_output_desc =
+              Engine::scene_manager().game_picture_descriptor();
+          auto final_output_image = Engine::scene_manager().game_picture();
           if (final_output_desc && final_output_image) {
             ImTextureID game_desc = reinterpret_cast<ImTextureID>(
                 final_output_desc->descriptor_set_);

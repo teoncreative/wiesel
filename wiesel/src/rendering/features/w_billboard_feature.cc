@@ -28,6 +28,17 @@ namespace wiesel {
 constexpr float kBillboardSizeOrtho = 0.05f;
 constexpr float kBillboardSizePerspective = 0.1f;
 
+namespace {
+
+// What it keeps per camera.
+struct BillboardState {
+  GraphInputs drawn;
+  GraphInputs input;
+  GraphInputs output;
+};
+
+}  // namespace
+
 BillboardFeature::BillboardFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   SamplingMode msaa = renderer_->options().msaa_mode;
@@ -259,6 +270,7 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
   PROFILE_ZONE_SCOPED_N("BillboardFeature::AddPasses");
 
   CameraResourcePool* pool = &ctx.resources;
+  auto& state = ctx.resources.State<BillboardState>();
   MultiScene& scenes = ctx.scenes;
   auto renderer = renderer_;
   auto pipeline = pipeline_;
@@ -805,23 +817,15 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(draw_pass, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       draw_pass,
-      [this, pool, billboard_out, billboard_entity_id](RenderGraph& g) {
-        auto color_resolve = g.GetTexture(billboard_out);
-        auto entity_resolve = g.GetTexture(billboard_entity_id);
-
-        if (draw_color_resolve_key_ != color_resolve.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(renderer_->GetDescriptorLayout("Present"));
-          desc->AddCombinedImageSampler(0, color_resolve->image_views_[0],
-                                        renderer_->GetDefaultLinearSampler());
-          desc->Bake();
-          draw_output_desc_ = desc;
-          draw_color_resolve_key_ = color_resolve.get();
-        }
-        draw_entity_id_resolve_key_ = entity_resolve.get();
+      [&state, renderer, pool, billboard_out,
+       billboard_entity_id](RenderGraph& g) {
+        state.drawn.Update(renderer->GetDescriptorLayout("Present"),
+                           renderer->GetDefaultLinearSampler(),
+                           {g.GetTexture(billboard_out)});
         // Publish the resolved entity-id texture so the viewport's
         // click-to-select path can read it via CameraResourcePool.
-        pool->SetTexture("billboard.entity_id_resolve", entity_resolve);
+        pool->SetTexture("billboard.entity_id_resolve",
+                         g.GetTexture(billboard_entity_id));
       });
 
   // Composite pass: draw previous PipelineOutput then billboard overlay
@@ -840,11 +844,11 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
   std::shared_ptr<Pipeline> comp_blend = comp_blend_pipeline_;
   uint32_t comp_pass = graph.AddPass(
       "BillboardComposite",
-      [this, renderer, comp_pipeline, comp_blend](VkCommandBuffer) {
+      [&state, renderer, comp_pipeline, comp_blend](VkCommandBuffer) {
         comp_pipeline->Bind();
-        renderer->DrawFullscreen(comp_pipeline, {comp_input_desc_});
+        renderer->DrawFullscreen(comp_pipeline, {state.input.set()});
         comp_blend->Bind();
-        renderer->DrawFullscreen(comp_blend, {draw_output_desc_});
+        renderer->DrawFullscreen(comp_blend, {state.drawn.set()});
       });
 
   if (pipeline_out.IsValid()) {
@@ -856,37 +860,12 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(comp_pass, {0, 0, 0, 1});
   graph.SetPassResolveFn(
       comp_pass,
-      [this, pool, comp_out, pipeline_out](RenderGraph& g) {
-        auto output = g.GetTexture(comp_out);
-        auto input = pipeline_out.IsValid()
-                         ? g.GetTexture(pipeline_out)
-                         : std::shared_ptr<AttachmentTexture>{};
-        auto linear = renderer_->GetDefaultLinearSampler();
-        auto present_layout = renderer_->GetDescriptorLayout("Present");
-
-        if (comp_output_key_ != output.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, output->image_views_[0], linear);
-          desc->Bake();
-          comp_output_desc_ = desc;
-          comp_output_key_ = output.get();
-        }
-
-        AttachmentTexture* input_key = input ? input.get() : nullptr;
-        if (comp_input_key_ != input_key) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          if (input) {
-            desc->AddCombinedImageSampler(0, input->image_views_[0], linear);
-          }
-          desc->Bake();
-          comp_input_desc_ = desc;
-          comp_input_key_ = input_key;
-        }
-
-        pool->SetTexture("PipelineOutput", output);
-        pool->SetDescriptor("PipelineOutputDescriptor", comp_output_desc_);
+      [&state, renderer, pool, comp_out, pipeline_out](RenderGraph& g) {
+        state.input.Update(renderer->GetDescriptorLayout("Present"),
+                           renderer->GetDefaultLinearSampler(),
+                           {g.GetTexture(pipeline_out)});
+        SetPipelineOutput(*pool, *renderer, state.output,
+                          g.GetTexture(comp_out));
       });
 
   registry.Register("PipelineOutput", comp_out);

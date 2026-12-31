@@ -33,9 +33,6 @@ class FogFeature : public RenderFeature {
   bool IsEnabled(const RenderContext& ctx) const override;
 
  private:
-  // Puts the fog into the buffer the shaders read, when the GPU gets there.
-  void WriteFog(const FogUniformData& data) const;
-
   static inline std::string name_ = "Fog";
   std::shared_ptr<Renderer> renderer_;
   std::shared_ptr<DescriptorSetLayout> layout_;
@@ -45,9 +42,6 @@ class FogFeature : public RenderFeature {
   std::shared_ptr<Pipeline> march_pipelines_[2];
   std::shared_ptr<Pipeline> blur_pipelines_[2];
   std::shared_ptr<Pipeline> apply_pipeline_;
-  GraphInputs blur_inputs_[2];
-  GraphInputs apply_input_;
-  GraphInputs output_;
   glm::vec3 drift_ = glm::vec3(0.0f);
   float last_time_ = 0.0f;
 };

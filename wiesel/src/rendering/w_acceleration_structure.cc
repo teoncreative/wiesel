@@ -639,17 +639,10 @@ void AccelerationStructureManager::BuildTLAS(VkCommandBuffer cmd,
     tlas_instance_capacity_ = static_cast<uint32_t>(instances.size());
   }
 
-  // Recorded, so that neither an earlier frame nor another camera of this one
-  // builds from it.
-  MemoryBarrier(cmd, VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
-                VK_ACCESS_2_SHADER_READ_BIT, VK_PIPELINE_STAGE_2_COPY_BIT,
-                VK_ACCESS_2_TRANSFER_WRITE_BIT);
-  Renderer::RecordBufferWrite(cmd, tlas_instance_buffer_, instances.data(),
-                              instances_size);
-  MemoryBarrier(cmd, VK_PIPELINE_STAGE_2_COPY_BIT,
-                VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
-                VK_ACCESS_2_SHADER_READ_BIT);
+  Renderer::RecordBufferWrites(
+      cmd, VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+      VK_ACCESS_2_SHADER_READ_BIT,
+      {{tlas_instance_buffer_, instances.data(), instances_size}});
 
   VkBufferDeviceAddressInfo instance_addr_info{};
   instance_addr_info.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;

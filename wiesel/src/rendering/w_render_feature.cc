@@ -153,6 +153,7 @@ void CameraResourcePool::Clear() {
   descriptors_.clear();
   image_views_.clear();
   buffers_.clear();
+  states_.clear();
 }
 
 void RenderResourceRegistry::Register(const std::string& name,
@@ -213,20 +214,47 @@ std::shared_ptr<AttachmentTexture> RenderPipeline::GetFinalOutputImage(
   return pool.GetTexture("PipelineOutput");
 }
 
+void GraphInputs::Update(const std::shared_ptr<DescriptorSetLayout>& layout,
+                         std::vector<Input> inputs,
+                         const std::shared_ptr<UniformBuffer>& buffer) {
+  if (set_ && inputs == inputs_) {
+    return;
+  }
+  inputs_ = std::move(inputs);
+  set_ = std::make_shared<DescriptorSet>();
+  set_->SetLayout(layout);
+  for (uint32_t i = 0; i < inputs_.size(); i++) {
+    const Input& input = inputs_[i];
+    if (input.texture) {
+      set_->AddCombinedImageSampler(i, input.texture->image_views_[0],
+                                    input.sampler);
+    }
+  }
+  if (buffer) {
+    set_->AddUniformBuffer(static_cast<uint32_t>(inputs_.size()), buffer);
+  }
+  set_->Bake();
+}
+
 void GraphInputs::Update(
     const std::shared_ptr<DescriptorSetLayout>& layout,
     const std::shared_ptr<Sampler>& sampler,
     std::vector<std::shared_ptr<AttachmentTexture>> textures) {
-  if (set_ && textures == textures_) {
-    return;
+  std::vector<Input> inputs;
+  inputs.reserve(textures.size());
+  for (std::shared_ptr<AttachmentTexture>& texture : textures) {
+    inputs.push_back({std::move(texture), sampler});
   }
-  textures_ = std::move(textures);
-  set_ = std::make_shared<DescriptorSet>();
-  set_->SetLayout(layout);
-  for (uint32_t i = 0; i < textures_.size(); i++) {
-    set_->AddCombinedImageSampler(i, textures_[i]->image_views_[0], sampler);
-  }
-  set_->Bake();
+  Update(layout, std::move(inputs));
+}
+
+void SetPipelineOutput(CameraResourcePool& pool, Renderer& renderer,
+                       GraphInputs& output,
+                       std::shared_ptr<AttachmentTexture> picture) {
+  output.Update(renderer.GetDescriptorLayout("Present"),
+                renderer.GetDefaultLinearSampler(), {picture});
+  pool.SetTexture("PipelineOutput", std::move(picture));
+  pool.SetDescriptor("PipelineOutputDescriptor", output.set());
 }
 
 std::shared_ptr<Pipeline> MakeFullscreenPipeline(

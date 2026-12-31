@@ -662,6 +662,12 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Camera_SetEnabled(ulong scenePtr, ulong entityId, bool v);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Camera_GetView(ulong scenePtr, ulong entityId, out float x, out float y,
+            out float width, out float height);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Camera_SetView(ulong scenePtr, ulong entityId, float x, float y,
+            float width, float height);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern float Camera_GetBgColorR(ulong scenePtr, ulong entityId);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern float Camera_GetBgColorG(ulong scenePtr, ulong entityId);

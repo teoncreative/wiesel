@@ -46,9 +46,6 @@ class ReflectionFeature : public RenderFeature {
   std::shared_ptr<Pipeline> blur_pipelines_[2];
   // Without and with image based lighting.
   std::shared_ptr<Pipeline> apply_pipelines_[2];
-  GraphInputs blur_inputs_[2];
-  GraphInputs apply_input_;
-  GraphInputs output_;
 };
 
 }  // namespace wiesel

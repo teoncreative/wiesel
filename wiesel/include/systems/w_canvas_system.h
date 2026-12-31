@@ -12,13 +12,44 @@
 #pragma once
 
 #include <entt/entt.hpp>
+#include <optional>
+#include "rendering/w_camera.h"
 #include "scene/w_scene.h"
 #include "ui/w_canvas.h"
 
 namespace wiesel {
+
+// Where a canvas is on the screen.
+struct CanvasPlace {
+  ViewArea area;  // in pixels of the game view
+  float scale = 1.0f;  // pixels per unit of the canvas
+
+  // The size of the canvas in its own units, which its children are placed in.
+  glm::vec2 Size() const { return area.size / scale; }
+
+  glm::vec2 ToCanvas(const glm::vec2& pixel) const {
+    return (pixel - area.position) / scale;
+  }
+};
+
 class CanvasSystem {
  public:
+  // Lays out all canvases for a game view of `screen_size` pixels.
   void Update(Scene& scene, glm::vec2 screen_size);
+
+  // The canvas an entity belongs to, null when there is none.
+  static entt::entity FindCanvas(const entt::registry& registry,
+                                 entt::entity entity);
+  // Where a canvas is on a game view of that size: over all of it, or over
+  // what the camera it belongs to shows. None in the world, and none while its
+  // camera is off, when it cannot be seen either.
+  static std::optional<CanvasPlace> FindPlace(const entt::registry& registry,
+                                              entt::entity canvas,
+                                              const glm::vec2& screen_size);
+  // A canvas that fills that area.
+  static CanvasPlace PlaceIn(const entt::registry& registry,
+                             entt::entity canvas, const ViewArea& area);
+
   void OnEvent(Event& event);
 
  private:

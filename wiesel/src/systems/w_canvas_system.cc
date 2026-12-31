@@ -16,6 +16,47 @@
 
 namespace wiesel {
 
+entt::entity CanvasSystem::FindCanvas(const entt::registry& registry,
+                                      entt::entity entity) {
+  while (entity != entt::null && !registry.any_of<CanvasComponent>(entity)) {
+    const auto* tree = registry.try_get<TreeComponent>(entity);
+    entity = tree ? tree->parent : entt::null;
+  }
+  return entity;
+}
+
+CanvasPlace CanvasSystem::PlaceIn(const entt::registry& registry,
+                                  entt::entity canvas, const ViewArea& area) {
+  CanvasPlace place{area};
+  const auto* scaler = registry.try_get<CanvasScalerComponent>(canvas);
+  if (scaler && scaler->scale_mode == ScaleMode::ScaleWithScreenSize) {
+    const glm::vec2 scale = area.size / scaler->reference_resolution;
+    place.scale = glm::mix(scale.x, scale.y, scaler->match_width_or_height);
+  }
+  return place;
+}
+
+std::optional<CanvasPlace> CanvasSystem::FindPlace(
+    const entt::registry& registry, entt::entity canvas,
+    const glm::vec2& screen_size) {
+  const auto* component = registry.try_get<CanvasComponent>(canvas);
+  if (!component || component->render_mode == CanvasRenderMode::WorldSpace) {
+    return std::nullopt;
+  }
+  ViewArea area{{0.0f, 0.0f}, screen_size};
+  if (component->render_mode == CanvasRenderMode::ScreenSpaceCamera) {
+    const auto* camera =
+        registry.valid(component->camera_entity)
+            ? registry.try_get<CameraComponent>(component->camera_entity)
+            : nullptr;
+    if (!camera || !camera->enabled) {
+      return std::nullopt;
+    }
+    area = camera->AreaIn(screen_size);
+  }
+  return PlaceIn(registry, canvas, area);
+}
+
 void CanvasSystem::Update(Scene& scene, glm::vec2 screen_size) {
   PROFILE_ZONE_SCOPED_N("CanvasSystem::Update");
   // Collect canvas roots and sort by sort_order so higher values draw on top
@@ -34,7 +75,7 @@ void CanvasSystem::Update(Scene& scene, glm::vec2 screen_size) {
     Entity entity{handle, &scene};
     auto& canvas = entity.GetComponent<CanvasComponent>();
 
-    // Compute effective screen size based on canvas scaler
+    // The size of the canvas in its own units
     glm::vec2 effective_size = screen_size;
     if (canvas.render_mode == CanvasRenderMode::WorldSpace) {
       // World-space canvases use their own RectTransform size as the layout area,
@@ -51,15 +92,13 @@ void CanvasSystem::Update(Scene& scene, glm::vec2 screen_size) {
           effective_size = rt.size;
         }
       }
-    } else if (entity.HasComponent<CanvasScalerComponent>()) {
-      auto& scaler = entity.GetComponent<CanvasScalerComponent>();
-      if (scaler.scale_mode == ScaleMode::ScaleWithScreenSize) {
-        float scale_w = screen_size.x / scaler.reference_resolution.x;
-        float scale_h = screen_size.y / scaler.reference_resolution.y;
-        float t = scaler.match_width_or_height;
-        float scale_factor = scale_w * (1.0f - t) + scale_h * t;
-        effective_size = screen_size / scale_factor;
-      }
+    } else {
+      // The editor shows it in the scene even while its camera is off.
+      const entt::registry& registry = scene.GetRegistry();
+      effective_size =
+          FindPlace(registry, handle, screen_size)
+              .value_or(PlaceIn(registry, handle, {{0.0f, 0.0f}, screen_size}))
+              .Size();
     }
 
     // Canvas root rect

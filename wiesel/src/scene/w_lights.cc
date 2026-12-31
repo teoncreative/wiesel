@@ -109,9 +109,31 @@ void LightGatherer::AddPoint(const LightPoint& light,
   added.range = ShineRange(added);
 }
 
+void LightGatherer::SortByDistance(std::span<const glm::vec3> views) {
+  // Each distance is worked out once. Fast math may give another last bit when
+  // a comparison works it out again, and a sort that gets two answers to one
+  // question writes past its list. As whole numbers, distances keep their
+  // order, and one that is not a number is only far away.
+  ranks_.clear();
+  for (const LightPoint& light : point_) {
+    float nearest = std::numeric_limits<float>::max();
+    for (const glm::vec3& view : views) {
+      nearest = std::min(nearest, glm::distance2(light.base.position, view));
+    }
+    ranks_.push_back({std::bit_cast<uint32_t>(nearest),
+                      static_cast<uint32_t>(ranks_.size())});
+  }
+  std::ranges::sort(ranks_);
+  sorted_.clear();
+  for (const auto& [distance, index] : ranks_) {
+    sorted_.push_back(point_[index]);
+  }
+  point_.swap(sorted_);
+}
+
 LightsSkipped LightGatherer::Write(LightsUniformData& lights,
                                    std::vector<LightPoint>& points,
-                                   const glm::vec3* focus) {
+                                   std::span<const glm::vec3> views) {
   LightsSkipped skipped;
   std::stable_partition(
       direct_.begin(), direct_.end(),
@@ -122,12 +144,8 @@ LightsSkipped LightGatherer::Write(LightsUniformData& lights,
   }
   // Ray traced shadows have room for the first ones of a long list, so the
   // nearest lead it.
-  if (point_.size() > MAX_LIGHTS && focus) {
-    std::stable_sort(point_.begin(), point_.end(),
-                     [focus](const LightPoint& a, const LightPoint& b) {
-                       return glm::distance2(a.base.position, *focus) <
-                              glm::distance2(b.base.position, *focus);
-                     });
+  if (point_.size() > MAX_LIGHTS && !views.empty()) {
+    SortByDistance(views);
   }
   if (point_.size() > kMaxPointLights) {
     skipped.point = static_cast<uint32_t>(point_.size() - kMaxPointLights);

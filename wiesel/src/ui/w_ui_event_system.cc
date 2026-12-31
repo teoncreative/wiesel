@@ -19,6 +19,7 @@
 #include "math/w_math.h"
 #include "rendering/w_camera.h"
 #include "scene/w_components.h"
+#include "systems/w_canvas_system.h"
 #include "ui/w_canvas.h"
 #include "ui/w_interactable.h"
 #include "ui/w_navigable.h"
@@ -35,25 +36,9 @@ static bool PointInRect(const glm::vec2& point, const glm::vec2& pos,
          point.y <= pos.y + size.y;
 }
 
-static entt::entity FindCanvasRoot(entt::registry& registry,
-                                   entt::entity entity) {
-  entt::entity walk = entity;
-  while (walk != entt::null) {
-    if (registry.any_of<CanvasComponent>(walk)) {
-      return walk;
-    }
-    if (registry.any_of<TreeComponent>(walk)) {
-      walk = registry.get<TreeComponent>(walk).parent;
-    } else {
-      break;
-    }
-  }
-  return entt::null;
-}
-
 // Phase 1+2: Transform viewport mouse to canvas-space coordinates.
-// Works for all render modes: ScreenSpace uses display/render scaling +
-// canvas scaler inverse. WorldSpace uses ray-plane intersection.
+// Works for all render modes: ScreenSpace undoes where the canvas is on the
+// screen. WorldSpace uses ray-plane intersection.
 // Returns {coords, valid}. Invalid means mouse doesn't map to this canvas.
 
 struct CanvasMouseResult {
@@ -68,21 +53,30 @@ static CanvasMouseResult TransformToCanvasSpace(float mouse_x, float mouse_y,
   auto& canvas = registry.get<CanvasComponent>(canvas_entity);
 
   if (canvas.render_mode == CanvasRenderMode::WorldSpace) {
-    // Build camera ray from viewport mouse
-    glm::vec2 display_size = scene.GetViewportDisplaySize();
-    auto renderer = Engine::renderer();
-    auto camera_data = renderer ? renderer->GetCameraData() : nullptr;
-    if (!camera_data || display_size.x <= 0 || display_size.y <= 0) {
+    if (!registry.any_of<TransformComponent>(canvas_entity)) {
       return {};
     }
-    if (!registry.any_of<TransformComponent>(canvas_entity)) {
+    // The ray of the camera whose view the mouse is over
+    // TOCHECK: canvases in the world got no mouse at all before, and this has
+    // not been tried with one.
+    const glm::vec2 mouse(mouse_x, mouse_y);
+    const CameraComponent* camera = nullptr;
+    ViewArea area;
+    for (auto [entity, candidate] : registry.view<CameraComponent>().each()) {
+      const ViewArea candidate_area = candidate.AreaIn(scene.GetDisplaySize());
+      if (candidate.enabled && candidate_area.Contains(mouse)) {
+        camera = &candidate;
+        area = candidate_area;
+        break;
+      }
+    }
+    if (!camera) {
       return {};
     }
 
     math::Ray ray =
-        math::ViewPointToRay(glm::inverse(camera_data->view_matrix),
-                             glm::inverse(camera_data->projection),
-                             glm::vec2(mouse_x, mouse_y) / display_size);
+        math::ViewPointToRay(camera->inv_view_matrix, camera->inv_projection,
+                             (mouse - area.position) / area.size);
     glm::vec3 ray_origin = ray.origin;
     glm::vec3 ray_dir = ray.direction;
 
@@ -122,50 +116,15 @@ static CanvasMouseResult TransformToCanvasSpace(float mouse_x, float mouse_y,
     return {canvas_coords, true};
   }
 
-  // ScreenSpace: apply display->render scale + canvas scaler inverse
-  glm::vec2 display_size = scene.GetViewportDisplaySize();
-  glm::vec2 render_res = scene.GetRenderResolution();
-
-  // When viewport display size is not explicitly set (standalone runtime),
-  // fall back to the first enabled camera's viewport size so the canvas
-  // scaler inverse is applied correctly.
-  if (display_size.x <= 0 || display_size.y <= 0) {
-    for (auto e : registry.view<CameraComponent>()) {
-      auto& cam = registry.get<CameraComponent>(e);
-      if (cam.enabled) {
-        display_size = cam.viewport_size;
-        break;
-      }
-    }
+  const glm::vec2 view_size = scene.GetGameViewSize();
+  const std::optional<CanvasPlace> place =
+      CanvasSystem::FindPlace(registry, canvas_entity, view_size);
+  if (!place) {
+    return {};
   }
-
-  if (render_res.x <= 0 || render_res.y <= 0) {
-    render_res = display_size;
-  }
-
-  float cx = mouse_x;
-  float cy = mouse_y;
-
-  if (display_size.x > 0 && display_size.y > 0 && render_res.x > 0 &&
-      render_res.y > 0) {
-    cx = mouse_x * (render_res.x / display_size.x);
-    cy = mouse_y * (render_res.y / display_size.y);
-  }
-
-  if (registry.any_of<CanvasScalerComponent>(canvas_entity)) {
-    auto& scaler = registry.get<CanvasScalerComponent>(canvas_entity);
-    if (scaler.scale_mode == ScaleMode::ScaleWithScreenSize &&
-        render_res.x > 0 && render_res.y > 0) {
-      float scale_w = render_res.x / scaler.reference_resolution.x;
-      float scale_h = render_res.y / scaler.reference_resolution.y;
-      float t = scaler.match_width_or_height;
-      float scale_factor = scale_w * (1.0f - t) + scale_h * t;
-      cx /= scale_factor;
-      cy /= scale_factor;
-    }
-  }
-
-  return {{cx, cy}, true};
+  const glm::vec2 pixel =
+      glm::vec2(mouse_x, mouse_y) * view_size / scene.GetDisplaySize();
+  return {place->ToCanvas(pixel), true};
 }
 
 // Phase 3a: Hit test interactable elements under a specific canvas.
@@ -189,7 +148,7 @@ static entt::entity HitTestCanvas(entt::entity canvas_entity,
       continue;
     }
 
-    if (FindCanvasRoot(registry, entity) != canvas_entity) {
+    if (CanvasSystem::FindCanvas(registry, entity) != canvas_entity) {
       continue;
     }
 
@@ -222,7 +181,7 @@ static entt::entity ForwardToUIDocuments(entt::entity canvas_entity,
 
   for (auto entity :
        registry.view<UIDocumentComponent, RectangleTransformComponent>()) {
-    if (FindCanvasRoot(registry, entity) != canvas_entity) {
+    if (CanvasSystem::FindCanvas(registry, entity) != canvas_entity) {
       continue;
     }
 
@@ -252,14 +211,13 @@ static entt::entity ForwardToUIDocuments(entt::entity canvas_entity,
 
     rt_ui->rml_context->ProcessMouseMove(rml_x, rml_y, 0);
 
-    if (inside) {
-      if (mouse_down) {
-        rt_ui->rml_context->ProcessMouseButtonDown(0, 0);
-        clicked_entity = entity;
-      }
-      if (mouse_up) {
-        rt_ui->rml_context->ProcessMouseButtonUp(0, 0);
-      }
+    if (inside && mouse_down) {
+      rt_ui->rml_context->ProcessMouseButtonDown(0, 0);
+      clicked_entity = entity;
+    }
+    // Also outside, or what was pressed inside would stay pressed.
+    if (mouse_up) {
+      rt_ui->rml_context->ProcessMouseButtonUp(0, 0);
     }
   }
   return clicked_entity;
@@ -372,6 +330,9 @@ void UIEventSystem::ProcessMouseInput(Scene& scene) {
 
   // Per-canvas processing: transform coords once, then hit test + forward
   entt::entity hit_entity = entt::null;
+  if (mouse_down) {
+    focused_rml_entity_ = entt::null;  // unless a document is clicked
+  }
 
   for (auto canvas_entity : registry.view<CanvasComponent>()) {
     auto& canvas = registry.get<CanvasComponent>(canvas_entity);
@@ -404,8 +365,8 @@ void UIEventSystem::ProcessMouseInput(Scene& scene) {
     // Phase 3b: Forward to UIDocument contexts
     entt::entity clicked_doc = ForwardToUIDocuments(
         canvas_entity, result.coords, scene, mouse_down, mouse_up);
-    if (mouse_down) {
-      focused_rml_entity_ = clicked_doc;  // null if clicked outside any doc
+    if (clicked_doc != entt::null) {
+      focused_rml_entity_ = clicked_doc;
     }
   }
 
@@ -477,7 +438,7 @@ void UIEventSystem::ProcessGamepadInput(Scene& scene, float delta_time,
 
   if (nav.selected_entity != entt::null) {
     if (!registry.valid(nav.selected_entity) ||
-        FindCanvasRoot(registry, nav.selected_entity) != canvas_entity) {
+        CanvasSystem::FindCanvas(registry, nav.selected_entity) != canvas_entity) {
       nav.selected_entity = entt::null;
     }
   }
@@ -700,7 +661,7 @@ entt::entity UIEventSystem::FindNeighbor(Scene& scene, entt::entity from,
       continue;
     }
 
-    if (FindCanvasRoot(registry, entity) != canvas_root) {
+    if (CanvasSystem::FindCanvas(registry, entity) != canvas_root) {
       continue;
     }
 
@@ -740,7 +701,7 @@ entt::entity UIEventSystem::FindNeighbor(Scene& scene, entt::entity from,
         continue;
       }
 
-      if (FindCanvasRoot(registry, entity) != canvas_root) {
+      if (CanvasSystem::FindCanvas(registry, entity) != canvas_root) {
         continue;
       }
 
@@ -777,7 +738,7 @@ entt::entity UIEventSystem::FindFirstNavigable(Scene& scene,
       continue;
     }
 
-    if (FindCanvasRoot(registry, entity) != canvas_root) {
+    if (CanvasSystem::FindCanvas(registry, entity) != canvas_root) {
       continue;
     }
 

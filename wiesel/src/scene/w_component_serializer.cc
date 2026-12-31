@@ -134,7 +134,7 @@ void InitializeComponentSerializers() {
 
   ComponentRegistry::Register<CameraComponent>(
       "Camera",
-      [](CameraComponent& c, Entity& /*entity*/) -> json {
+      [](CameraComponent& c, Entity& entity) -> json {
         json cam;
         cam["projection_mode"] = static_cast<int>(c.projection_mode);
         cam["field_of_view"] = c.field_of_view;
@@ -143,11 +143,15 @@ void InitializeComponentSerializers() {
                                    c.background_color.b, c.background_color.a};
         cam["near_plane"] = c.near_plane;
         cam["far_plane"] = c.far_plane;
-        cam["viewport_size"] = SerializeUtil::Vec2(c.viewport_size);
+        cam["viewport_size"] =
+            SerializeUtil::Vec2(entity.GetScene()->GetGameViewSize());
+        if (c.view != kWholeView) {
+          cam["view"] = {c.view.x, c.view.y, c.view.z, c.view.w};
+        }
         cam["enabled"] = c.enabled;
         return cam;
       },
-      [](CameraComponent& c, const json& cj, Entity& /*entity*/,
+      [](CameraComponent& c, const json& cj, Entity& entity,
          Scene* /*scene*/) {
         c.projection_mode =
             static_cast<ProjectionMode>(cj.value("projection_mode", 0));
@@ -161,15 +165,21 @@ void InitializeComponentSerializers() {
         }
         c.near_plane = cj.value("near_plane", 0.01f);
         c.far_plane = cj.value("far_plane", 1000.0f);
-        c.viewport_size = SerializeUtil::Vec2(
-            cj.value("viewport_size", json::array()), {1920, 1080});
         c.enabled = cj.value("enabled", true);
-        // The one thing a camera needs beyond its saved values before it can
-        // render. Renderer::SetupCameraComponent does the same after a scene
-        // load; a camera rebuilt on its own (undo) has only this.
-        if (c.viewport_size.y > 0.0f) {
-          c.aspect_ratio = c.viewport_size.x / c.viewport_size.y;
+        c.view = kWholeView;
+        if (cj.contains("view") && cj["view"].is_array() &&
+            cj["view"].size() >= 4) {
+          const json& view = cj["view"];
+          c.view = {view[0], view[1], view[2], view[3]};
         }
+        // The size of the whole game view, all there is to go by until a
+        // window gives it another.
+        const glm::vec2 view_size = SerializeUtil::Vec2(
+            cj.value("viewport_size", json::array()), {1920, 1080});
+        if (view_size.x > 0.0f && view_size.y > 0.0f) {
+          entity.GetScene()->SetSavedViewSize(view_size);
+        }
+        c.Fit(entity.GetScene()->GetGameViewSize());
       });
 
   ComponentRegistry::Register<LightDirectComponent>(

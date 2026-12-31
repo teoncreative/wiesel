@@ -12,6 +12,7 @@
 #pragma once
 
 #include <entt/entt.hpp>
+#include <typeindex>
 #include "util/w_utils.h"
 #include "w_descriptor.h"
 #include "w_pch.h"
@@ -49,6 +50,21 @@ class CameraResourcePool {
   std::shared_ptr<UniformBuffer> GetBuffer(const std::string& name) const;
   bool HasBuffer(const std::string& name) const;
 
+  // What a feature keeps for this camera between frames: a struct of the
+  // feature, made on first use. Features are shared by all cameras, so nothing
+  // that depends on the camera may live in the feature itself.
+  template <typename T>
+  T& State() {
+    std::shared_ptr<void>& state = states_[typeid(T)];
+    if (!state) {
+      state = std::make_shared<T>();
+    }
+    return *static_cast<T*>(state.get());
+  }
+
+  // Before the targets are made anew, which the states may point to.
+  void ClearStates() { states_.clear(); }
+
   void Clear();
 
  private:
@@ -56,6 +72,7 @@ class CameraResourcePool {
   std::unordered_map<std::string, std::shared_ptr<DescriptorSet>> descriptors_;
   std::unordered_map<std::string, std::shared_ptr<ImageView>> image_views_;
   std::unordered_map<std::string, std::shared_ptr<UniformBuffer>> buffers_;
+  std::unordered_map<std::type_index, std::shared_ptr<void>> states_;
 };
 
 // Creates the color target "<name>" at `samples` and "<name>_resolve", what
@@ -73,8 +90,22 @@ void SetupColorLayer(CameraResourcePool& pool, Renderer& renderer,
                      SamplingMode samples);
 
 // A set that reads textures of the graph, made again when it hands out others.
+// Belongs into the state of a camera, see CameraResourcePool::State.
 class GraphInputs {
  public:
+  // The binding of an input is its place in the list. One without a texture
+  // stays unbound.
+  struct Input {
+    std::shared_ptr<AttachmentTexture> texture;
+    std::shared_ptr<Sampler> sampler;
+
+    bool operator==(const Input&) const = default;
+  };
+
+  // `buffer` is bound after the inputs.
+  void Update(const std::shared_ptr<DescriptorSetLayout>& layout,
+              std::vector<Input> inputs,
+              const std::shared_ptr<UniformBuffer>& buffer = nullptr);
   void Update(const std::shared_ptr<DescriptorSetLayout>& layout,
               const std::shared_ptr<Sampler>& sampler,
               std::vector<std::shared_ptr<AttachmentTexture>> textures);
@@ -83,8 +114,14 @@ class GraphInputs {
 
  private:
   std::shared_ptr<DescriptorSet> set_;
-  std::vector<std::shared_ptr<AttachmentTexture>> textures_;
+  std::vector<Input> inputs_;
 };
+
+// Hands `picture` on as the "PipelineOutput" of the camera. `output` is the
+// set it is read through, for the feature to keep.
+void SetPipelineOutput(CameraResourcePool& pool, Renderer& renderer,
+                       GraphInputs& output,
+                       std::shared_ptr<AttachmentTexture> picture);
 
 // A pipeline that runs a fragment shader of the engine over the whole target.
 // `setup` adds what else it needs before it is baked.

@@ -13,6 +13,29 @@
 
 namespace wiesel {
 
+ViewArea CameraComponent::AreaIn(const glm::vec2& view_size) const {
+  const glm::vec2 start =
+      glm::clamp(glm::vec2(view), glm::vec2(0.0f), glm::vec2(1.0f));
+  const glm::vec2 end = glm::clamp(glm::vec2(view) + glm::vec2(view.z, view.w),
+                                   start, glm::vec2(1.0f));
+  const glm::vec2 last = glm::max(view_size - 1.0f, glm::vec2(0.0f));
+  ViewArea area;
+  area.position = glm::min(glm::round(start * view_size), last);
+  area.size =
+      glm::max(glm::round(end * view_size) - area.position, glm::vec2(1.0f));
+  return area;
+}
+
+void CameraComponent::Fit(const glm::vec2& view_size) {
+  const glm::vec2 size = AreaIn(view_size).size;
+  const float aspect = size.x / size.y;
+  if (viewport_size != size || aspect_ratio != aspect) {
+    viewport_size = size;
+    aspect_ratio = aspect;
+    view_changed = true;
+  }
+}
+
 void CameraComponent::UpdateProjection() {
   if (aspect_ratio <= 0.0f || std::isnan(aspect_ratio) ||
       std::isinf(aspect_ratio)) {

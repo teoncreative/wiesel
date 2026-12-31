@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "rendering/w_screen_compositor.h"
+#include "rendering/w_ui_document_renderer.h"
 #include "scene/w_entity.h"
 #include "scene/w_lights.h"
 #include "scene/w_scene.h"
@@ -123,7 +125,21 @@ class SceneManager {
   bool HasPendingSceneLoad() const { return !pending_async_loads_.empty(); }
 
   // Rendering
+
+  // Draws what every enabled camera sees and the canvases of the screen into
+  // one picture, see game_picture(). False when no camera is enabled.
   bool RenderGameView();
+
+  // The picture of the last RenderGameView, null before the first one.
+  std::shared_ptr<AttachmentTexture> game_picture() const {
+    return compositor_ ? compositor_->picture() : nullptr;
+  }
+
+  // To draw it with, of the layout "Present".
+  std::shared_ptr<DescriptorSet> game_picture_descriptor() const {
+    return compositor_ ? compositor_->descriptor() : nullptr;
+  }
+
   bool RenderEditorView(CameraComponent& camera, TransformComponent& transform,
                         bool show_grid = false);
 
@@ -205,16 +221,19 @@ class SceneManager {
     }
   }
 
-  // Gathers the lights of every loaded scene for the frame. Over the light
-  // limit, the point lights nearest `focus` are the ones kept.
-  void AccumulateLights(const glm::vec3* focus);
-  // Fills `position` and returns it, or null with no enabled camera.
-  const glm::vec3* FindFirstCameraPosition(glm::vec3& position);
+  // Gathers the lights of every loaded scene for the frame, which all of its
+  // cameras share. Over the light limit, the point lights nearest to one of
+  // the `views` are the ones kept.
+  void AccumulateLights(std::span<const glm::vec3> views);
   void EnsureDefaultResources();
   // Builds the targets of a camera again when the pipeline or a size has
   // changed, and tells whether it did.
   bool SetupCameraResources(RenderPipeline& pipeline, RenderContext& ctx) const;
   void CreateDefaultPipeline();
+  // Builds the graph of a camera and runs it.
+  void RunPipeline(RenderPipeline& pipeline, RenderContext& ctx,
+                   std::shared_ptr<RenderGraph>& graph, Scene& camera_scene,
+                   TransformComponent& transform) const;
 
   // Fills an empty scene from its asset. False when that does not exist or
   // is broken.
@@ -223,6 +242,8 @@ class SceneManager {
   bool ReplacePrimaryScene(const AssetHandle& scene_asset);
 
   void UnloadUnusedAssetsForScene(const std::vector<AssetHandle>& scene_assets);
+
+  glm::vec2 fitted_size_{0.0f};  // of the last FitCameras
 
   // Handle ID counter
   uint32_t next_scene_id_ = 1;
@@ -252,6 +273,8 @@ class SceneManager {
 
   // Rendering state
   std::shared_ptr<RenderPipeline> default_pipeline_;
+  std::unique_ptr<UIDocumentRenderer> document_renderer_;
+  std::unique_ptr<ScreenCompositor> compositor_;
   std::shared_ptr<RenderGraph> external_render_graph_;
   uint32_t pipeline_version_ = 0;
   LightGatherer light_gatherer_;

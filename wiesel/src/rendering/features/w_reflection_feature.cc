@@ -16,6 +16,17 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct ReflectionState {
+  GraphInputs blur_inputs[2];
+  GraphInputs apply_input;
+  GraphInputs output;
+};
+
+}  // namespace
+
 ReflectionFeature::ReflectionFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)),
       push_constants_(std::make_shared<ReflectionPushConstants>()) {
@@ -66,6 +77,7 @@ void ReflectionFeature::AddPasses(RenderGraph& graph,
                                   RenderContext& ctx) {
   PROFILE_ZONE_SCOPED_N("ReflectionFeature::AddPasses");
   auto* pool = &ctx.resources;
+  auto& state = ctx.resources.State<ReflectionState>();
   auto renderer = renderer_;
   const glm::vec2 full = ctx.viewport_size;
   const glm::vec2 half = glm::max(glm::floor(full * 0.5f), glm::vec2(1.0f));
@@ -120,11 +132,11 @@ void ReflectionFeature::AddPasses(RenderGraph& graph,
     const RGResource input = i == 0 ? traced : blurred[0];
     uint32_t blur = graph.AddPass(
         i == 0 ? "Reflection Blur H" : "Reflection Blur V",
-        [this, renderer, pool, i](VkCommandBuffer) {
+        [this, &state, renderer, pool, i](VkCommandBuffer) {
           blur_pipelines_[i]->Bind();
           renderer->DrawFullscreen(blur_pipelines_[i],
                                    {pool->GetDescriptor("geometry.output"),
-                                    blur_inputs_[i].set(),
+                                    state.blur_inputs[i].set(),
                                     pool->GetDescriptor("GlobalDescriptor")});
         });
     reads_geometry(blur);
@@ -134,17 +146,19 @@ void ReflectionFeature::AddPasses(RenderGraph& graph,
     graph.SetPassViewport(blur, half);
     graph.SetPassClearColor(blur, {0, 0, 0, 0});
     graph.SetPassResolveFn(
-        blur, [this, renderer, i, input, way](RenderGraph& g) {
-          blur_inputs_[i].Update(renderer->GetDescriptorLayout("SSAOBlur"),
-                                 renderer->GetDefaultLinearSampler(),
-                                 {g.GetTexture(input), g.GetTexture(way)});
+        blur, [&state, renderer, i, input, way](RenderGraph& g) {
+          state.blur_inputs[i].Update(
+              renderer->GetDescriptorLayout("SSAOBlur"),
+              renderer->GetDefaultLinearSampler(),
+              {g.GetTexture(input), g.GetTexture(way)});
         });
   }
 
   const bool use_ibl =
       pool->HasDescriptor("ibl.descriptor") && renderer->options().ibl_enabled;
   uint32_t apply = graph.AddPass(
-      "Reflection Apply", [this, renderer, pool, use_ibl](VkCommandBuffer) {
+      "Reflection Apply",
+      [this, &state, renderer, pool, use_ibl](VkCommandBuffer) {
         const auto& pipeline = apply_pipelines_[use_ibl];
         auto geometry = pool->GetDescriptor("geometry.output");
         auto ssao = pool->GetDescriptor("ssao.blur_v.output");
@@ -152,11 +166,11 @@ void ReflectionFeature::AddPasses(RenderGraph& graph,
         pipeline->Bind();
         if (use_ibl) {
           renderer->DrawFullscreen(
-              pipeline, {geometry, ssao, apply_input_.set(), global,
+              pipeline, {geometry, ssao, state.apply_input.set(), global,
                          pool->GetDescriptor("ibl.descriptor")});
         } else {
           renderer->DrawFullscreen(
-              pipeline, {geometry, ssao, apply_input_.set(), global});
+              pipeline, {geometry, ssao, state.apply_input.set(), global});
         }
       });
   reads_geometry(apply);
@@ -168,12 +182,12 @@ void ReflectionFeature::AddPasses(RenderGraph& graph,
   graph.SetPassViewport(apply, full);
   graph.SetPassClearColor(apply, {0, 0, 0, 0});
   graph.SetPassResolveFn(
-      apply, [this, renderer, pool, blurred, output](RenderGraph& g) {
+      apply, [&state, renderer, pool, blurred, output](RenderGraph& g) {
         auto layout = renderer->GetDescriptorLayout("Present");
         auto sampler = renderer->GetDefaultLinearSampler();
-        apply_input_.Update(layout, sampler, {g.GetTexture(blurred[1])});
-        output_.Update(layout, sampler, {g.GetTexture(output)});
-        pool->SetDescriptor("reflection.output", output_.set());
+        state.apply_input.Update(layout, sampler, {g.GetTexture(blurred[1])});
+        state.output.Update(layout, sampler, {g.GetTexture(output)});
+        pool->SetDescriptor("reflection.output", state.output.set());
       });
   registry.Register("ReflectionOut", output);
 }

@@ -880,18 +880,15 @@ void Internals_Camera_SetFarPlane(uint64_t sp, uint64_t eid, float v) {
   cam.view_changed = true;
 }
 
-// Size the camera's view is shown at, in the pixels input reports: the
-// editor's game panel, or the camera's own viewport in a standalone game.
+// The part of the screen the camera's view is shown in, in the pixels input
+// reports.
 // TOCHECK: screen points have only run headless. Check the ray under the
 // cursor in the editor's game panel and in a window, also with a scene
 // render resolution that differs from the window's.
-static glm::vec2 ViewDisplaySize(const Scene& scene,
-                                 const CameraComponent& cam) {
-  glm::vec2 size = scene.GetViewportDisplaySize();
-  if (size.x <= 0.0f || size.y <= 0.0f) {
-    size = cam.viewport_size;
-  }
-  return size;
+static ViewArea ScreenAreaOf(const Scene& scene, const CameraComponent& cam) {
+  ViewArea area = cam.AreaIn(scene.GetDisplaySize());
+  area.position += scene.GetViewportOrigin();
+  return area;
 }
 
 static void WriteRay(const math::Ray& ray, float* ox, float* oy, float* oz,
@@ -936,11 +933,8 @@ bool Internals_Camera_ScreenPointToRay(uint64_t sp, uint64_t eid, float x,
                                        float y, float* ox, float* oy, float* oz,
                                        float* dx, float* dy, float* dz) {
   GET_CAM_OR_RETURN(sp, eid, false);
-  glm::vec2 size = ViewDisplaySize(*scene, cam);
-  if (size.x <= 0.0f || size.y <= 0.0f) {
-    return false;
-  }
-  glm::vec2 point = (glm::vec2(x, y) - scene->GetViewportOrigin()) / size;
+  const ViewArea area = ScreenAreaOf(*scene, cam);
+  glm::vec2 point = (glm::vec2(x, y) - area.position) / area.size;
   CameraMatrices matrices = CurrentCameraMatrices(*scene, handle, cam);
   WriteRay(math::ViewPointToRay(matrices.inv_view,
                                 glm::inverse(matrices.projection), point),
@@ -955,8 +949,8 @@ bool Internals_Camera_WorldToScreenPoint(uint64_t sp, uint64_t eid, float wx,
   CameraMatrices matrices = CurrentCameraMatrices(*scene, handle, cam);
   glm::vec3 point = math::WorldToViewPoint(glm::inverse(matrices.inv_view),
                                            matrices.projection, {wx, wy, wz});
-  glm::vec2 screen = glm::vec2(point) * ViewDisplaySize(*scene, cam) +
-                     scene->GetViewportOrigin();
+  const ViewArea area = ScreenAreaOf(*scene, cam);
+  glm::vec2 screen = glm::vec2(point) * area.size + area.position;
   *x = screen.x;
   *y = screen.y;
   *depth = point.z;
@@ -971,6 +965,27 @@ bool Internals_Camera_GetEnabled(uint64_t sp, uint64_t eid) {
 void Internals_Camera_SetEnabled(uint64_t sp, uint64_t eid, bool v) {
   GET_CAM_OR_RETURN(sp, eid, );
   cam.enabled = v;
+}
+
+void Internals_Camera_GetView(uint64_t sp, uint64_t eid, float* x, float* y,
+                              float* width, float* height) {
+  *x = 0.0f;
+  *y = 0.0f;
+  *width = 1.0f;
+  *height = 1.0f;
+  GET_CAM_OR_RETURN(sp, eid, );
+  *x = cam.view.x;
+  *y = cam.view.y;
+  *width = cam.view.z;
+  *height = cam.view.w;
+}
+
+void Internals_Camera_SetView(uint64_t sp, uint64_t eid, float x, float y,
+                              float width, float height) {
+  GET_CAM_OR_RETURN(sp, eid, );
+  cam.view = {x, y, width, height};
+  // At once, or this frame would still have the old proportions.
+  cam.Fit(scene->GetGameViewSize());
 }
 
 float Internals_Camera_GetBgColorR(uint64_t sp, uint64_t eid) {
@@ -4972,6 +4987,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Camera_WorldToScreenPoint);
   WIESEL_ADD_INTERNAL_CALL(Camera_GetEnabled);
   WIESEL_ADD_INTERNAL_CALL(Camera_SetEnabled);
+  WIESEL_ADD_INTERNAL_CALL(Camera_GetView);
+  WIESEL_ADD_INTERNAL_CALL(Camera_SetView);
   WIESEL_ADD_INTERNAL_CALL(Camera_GetBgColorR);
   WIESEL_ADD_INTERNAL_CALL(Camera_GetBgColorG);
   WIESEL_ADD_INTERNAL_CALL(Camera_GetBgColorB);

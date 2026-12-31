@@ -608,10 +608,15 @@ void RenderGraph::Execute(VkCommandBuffer cmd) {
 void RenderGraph::TransitionResource(VkCommandBuffer cmd,
                                      RGResourceData& resource,
                                      VkImageLayout required) {
-  if (resource.current_layout == required) {
+  if (!resource.texture) {
     return;
   }
-  if (!resource.texture) {
+  // Features import the same texture more than once, so what the graph knows
+  // about one of them may be out of date.
+  if (!resource.is_transient) {
+    resource.current_layout = resource.texture->current_layout_;
+  }
+  if (resource.current_layout == required) {
     return;
   }
 

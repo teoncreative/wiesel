@@ -47,6 +47,34 @@ namespace WieselEngine
             set { Internals.Camera_SetEnabled(entity.ScenePtr, entity.Id, value); }
         }
 
+        /// <summary>
+        /// The part of the window this camera fills, as shares of it: X and Y
+        /// of its top left corner, Z its width and W its height.
+        /// </summary>
+        /// <remarks>
+        /// (0, 0, 1, 1) is all of it. Several enabled cameras next to each
+        /// other make a split screen. A canvas in the mode ScreenSpaceCamera
+        /// lies over the view of its camera.
+        /// </remarks>
+        public Vector4f View
+        {
+            get
+            {
+                Internals.Camera_GetView(entity.ScenePtr, entity.Id,
+                    out float x, out float y, out float width, out float height);
+                return new Vector4f(x, y, width, height);
+            }
+            set { SetView(value.X, value.Y, value.Z, value.W); }
+        }
+
+        /// <summary>
+        /// Sets <see cref="View"/>.
+        /// </summary>
+        public void SetView(float x, float y, float width, float height)
+        {
+            Internals.Camera_SetView(entity.ScenePtr, entity.Id, x, y, width, height);
+        }
+
         public Vector4f BackgroundColor
         {
             get

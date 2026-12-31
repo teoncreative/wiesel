@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <span>
+
 #include "core/w_reflect.h"
 #include "particles/w_particle_emitter.h"
 #include "scene/w_entity.h"
@@ -140,18 +142,25 @@ class LightGatherer {
                  const glm::vec3& direction);
   void AddPoint(const LightPoint& light, const glm::vec3& position);
 
-  // Writes what was added since the last call. Without a focus, point lights
-  // over the limit are dropped in the order they were added too.
+  // Writes what was added since the last call. Of the point lights over the
+  // limit, those nearest to any of the `views` stay. Without one they are
+  // dropped in the order they were added too.
   // The point lights come out with the range they shine, those that cast
   // shadows first.
   LightsSkipped Write(LightsUniformData& lights,
                       std::vector<LightPoint>& points,
-                      const glm::vec3* focus = nullptr);
+                      std::span<const glm::vec3> views = {});
 
  private:
+  // The point lights nearest to one of the views first.
+  void SortByDistance(std::span<const glm::vec3> views);
+
   std::vector<LightDirect> direct_;
   std::vector<LightPoint> point_;
   std::vector<ParticleLight> particles_;
+  // Only to not allocate them every frame.
+  std::vector<std::pair<uint32_t, uint32_t>> ranks_;
+  std::vector<LightPoint> sorted_;
 };
 
 WCLASS()

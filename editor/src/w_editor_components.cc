@@ -340,14 +340,17 @@ void RenderComponentImGui(CameraComponent& component, Entity entity) {
 
     ImGui::Checkbox(PrefixLabel("Enabled").c_str(), &component.enabled);
 
+    changed |= ImGui::DragFloat4(PrefixLabel("View").c_str(), &component.view.x,
+                                 0.01f, 0.0f, 1.0f, "%.2f");
+    ImGui::SetItemTooltip(
+        "The part of the window it fills: left, top, width, height");
+
     ImGui::Text("Viewport: %dx%d", static_cast<int>(component.viewport_size.x),
                 static_cast<int>(component.viewport_size.y));
 
     if (changed) {
-      component.aspect_ratio =
-          component.viewport_size.x / component.viewport_size.y;
+      component.Fit(entity.GetScene()->GetGameViewSize());
       component.view_changed = true;
-      component.resource_pipeline_version = 0;
     }
 
     ImGui::TreePop();

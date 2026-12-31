@@ -397,8 +397,6 @@ class Renderer {
 
   void ClearRecreateResources() { recreate_resources_ = false; }
 
-  std::shared_ptr<DescriptorSet> GetFinalOutputDescriptor() const;
-  std::shared_ptr<AttachmentTexture> GetFinalOutputImage() const;
 
   WIESEL_GETTER_FN VkDevice GetLogicalDevice();
 
@@ -513,6 +511,10 @@ class Renderer {
     return present_pipeline_;
   }
 
+  WIESEL_GETTER_FN const std::shared_ptr<Texture>& GetBlankTexture() const {
+    return blank_texture_;
+  }
+
   WIESEL_GETTER_FN const std::shared_ptr<Sampler> GetDefaultLinearSampler()
       const {
     return default_linear_sampler_;
@@ -576,6 +578,8 @@ class Renderer {
 
   void SetViewport(VkExtent2D extent, VkCommandBuffer cmd = VK_NULL_HANDLE);
   void SetViewport(glm::vec2 extent, VkCommandBuffer cmd = VK_NULL_HANDLE);
+  void SetViewport(glm::vec2 position, glm::vec2 extent,
+                   VkCommandBuffer cmd = VK_NULL_HANDLE);
   void SetScissor(int x, int y, int width, int height,
                   VkCommandBuffer cmd = VK_NULL_HANDLE);
 
@@ -610,10 +614,9 @@ class Renderer {
                         glm::vec4 uv_rect,
                         std::shared_ptr<DescriptorSetLayout> layout,
                         uint32_t entity_id = 0);
-  void DrawCanvasDescriptor(glm::vec2 position, glm::vec2 size,
-                            std::shared_ptr<DescriptorSet> descriptor,
-                            std::shared_ptr<DescriptorSetLayout> layout,
-                            uint32_t entity_id = 0);
+  // The quad of a set of the layout "CanvasElement", with the bound pipeline.
+  void DrawCanvasElement(const std::shared_ptr<DescriptorSet>& element,
+                         VkCommandBuffer cmd = VK_NULL_HANDLE);
   void DrawSkybox(std::shared_ptr<Skybox> skybox);
   void DrawFullscreen(
       std::shared_ptr<Pipeline> pipeline,
@@ -631,11 +634,20 @@ class Renderer {
 
   uint8_t GetCurrentSceneIndex() const { return current_scene_index_; }
 
-  // Writes into a buffer when the GPU gets there, so that earlier frames still
-  // read what was in it. Not while rendering, and barriers are up to the
-  // caller.
-  static void RecordBufferWrite(VkCommandBuffer cmd, VkBuffer buffer,
-                                const void* data, VkDeviceSize size);
+  struct BufferWrite {
+    VkBuffer buffer;
+    const void* data;
+    VkDeviceSize size;
+  };
+
+  // Writes into buffers when the GPU gets there. What was recorded before, for
+  // an earlier frame or another camera of this one, still reads what was in
+  // them, and what comes after reads the new content. `readers` and `access`
+  // say who reads them and how. Not while rendering.
+  static void RecordBufferWrites(VkCommandBuffer cmd,
+                                 VkPipelineStageFlags2 readers,
+                                 VkAccessFlags2 access,
+                                 std::initializer_list<BufferWrite> writes);
 
   // Slot of the frame being recorded, below GetMaxFramesInFlight(). Data a
   // feature streams to the GPU each frame needs one copy per slot.
@@ -707,6 +719,10 @@ class Renderer {
                              VkFormat format, VkImageLayout old_layout,
                              VkImageLayout new_layout, uint32_t mip_levels,
                              uint32_t base_layer, uint32_t layer_count);
+
+  // Puts a target of the frame being recorded into the layout shaders sample
+  // it in.
+  void MakeReadable(AttachmentTexture& texture);
 
   void CreateImage(uint32_t width, uint32_t height, uint32_t mip_levels,
                    SamplingMode msaa_mode, VkFormat format,
@@ -925,7 +941,6 @@ class Renderer {
   CameraUniformData camera_uniform_data_;
   ShadowMapMatricesUniformData shadow_camera_uniform_data_;
   SSAOKernelUniformData ssao_kernel_uniform_data_;
-  uint32_t taa_frame_index_ = 0;
   RendererOptions options_;
   bool recreate_pipeline_;
   bool recreate_swap_chain_;

@@ -50,6 +50,22 @@ struct Cascade {
   glm::mat4 ViewProjMatrix;
 };
 
+// A part of a picture in pixels, from its top left corner.
+struct ViewArea {
+  glm::vec2 position{0.0f};
+  glm::vec2 size{0.0f};
+
+  bool Contains(const glm::vec2& point) const {
+    return point.x >= position.x && point.y >= position.y &&
+           point.x < position.x + size.x && point.y < position.y + size.y;
+  }
+
+  bool operator==(const ViewArea&) const = default;
+};
+
+// CameraComponent::view of a camera that fills all of it.
+inline const glm::vec4 kWholeView = {0.0f, 0.0f, 1.0f, 1.0f};
+
 enum class ProjectionMode : int {
   Perspective = 0,
   Orthographic = 1,
@@ -76,6 +92,10 @@ struct CameraComponent {
   WPROPERTY(Serializable)
   glm::vec4 background_color = {0.0f, 0.0f, 0.0f,
                                 1.0f};  // used in ortho mode instead of skybox
+  // The part of the game view it fills, as shares of it: x and y of its top
+  // left corner, width and height.
+  WPROPERTY(Serializable)
+  glm::vec4 view = kWholeView;
 
   glm::mat4 view_matrix;
   glm::mat4 projection;
@@ -110,10 +130,17 @@ struct CameraComponent {
   glm::vec3 previous_light_dir;
   glm::mat4 prev_view_projection{1.0f};
   uint32_t taa_frame_count = 0;
+  uint64_t last_drawn_frame = 0;
   bool force_light_reset = false;
   bool pos_changed = true;
   bool view_changed = true;
   bool any_changed = true;
+
+  // What it fills of a game view of that size. Cameras next to each other
+  // share an edge, without a gap.
+  ViewArea AreaIn(const glm::vec2& view_size) const;
+  // Gives it the size of its part of a game view of that size.
+  void Fit(const glm::vec2& view_size);
 
   void UpdateProjection();
   void UpdateView(const glm::mat4& worldTransform);
@@ -153,6 +180,7 @@ struct CameraData {
   std::array<Cascade, WIESEL_SHADOW_CASCADE_COUNT> shadow_map_cascades;
 
   glm::mat4 prev_view_projection{1.0f};
+  uint32_t taa_frame_count = 0;
 
   void TransferFrom(CameraComponent& camera, TransformComponent& transform,
                     glm::vec2 scene_size) {
@@ -170,6 +198,7 @@ struct CameraData {
     does_shadow_pass = camera.does_shadow_pass;
     shadow_map_cascades = camera.shadow_map_cascades;
     prev_view_projection = camera.prev_view_projection;
+    taa_frame_count = camera.taa_frame_count;
   }
 };
 

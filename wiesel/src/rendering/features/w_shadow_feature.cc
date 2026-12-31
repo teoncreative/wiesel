@@ -145,14 +145,14 @@ void ShadowFeature::SetupResources(RenderContext& ctx) {
   uint32_t shadow_dim =
       static_cast<uint32_t>(renderer.options().shadow_map_resolution.Get());
 
-  pool.SetTexture(
-      "shadow.depth_stencil",
-      renderer.CreateAttachmentTexture(
-          {shadow_dim, shadow_dim, AttachmentTextureType::DepthStencil, 1,
-           renderer.FindDepthFormat(), SamplingMode::DISABLED, true,
-           WIESEL_SHADOW_CASCADE_COUNT}));
-
-  auto shadow_depth = pool.GetTexture("shadow.depth_stencil");
+  if (!shadow_map_ || shadow_map_->width_ != shadow_dim) {
+    shadow_map_ = renderer.CreateAttachmentTexture(
+        {shadow_dim, shadow_dim, AttachmentTextureType::DepthStencil, 1,
+         renderer.FindDepthFormat(), SamplingMode::DISABLED, true,
+         WIESEL_SHADOW_CASCADE_COUNT});
+  }
+  auto shadow_depth = shadow_map_;
+  pool.SetTexture("shadow.depth_stencil", shadow_depth);
 
   pool.SetImageView(
       "ShadowDepthViewArray",

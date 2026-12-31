@@ -149,19 +149,10 @@ void RTShadowFeature::AddPasses(RenderGraph& graph,
           ubo_data.count++;
         }
 
-        vkCmdUpdateBuffer(cmd, lights_ubo->buffer_handle_, 0,
-                          sizeof(RTShadowLightUBO), &ubo_data);
-        VkMemoryBarrier2 ubo_barrier{};
-        ubo_barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
-        ubo_barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
-        ubo_barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-        ubo_barrier.dstStageMask = VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR;
-        ubo_barrier.dstAccessMask = VK_ACCESS_2_UNIFORM_READ_BIT;
-        VkDependencyInfo ubo_dep{};
-        ubo_dep.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-        ubo_dep.memoryBarrierCount = 1;
-        ubo_dep.pMemoryBarriers = &ubo_barrier;
-        vkCmdPipelineBarrier2(cmd, &ubo_dep);
+        Renderer::RecordBufferWrites(
+            cmd, VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
+            VK_ACCESS_2_UNIFORM_READ_BIT,
+            {{lights_ubo->buffer_handle_, &ubo_data, sizeof(ubo_data)}});
 
         // New descriptor each frame (TLAS handle changes); old one is deferred
         // by SetDescriptor via the DeletionQueue for safe multi-frame-in-flight.

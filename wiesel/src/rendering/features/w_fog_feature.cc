@@ -26,6 +26,13 @@ struct FogQualityValues {
 // By RendererOptions::fog_quality, from 1 on.
 constexpr FogQualityValues kQualities[] = {{0.25f, 8}, {0.5f, 16}};
 
+// What it keeps per camera.
+struct FogState {
+  GraphInputs blur_inputs[2];
+  GraphInputs apply_input;
+  GraphInputs output;
+};
+
 }  // namespace
 
 FogFeature::FogFeature(std::shared_ptr<Renderer> renderer)
@@ -86,9 +93,13 @@ void FogFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
     return;
   }
   data.steps = values.steps;
-  WriteFog(data);
+  Renderer::RecordBufferWrites(
+      renderer->GetCommandBuffer().handle_,
+      VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_UNIFORM_READ_BIT,
+      {{buffer_->buffer_handle_, &data, sizeof(data)}});
 
   auto* pool = &ctx.resources;
+  auto& state = ctx.resources.State<FogState>();
   const glm::vec2 full = ctx.viewport_size;
   const glm::vec2 small =
       glm::max(glm::floor(full * values.size), glm::vec2(1.0f));
@@ -154,45 +165,21 @@ void FogFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
     graph.SetPassViewport(pass, size);
     graph.SetPassClearColor(pass, {0, 0, 0, 0});
     graph.SetPassResolveFn(
-        pass, [this, renderer, pool, &input, from, output](RenderGraph& g) {
+        pass, [&state, renderer, pool, &input, from, output](RenderGraph& g) {
           auto layout = renderer->GetDescriptorLayout("Present");
           auto sampler = renderer->GetDefaultLinearSampler();
           input.Update(layout, sampler, {g.GetTexture(from)});
-          output_.Update(layout, sampler, {g.GetTexture(output)});
-          pool->SetDescriptor("fog.output", output_.set());
+          state.output.Update(layout, sampler, {g.GetTexture(output)});
+          pool->SetDescriptor("fog.output", state.output.set());
         });
   };
-  add_step("Fog Blur H", blur_pipelines_[0], blur_inputs_[0], marched,
+  add_step("Fog Blur H", blur_pipelines_[0], state.blur_inputs[0], marched,
            blurred[0], small);
-  add_step("Fog Blur V", blur_pipelines_[1], blur_inputs_[1], blurred[0],
+  add_step("Fog Blur V", blur_pipelines_[1], state.blur_inputs[1], blurred[0],
            blurred[1], small);
-  add_step("Fog Apply", apply_pipeline_, apply_input_, blurred[1], output,
+  add_step("Fog Apply", apply_pipeline_, state.apply_input, blurred[1], output,
            full);
   registry.Register("FogOut", output);
-}
-
-void FogFeature::WriteFog(const FogUniformData& data) const {
-  VkMemoryBarrier2 barrier{};
-  barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
-  VkDependencyInfo dependency{};
-  dependency.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-  dependency.memoryBarrierCount = 1;
-  dependency.pMemoryBarriers = &barrier;
-
-  // A camera drawn before this one still reads the same buffer.
-  VkCommandBuffer cmd = renderer_->GetCommandBuffer().handle_;
-  barrier.srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
-  barrier.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
-  vkCmdPipelineBarrier2(cmd, &dependency);
-
-  Renderer::RecordBufferWrite(cmd, buffer_->buffer_handle_, &data,
-                              sizeof(data));
-
-  barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
-  barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-  barrier.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
-  barrier.dstAccessMask = VK_ACCESS_2_UNIFORM_READ_BIT;
-  vkCmdPipelineBarrier2(cmd, &dependency);
 }
 
 }  // namespace wiesel

@@ -651,17 +651,22 @@ void Scene::ProcessDestroyQueue() {
 void Scene::FitCameras(const glm::vec2& size) {
   // A fixed resolution does not follow the window, and a window without a
   // size is minimized.
-  if ((render_resolution_.x > 0 && render_resolution_.y > 0) || size.x <= 0 ||
-      size.y <= 0) {
+  const bool fixed = render_resolution_.x > 0 && render_resolution_.y > 0;
+  const glm::vec2 view_size = fixed ? render_resolution_ : size;
+  if (view_size.x <= 0 || view_size.y <= 0) {
     return;
   }
+  game_view_size_ = view_size;
   for (auto [entity, camera] : registry_.view<CameraComponent>().each()) {
-    if (camera.viewport_size != size) {
-      camera.viewport_size = size;
-      camera.aspect_ratio = size.x / size.y;
-      camera.view_changed = true;
-    }
+    camera.Fit(view_size);
   }
+}
+
+glm::vec2 Scene::GetDisplaySize() const {
+  if (viewport_display_size_.x > 0 && viewport_display_size_.y > 0) {
+    return viewport_display_size_;
+  }
+  return GetGameViewSize();
 }
 
 void Scene::EndBehaviors() {

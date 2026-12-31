@@ -17,6 +17,19 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct SsaoState {
+  GraphInputs gen;
+  GraphInputs blur_h;
+  GraphInputs blur_v;
+  // What lighting and composite read.
+  GraphInputs output;
+};
+
+}  // namespace
+
 SSAOFeature::SSAOFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   // Pipelines (all fullscreen quad)
@@ -80,6 +93,7 @@ void SSAOFeature::AddPasses(RenderGraph& graph,
                             RenderContext& ctx) {
   PROFILE_ZONE_SCOPED_N("SSAOFeature::AddPasses");
   auto* pool = &ctx.resources;
+  auto& state = ctx.resources.State<SsaoState>();
   auto renderer = renderer_;
   uint32_t rw = static_cast<uint32_t>(ctx.viewport_size.x);
   uint32_t rh = static_cast<uint32_t>(ctx.viewport_size.y);
@@ -124,7 +138,7 @@ void SSAOFeature::AddPasses(RenderGraph& graph,
 
   // --- Gen pass ---
   uint32_t ssao_gen =
-      graph.AddPass("SSAO Gen", [this, renderer, pool](VkCommandBuffer) {
+      graph.AddPass("SSAO Gen", [this, &state, renderer, pool](VkCommandBuffer) {
         const RendererOptions& options = renderer->options();
         glm::vec4 params = {options.ssao_radius, options.ssao_bias,
                             options.ssao_strength, 0.0f};
@@ -132,7 +146,7 @@ void SSAOFeature::AddPasses(RenderGraph& graph,
                sizeof(params));
         gen_pipeline_->Bind();
         renderer->DrawFullscreen(gen_pipeline_,
-                                 {gen_bindings_.gen_desc,
+                                 {state.gen.set(),
                                   pool->GetDescriptor("GlobalDescriptor")});
       });
   graph.PassReadsTexture(ssao_gen, geo_view_pos);
@@ -145,47 +159,34 @@ void SSAOFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(ssao_gen, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       ssao_gen,
-      [this, renderer, ssao_out, geo_view_pos, geo_normal,
-       geo_depth](RenderGraph& g) {
-        auto color = g.GetTexture(ssao_out);
-        auto view_pos = g.GetTexture(geo_view_pos);
-        auto normal = g.GetTexture(geo_normal);
-        auto depth = g.GetTexture(geo_depth);
-
-        if (gen_bindings_.color_key != color.get()) {
-          gen_bindings_.color_key = color.get();
-        }
-
-        if (gen_bindings_.view_pos_key != view_pos.get() ||
-            gen_bindings_.normal_key != normal.get() ||
-            gen_bindings_.depth_key != depth.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(renderer->GetDescriptorLayout("SSAOGen"));
-          desc->AddCombinedImageSampler(0, view_pos->image_views_[0],
-                                        renderer->GetDefaultNearestSampler());
-          desc->AddCombinedImageSampler(1, normal->image_views_[0],
-                                        renderer->GetDefaultNearestSampler());
-          desc->AddCombinedImageSampler(2, depth->image_views_[0],
-                                        renderer->GetDefaultNearestSampler());
-          desc->AddCombinedImageSampler(
-              3, renderer->GetSSAONoise()->image_views_[0],
-              renderer->GetDefaultLinearSampler());
-          desc->AddUniformBuffer(4, renderer->GetSSAOKernelUniformBuffer());
-          desc->Bake();
-          gen_bindings_.gen_desc = desc;
-          gen_bindings_.view_pos_key = view_pos.get();
-          gen_bindings_.normal_key = normal.get();
-          gen_bindings_.depth_key = depth.get();
-        }
+      [&state, renderer, geo_view_pos, geo_normal, geo_depth](RenderGraph& g) {
+        auto nearest = renderer->GetDefaultNearestSampler();
+        state.gen.Update(renderer->GetDescriptorLayout("SSAOGen"),
+                         {{g.GetTexture(geo_view_pos), nearest},
+                          {g.GetTexture(geo_normal), nearest},
+                          {g.GetTexture(geo_depth), nearest},
+                          {renderer->GetSSAONoise(),
+                           renderer->GetDefaultLinearSampler()}},
+                         renderer->GetSSAOKernelUniformBuffer());
       });
+
+  // What both blurs and the finished picture are read through.
+  auto update_blur_input = [renderer, geo_depth](GraphInputs& input,
+                                                 RenderGraph& g,
+                                                 RGResource picture) {
+    input.Update(
+        renderer->GetDescriptorLayout("SSAOBlur"),
+        {{g.GetTexture(picture), renderer->GetDefaultLinearSampler()},
+         {g.GetTexture(geo_depth), renderer->GetDefaultNearestSampler()}});
+  };
 
   // --- Blur H pass ---
   uint32_t ssao_blur_horz = graph.AddPass(
       "SSAO Blur H",
-      [this, renderer](VkCommandBuffer) {
+      [this, &state, renderer](VkCommandBuffer) {
         blur_horz_pipeline_->Bind();
         renderer->DrawFullscreen(blur_horz_pipeline_,
-                                 {blur_h_bindings_.input_desc});
+                                 {state.blur_h.set()});
       });
   graph.PassReadsTexture(ssao_blur_horz, ssao_out);
   graph.PassReadsTexture(ssao_blur_horz, geo_depth);
@@ -194,37 +195,17 @@ void SSAOFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(ssao_blur_horz, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       ssao_blur_horz,
-      [this, renderer, ssao_blur_h, ssao_out, geo_depth](RenderGraph& g) {
-        auto output = g.GetTexture(ssao_blur_h);
-        auto input = g.GetTexture(ssao_out);
-        auto depth = g.GetTexture(geo_depth);
-
-        if (blur_h_bindings_.output_key != output.get()) {
-          blur_h_bindings_.output_key = output.get();
-        }
-
-        if (blur_h_bindings_.input_key != input.get() ||
-            blur_h_bindings_.depth_key != depth.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(renderer->GetDescriptorLayout("SSAOBlur"));
-          desc->AddCombinedImageSampler(0, input->image_views_[0],
-                                        renderer->GetDefaultLinearSampler());
-          desc->AddCombinedImageSampler(1, depth->image_views_[0],
-                                        renderer->GetDefaultNearestSampler());
-          desc->Bake();
-          blur_h_bindings_.input_desc = desc;
-          blur_h_bindings_.input_key = input.get();
-          blur_h_bindings_.depth_key = depth.get();
-        }
+      [&state, update_blur_input, ssao_out](RenderGraph& g) {
+        update_blur_input(state.blur_h, g, ssao_out);
       });
 
   // --- Blur V pass (writes the final output) ---
   uint32_t ssao_blur_vert = graph.AddPass(
       "SSAO Blur V",
-      [this, renderer](VkCommandBuffer) {
+      [this, &state, renderer](VkCommandBuffer) {
         blur_vert_pipeline_->Bind();
         renderer->DrawFullscreen(blur_vert_pipeline_,
-                                 {blur_v_bindings_.input_desc});
+                                 {state.blur_v.set()});
       });
   graph.PassReadsTexture(ssao_blur_vert, ssao_blur_h);
   graph.PassReadsTexture(ssao_blur_vert, geo_depth);
@@ -233,46 +214,12 @@ void SSAOFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(ssao_blur_vert, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       ssao_blur_vert,
-      [this, renderer, pool, ssao_blur_v, ssao_blur_h,
-       geo_depth](RenderGraph& g) {
-        auto output = g.GetTexture(ssao_blur_v);
-        auto input = g.GetTexture(ssao_blur_h);
-        auto depth = g.GetTexture(geo_depth);
-
-        if (blur_v_bindings_.output_key != output.get()) {
-          blur_v_bindings_.output_key = output.get();
-        }
-
-        if (blur_v_bindings_.input_key != input.get() ||
-            blur_v_bindings_.depth_key != depth.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(renderer->GetDescriptorLayout("SSAOBlur"));
-          desc->AddCombinedImageSampler(0, input->image_views_[0],
-                                        renderer->GetDefaultLinearSampler());
-          desc->AddCombinedImageSampler(1, depth->image_views_[0],
-                                        renderer->GetDefaultNearestSampler());
-          desc->Bake();
-          blur_v_bindings_.input_desc = desc;
-          blur_v_bindings_.input_key = input.get();
-          blur_v_bindings_.depth_key = depth.get();
-        }
-
-        // Publish the final SSAO output to the camera resource pool so
-        // downstream features (Lighting, Composite) keep reading it by name.
-        if (final_output_key_ != output.get() ||
-            final_output_depth_key_ != depth.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(renderer->GetDescriptorLayout("SSAOBlur"));
-          desc->AddCombinedImageSampler(0, output->image_views_[0],
-                                        renderer->GetDefaultLinearSampler());
-          desc->AddCombinedImageSampler(1, depth->image_views_[0],
-                                        renderer->GetDefaultNearestSampler());
-          desc->Bake();
-          final_output_desc_ = desc;
-          final_output_key_ = output.get();
-          final_output_depth_key_ = depth.get();
-        }
-        pool->SetDescriptor("ssao.blur_v.output", final_output_desc_);
+      [&state, pool, update_blur_input, ssao_blur_v,
+       ssao_blur_h](RenderGraph& g) {
+        update_blur_input(state.blur_v, g, ssao_blur_h);
+        update_blur_input(state.output, g, ssao_blur_v);
+        // Downstream features (Lighting, Composite) read it by name.
+        pool->SetDescriptor("ssao.blur_v.output", state.output.set());
       });
 
   // Register final SSAO output for downstream features (e.g. Lighting)

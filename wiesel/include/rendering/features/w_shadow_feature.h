@@ -49,6 +49,9 @@ class ShadowFeature : public RenderFeature {
   std::shared_ptr<Pipeline> pipeline_opaque_;
   std::shared_ptr<Pipeline> pipeline_opaque_no_cull_;
   std::shared_ptr<ShadowPipelinePushConstant> push_constant_;
+  // The cascades. All cameras draw theirs into the same ones, since they are
+  // done with them before the next camera starts.
+  std::shared_ptr<AttachmentTexture> shadow_map_;
 };
 
 }  // namespace wiesel

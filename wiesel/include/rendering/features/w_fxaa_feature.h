@@ -19,9 +19,6 @@ struct FxaaPushConstants {
   glm::vec2 inverse_screen_size;
 };
 
-class AttachmentTexture;
-class DescriptorSet;
-
 class FXAAFeature : public RenderFeature {
  public:
   explicit FXAAFeature(std::shared_ptr<Renderer> renderer);
@@ -38,11 +35,6 @@ class FXAAFeature : public RenderFeature {
   std::shared_ptr<Renderer> renderer_;
   std::shared_ptr<Pipeline> pipeline_;
   std::shared_ptr<FxaaPushConstants> push_constants_;
-
-  std::shared_ptr<DescriptorSet> input_desc_;
-  std::shared_ptr<DescriptorSet> output_desc_;
-  AttachmentTexture* output_key_ = nullptr;
-  AttachmentTexture* input_key_ = nullptr;
 };
 
 }  // namespace wiesel

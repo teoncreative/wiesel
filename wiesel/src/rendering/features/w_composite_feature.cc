@@ -16,6 +16,15 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct CompositeState {
+  GraphInputs output;
+};
+
+}  // namespace
+
 CompositeFeature::CompositeFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   auto fullscreen_vert = renderer_->CreateShader(
@@ -66,6 +75,7 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
   RGResource grid_out =
       registry.Has("GridOut") ? registry.Get("GridOut") : RGResource{};
 
+  auto& state = ctx.resources.State<CompositeState>();
   auto pipeline = pipeline_;
   bool has_reflection = reflection_out.IsValid();
   bool has_fog = fog_out.IsValid();
@@ -132,22 +142,9 @@ void CompositeFeature::AddPasses(RenderGraph& graph,
                           SrgbToLinear(renderer->GetClearColor()));
   graph.SetPassResolveFn(
       composite,
-      [this, renderer, pool, composite_resolve](RenderGraph& g) {
-        auto resolve = g.GetTexture(composite_resolve);
-        auto linear = renderer->GetDefaultLinearSampler();
-        auto present_layout = renderer->GetDescriptorLayout("Present");
-
-        if (resolve_key_ != resolve.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, resolve->image_views_[0], linear);
-          desc->Bake();
-          output_desc_ = desc;
-          resolve_key_ = resolve.get();
-        }
-
-        pool->SetTexture("PipelineOutput", resolve);
-        pool->SetDescriptor("PipelineOutputDescriptor", output_desc_);
+      [&state, renderer, pool, composite_resolve](RenderGraph& g) {
+        SetPipelineOutput(*pool, *renderer, state.output,
+                          g.GetTexture(composite_resolve));
       });
 
   // Register outputs for downstream features

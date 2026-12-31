@@ -162,6 +162,7 @@ bool SceneManager::ReadScene(Scene& scene, const AssetHandle& scene_asset) {
     LOG_ERROR("Failed to load scene: {}", meta->virtual_source_path);
     return false;
   }
+  scene.FitCameras(fitted_size_);
   return true;
 }
 
@@ -311,6 +312,7 @@ void SceneManager::ActivateLoadedScene() {
 }
 
 void SceneManager::FitCameras(const glm::vec2& size) {
+  fitted_size_ = size;
   WalkLoadedScenes([&size](Scene& scene) { scene.FitCameras(size); });
 }
 
@@ -334,7 +336,7 @@ SceneManager::~SceneManager() {
   external_render_graph_ = nullptr;
 }
 
-void SceneManager::AccumulateLights(const glm::vec3* focus) {
+void SceneManager::AccumulateLights(std::span<const glm::vec3> views) {
   bool particle_lights = Engine::renderer()->options().particle_lights_enabled;
   for (auto& scene : loaded_scenes_) {
     light_gatherer_.Add(*scene);
@@ -344,7 +346,7 @@ void SceneManager::AccumulateLights(const glm::vec3* focus) {
   }
   LightsSkipped skipped =
       light_gatherer_.Write(Engine::renderer()->lights_uniform_data_,
-                            Engine::renderer()->point_lights_, focus);
+                            Engine::renderer()->point_lights_, views);
   if (skipped != lights_skipped_) {
     lights_skipped_ = skipped;
     if (skipped.direct > 0 || skipped.point > 0) {
@@ -356,21 +358,6 @@ void SceneManager::AccumulateLights(const glm::vec3* focus) {
   }
 }
 
-const glm::vec3* SceneManager::FindFirstCameraPosition(glm::vec3& position) {
-  for (auto& scene : loaded_scenes_) {
-    for (auto [entity, camera, transform] :
-         scene->GetRegistry()
-             .view<CameraComponent, TransformComponent>()
-             .each()) {
-      if (camera.enabled) {
-        position = transform.GetWorldPosition();
-        return &position;
-      }
-    }
-  }
-  return nullptr;
-}
-
 bool SceneManager::SetupCameraResources(RenderPipeline& pipeline,
                                         RenderContext& ctx) const {
   CameraComponent& camera = ctx.camera;
@@ -379,6 +366,7 @@ bool SceneManager::SetupCameraResources(RenderPipeline& pipeline,
       camera.resource_scene_size == ctx.viewport_size) {
     return false;
   }
+  ctx.resources.ClearStates();
   pipeline.SetupResources(ctx);
   camera.resource_pipeline_version = pipeline_version_;
   camera.resource_viewport_size = ctx.output_size;
@@ -405,6 +393,8 @@ void SceneManager::CreateDefaultPipeline() {
   auto renderer = Engine::renderer();
   ++pipeline_version_;
   external_render_graph_ = nullptr;
+  document_renderer_ = std::make_unique<UIDocumentRenderer>(renderer);
+  compositor_ = std::make_unique<ScreenCompositor>(renderer);
   default_pipeline_ = std::make_shared<RenderPipeline>(renderer);
   default_pipeline_->AddFeature<ShadowFeature>(renderer);
   default_pipeline_->AddFeature<GeometryFeature>(renderer);
@@ -436,114 +426,94 @@ void SceneManager::CreateDefaultPipeline() {
 }
 
 bool SceneManager::RenderGameView() {
-  if (loaded_scenes_.empty()) {
+  if (loaded_scenes_.empty() || !active_scene_) {
     return false;
   }
 
   PROFILE_ZONE_SCOPED_N("SceneManager::RenderGameView");
   auto renderer = Engine::renderer();
   EnsureDefaultResources();
-  // One light list serves every camera, so the first one decides which
-  // point lights stay when there are too many.
-  glm::vec3 light_focus;
-  AccumulateLights(FindFirstCameraPosition(light_focus));
-  auto& default_pipeline = *default_pipeline_;
-  bool has_camera = false;
 
-  // Find the first enabled camera's viewport size for canvas layout
-  glm::vec2 canvas_viewport = {0, 0};
+  struct EnabledCamera {
+    Scene* scene;
+    entt::entity entity;
+    CameraComponent* camera;
+    TransformComponent* transform;
+  };
+  std::vector<EnabledCamera> cameras;
+  std::vector<glm::vec3> positions;
   for (auto& scene : loaded_scenes_) {
-    for (entt::entity e : scene->GetAllEntitiesWith<CameraComponent>()) {
-      auto& cam = scene->GetComponent<CameraComponent>(e);
-      if (cam.enabled) {
-        canvas_viewport = cam.viewport_size;
-        break;
+    for (auto [entity, camera, transform] :
+         scene->GetRegistry()
+             .view<CameraComponent, TransformComponent>()
+             .each()) {
+      if (camera.enabled) {
+        cameras.push_back({scene.get(), entity, &camera, &transform});
+        positions.push_back(transform.GetWorldPosition());
       }
     }
-    if (canvas_viewport.x > 0) {
-      break;
-    }
   }
+  AccumulateLights(positions);
 
-  // Compute canvas layout for ALL scenes using the camera viewport
-  if (canvas_viewport.x > 0) {
-    for (auto& scene : loaded_scenes_) {
-      CanvasSystem canvas_system;
-      canvas_system.Update(*scene, canvas_viewport);
-    }
-  }
-
-  // Render each camera across all loaded scenes
+  const glm::vec2 view_size = active_scene_->GetGameViewSize();
   for (auto& scene : loaded_scenes_) {
-    for (entt::entity camera_entity :
-         scene->GetAllEntitiesWith<CameraComponent, TransformComponent>()) {
-      auto& camera = scene->GetComponent<CameraComponent>(camera_entity);
-      auto& camera_transform =
-          scene->GetComponent<TransformComponent>(camera_entity);
-      if (!camera.enabled) {
-        continue;
-      }
-
-      // Apply scene render resolution if set
-      glm::vec2 res = scene->GetRenderResolution();
-      if (res.x > 0 && res.y > 0) {
-        if (res.x != camera.viewport_size.x ||
-            res.y != camera.viewport_size.y) {
-          camera.viewport_size = res;
-          camera.aspect_ratio = res.x / res.y;
-          camera.view_changed = true;
-        }
-      }
-
-      const glm::vec2 scene_size = ScaledSceneSize(
-          camera.viewport_size, renderer->options().render_scale);
-      RenderContext ctx{*renderer,
-                        multi_scene_,
-                        camera,
-                        camera.resource_pool,
-                        scene_size,
-                        camera.viewport_size,
-                        false,
-                        false,
-                        camera_entity};
-      auto& pipeline =
-          camera.render_pipeline ? *camera.render_pipeline : default_pipeline;
-      if (SetupCameraResources(pipeline, ctx)) {
-        camera.render_graph = nullptr;
-      }
-
-      scene->GetCurrentCamera()->TransferFrom(camera, camera_transform,
-                                              scene_size);
-      renderer->SetCameraData(scene->GetCurrentCamera());
-      renderer->UpdateUniformData();
-
-      // Build render graph with all scenes visible to this camera
-      if (!camera.render_graph) {
-        camera.render_graph = std::make_shared<RenderGraph>(*renderer);
-      } else {
-        camera.render_graph->Clear();
-      }
-      pipeline.BuildRenderGraph(*camera.render_graph, ctx);
-      camera.render_graph->Compile();
-      camera.render_graph->Execute(renderer->GetCommandBuffer().handle_);
-      // The camera's final pipeline output is about to be sampled by the
-      // compositor (ImGui editor viewport or the renderer's present blit).
-      // Both paths expect SHADER_READ_ONLY_OPTIMAL, not the attachment layout
-      // the last pass left it in.
-      if (auto out = camera.resource_pool.GetTexture("PipelineOutput");
-          out && !out->images_.empty() &&
-          out->current_layout_ != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
-        renderer->TransitionImageLayout(
-            renderer->GetCommandBuffer().handle_, out->images_[0], out->format_,
-            out->current_layout_, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1, 0,
-            1);
-        out->current_layout_ = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-      }
-      camera.prev_view_projection = camera.projection * camera.view_matrix;
-      has_camera = true;
-    }
+    CanvasSystem().Update(*scene, view_size);
   }
-  return has_camera;
+  document_renderer_->Render(multi_scene_, view_size, false);
+
+  compositor_->Begin(view_size);
+  for (const EnabledCamera& enabled : cameras) {
+    CameraComponent& camera = *enabled.camera;
+    RenderContext ctx{*renderer,
+                      multi_scene_,
+                      camera,
+                      camera.resource_pool,
+                      ScaledSceneSize(camera.viewport_size,
+                                      renderer->options().render_scale),
+                      camera.viewport_size,
+                      false,
+                      false,
+                      enabled.entity};
+    RunPipeline(camera.render_pipeline ? *camera.render_pipeline
+                                       : *default_pipeline_,
+                ctx, camera.render_graph, *enabled.scene, *enabled.transform);
+    compositor_->AddView(camera.resource_pool, camera.AreaIn(view_size));
+  }
+  compositor_->Finish(multi_scene_);
+  return !cameras.empty();
+}
+
+void SceneManager::RunPipeline(RenderPipeline& pipeline, RenderContext& ctx,
+                               std::shared_ptr<RenderGraph>& graph,
+                               Scene& camera_scene,
+                               TransformComponent& transform) const {
+  Renderer& renderer = ctx.renderer;
+  CameraComponent& camera = ctx.camera;
+  // One that was off has moved since its last picture, which is no motion to
+  // blur.
+  const uint64_t frame = renderer.GetFrameCounter();
+  const glm::mat4 view_projection = camera.projection * camera.view_matrix;
+  if (camera.last_drawn_frame + 1 != frame) {
+    camera.prev_view_projection = view_projection;
+  }
+
+  if (SetupCameraResources(pipeline, ctx) || !graph) {
+    graph = std::make_shared<RenderGraph>(renderer);
+  } else {
+    graph->Clear();
+  }
+  const std::shared_ptr<CameraData> data = camera_scene.GetCurrentCamera();
+  data->TransferFrom(camera, transform, ctx.viewport_size);
+  renderer.SetCameraData(data);
+  renderer.UpdateUniformData();
+
+  pipeline.BuildRenderGraph(*graph, ctx);
+  graph->Compile();
+  graph->Execute(renderer.GetCommandBuffer().handle_);
+
+  camera.prev_view_projection = view_projection;
+  camera.last_drawn_frame = frame;
+  camera.taa_frame_count++;
 }
 
 bool SceneManager::RenderEditorView(CameraComponent& camera,
@@ -576,14 +546,13 @@ bool SceneManager::RenderExternalView(MultiScene& scenes, Scene& camera_scene,
   if (!default_pipeline_) {
     return false;
   }
-  AccumulateLights(&transform.GetPosition());
-  auto& default_pipeline = *default_pipeline_;
+  AccumulateLights({&transform.GetPosition(), 1});
 
   // Compute canvas layout for all scenes
   scenes.ForEachScene([&camera](Scene& scene) {
-    CanvasSystem canvas_system;
-    canvas_system.Update(scene, camera.viewport_size);
+    CanvasSystem().Update(scene, camera.viewport_size);
   });
+  document_renderer_->Render(scenes, camera.viewport_size, true);
 
   // Compute transform matrix (no entity hierarchy for external camera)
   glm::mat4 R = math::EulerToMatrix(transform.GetRotation());
@@ -615,36 +584,12 @@ bool SceneManager::RenderExternalView(MultiScene& scenes, Scene& camera_scene,
                     true,
                     options.show_grid};
   ctx.show_icons = options.show_icons;
-  auto& pipeline =
-      camera.render_pipeline ? *camera.render_pipeline : default_pipeline;
-  if (SetupCameraResources(pipeline, ctx)) {
-    graph = nullptr;
+  RunPipeline(
+      camera.render_pipeline ? *camera.render_pipeline : *default_pipeline_,
+      ctx, graph, camera_scene, transform);
+  if (auto picture = camera.resource_pool.GetTexture("PipelineOutput")) {
+    renderer->MakeReadable(*picture);
   }
-
-  camera_scene.GetCurrentCamera()->TransferFrom(camera, transform,
-                                                camera.viewport_size);
-  renderer->SetCameraData(camera_scene.GetCurrentCamera());
-  renderer->UpdateUniformData();
-
-  if (!graph) {
-    graph = std::make_shared<RenderGraph>(*renderer);
-  } else {
-    graph->Clear();
-  }
-  pipeline.BuildRenderGraph(*graph, ctx);
-  graph->Compile();
-  graph->Execute(renderer->GetCommandBuffer().handle_);
-
-  if (auto out = camera.resource_pool.GetTexture("PipelineOutput");
-      out && !out->images_.empty() &&
-      out->current_layout_ != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
-    renderer->TransitionImageLayout(
-        renderer->GetCommandBuffer().handle_, out->images_[0], out->format_,
-        out->current_layout_, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1, 0, 1);
-    out->current_layout_ = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-  }
-
-  camera.prev_view_projection = camera.projection * camera.view_matrix;
   return true;
 }
 

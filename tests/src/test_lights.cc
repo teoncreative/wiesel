@@ -8,6 +8,8 @@
 //        http://www.apache.org/licenses/LICENSE-2.0
 //
 
+#include <random>
+
 #include "particles/w_particle_component.h"
 #include "scene/w_lights.h"
 #include "scene/w_scene.h"
@@ -36,7 +38,7 @@ WIESEL_TEST(LightsUnderTheLimitKeepTheirOrder) {
                       {static_cast<float>(10 - i), 0, 0});
   }
   glm::vec3 focus = {0, 0, 0};
-  LightsSkipped skipped = gatherer.Write(lights, points, &focus);
+  LightsSkipped skipped = gatherer.Write(lights, points, {&focus, 1});
 
   EXPECT_TRUE(skipped == LightsSkipped{});
   EXPECT_TRUE(lights.point_light_count == 5);
@@ -59,7 +61,7 @@ WIESEL_TEST(PointLightsOverTheLimitKeepTheNearest) {
                       {0, static_cast<float>(i), 0});
   }
   glm::vec3 focus = {0, 0, 0};
-  LightsSkipped skipped = gatherer.Write(lights, points, &focus);
+  LightsSkipped skipped = gatherer.Write(lights, points, {&focus, 1});
 
   EXPECT_TRUE(skipped.point == 9);
   EXPECT_TRUE(skipped.direct == 0);
@@ -67,6 +69,65 @@ WIESEL_TEST(PointLightsOverTheLimitKeepTheNearest) {
   for (int i = 0; i < static_cast<int>(kMaxPointLights); i++) {
     EXPECT_NEAR(points[i].base.density, static_cast<float>(i),
                 1e-6f);
+  }
+}
+
+// Two players far apart: both keep the lights around them.
+WIESEL_TEST(PointLightsOverTheLimitKeepTheNearestOfEveryView) {
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  std::vector<LightPoint> points;
+  const int half = static_cast<int>(kMaxPointLights) / 2;
+  for (int i = half + 9; i >= 0; i--) {
+    gatherer.AddPoint(PointWithDensity(static_cast<float>(i)),
+                      {-5000.0f, static_cast<float>(i), 0});
+    gatherer.AddPoint(PointWithDensity(static_cast<float>(i)),
+                      {5000.0f, static_cast<float>(i), 0});
+  }
+  const std::array<glm::vec3, 2> views = {glm::vec3(-5000.0f, 0, 0),
+                                          glm::vec3(5000.0f, 0, 0)};
+  gatherer.Write(lights, points, views);
+
+  EXPECT_TRUE(lights.point_light_count == kMaxPointLights);
+  int left = 0;
+  for (const LightPoint& light : points) {
+    EXPECT_TRUE(light.base.density < static_cast<float>(half));
+    left += light.base.position.x < 0;
+  }
+  EXPECT_TRUE(left == half);
+}
+
+// Sparks shine from the same places, which are as far away as each other. A
+// sort that takes them for different in one comparison and for equal in the
+// next writes past the list, which breaks memory and loses lights.
+WIESEL_TEST(PointLightsAtTheSamePlacesAreSortedForSeveralViews) {
+  std::mt19937 random(7);
+  std::uniform_real_distribution<float> place(-60.0f, 60.0f);
+  LightGatherer gatherer;
+  LightsUniformData lights;
+  std::vector<LightPoint> points;
+  for (int round = 0; round < 3000; round++) {
+    std::vector<glm::vec3> places(1 + random() % 40);
+    for (glm::vec3& at : places) {
+      at = {place(random), place(random) * 0.1f, place(random)};
+    }
+    const int total = 17 + static_cast<int>(random() % 600);
+    for (int i = 0; i < total; i++) {
+      gatherer.AddPoint(PointWithDensity(static_cast<float>(i)),
+                        places[random() % places.size()]);
+    }
+    std::array<glm::vec3, 4> views;
+    for (glm::vec3& view : views) {
+      view = {place(random), 17.0f, place(random)};
+    }
+    gatherer.Write(lights, points,
+                   std::span<const glm::vec3>(views).first(1 + round % 4));
+
+    std::vector<bool> found(total, false);
+    for (const LightPoint& light : points) {
+      found[static_cast<size_t>(light.base.density)] = true;
+    }
+    EXPECT_TRUE(std::ranges::count(found, true) == total);
   }
 }
 
@@ -99,7 +160,7 @@ WIESEL_TEST(DirectionalLightsKeepTheirOrder) {
     gatherer.AddDirect(light, {0, static_cast<float>(100 - i), 0}, {0, -1, 0});
   }
   glm::vec3 focus = {0, 0, 0};
-  LightsSkipped skipped = gatherer.Write(lights, points, &focus);
+  LightsSkipped skipped = gatherer.Write(lights, points, {&focus, 1});
 
   EXPECT_TRUE(skipped.direct == 2);
   EXPECT_TRUE(lights.direct_light_count == MAX_LIGHTS);

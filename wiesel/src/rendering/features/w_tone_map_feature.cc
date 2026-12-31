@@ -16,6 +16,16 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct ToneMapState {
+  GraphInputs input;
+  GraphInputs output;
+};
+
+}  // namespace
+
 ToneMapFeature::ToneMapFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   push_constants_ = std::make_shared<ToneMapPushConstants>();
@@ -58,15 +68,16 @@ void ToneMapFeature::AddPasses(RenderGraph& graph,
 
   RGResource pipeline_input = registry.Get("PipelineOutput");
 
+  auto& state = ctx.resources.State<ToneMapState>();
   auto pipeline = pipeline_;
   uint32_t tone_map = graph.AddPass(
       "ToneMap",
-      [this, renderer, pipeline, push_constants](VkCommandBuffer) {
+      [&state, renderer, pipeline, push_constants](VkCommandBuffer) {
         const RendererOptions& options = renderer->options();
         push_constants->exposure = options.exposure;
         push_constants->raw = options.only_ssao || options.debug_cascades > 1;
         pipeline->Bind();
-        renderer->DrawFullscreen(pipeline, {input_desc_});
+        renderer->DrawFullscreen(pipeline, {state.input.set()});
       });
   graph.PassReadsTexture(tone_map, pipeline_input);
   graph.PassWritesColor(tone_map, tone_map_out);
@@ -74,32 +85,12 @@ void ToneMapFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(tone_map, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       tone_map,
-      [this, renderer, pool, tone_map_out, pipeline_input](RenderGraph& g) {
-        auto output = g.GetTexture(tone_map_out);
-        auto input = g.GetTexture(pipeline_input);
-        auto present_layout = renderer->GetDescriptorLayout("Present");
-        auto linear = renderer->GetDefaultLinearSampler();
-
-        if (output_key_ != output.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, output->image_views_[0], linear);
-          desc->Bake();
-          output_desc_ = desc;
-          output_key_ = output.get();
-        }
-
-        if (input_key_ != input.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, input->image_views_[0], linear);
-          desc->Bake();
-          input_desc_ = desc;
-          input_key_ = input.get();
-        }
-
-        pool->SetTexture("PipelineOutput", output);
-        pool->SetDescriptor("PipelineOutputDescriptor", output_desc_);
+      [&state, renderer, pool, tone_map_out, pipeline_input](RenderGraph& g) {
+        state.input.Update(renderer->GetDescriptorLayout("Present"),
+                           renderer->GetDefaultLinearSampler(),
+                           {g.GetTexture(pipeline_input)});
+        SetPipelineOutput(*pool, *renderer, state.output,
+                          g.GetTexture(tone_map_out));
       });
 
   registry.Register("PipelineOutput", tone_map_out);

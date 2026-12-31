@@ -16,6 +16,19 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct TaaState {
+  // The picture of the frame before.
+  std::shared_ptr<AttachmentTexture> history;
+  GraphInputs input;
+  GraphInputs output;
+  GraphInputs copy_input;
+};
+
+}  // namespace
+
 TAAFeature::TAAFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   auto fullscreen_vert = renderer_->CreateShader(
@@ -62,9 +75,9 @@ void TAAFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
   uint32_t rw = static_cast<uint32_t>(ctx.viewport_size.x);
   uint32_t rh = static_cast<uint32_t>(ctx.viewport_size.y);
 
-  // Lazily (re)create the persistent history buffer when the viewport
-  // changes. Everything else is transient.
-  if (!history_texture_ || history_width_ != rw || history_height_ != rh) {
+  // Made anew with the state when the size changes.
+  auto& state = ctx.resources.State<TaaState>();
+  if (!state.history) {
     AttachmentTextureProps props{};
     props.width = rw;
     props.height = rh;
@@ -73,12 +86,7 @@ void TAAFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
     props.image_format = kSceneColorFormat;
     props.sampling_mode = SamplingMode::DISABLED;
     props.sampled = true;
-    history_texture_ = renderer->CreateAttachmentTexture(props);
-    history_width_ = rw;
-    history_height_ = rh;
-    // Invalidate cached bindings that reference the old history.
-    taa_history_key_ = nullptr;
-    copy_history_key_ = nullptr;
+    state.history = renderer->CreateAttachmentTexture(props);
   }
 
   RGResource taa_out = graph.DeclareTransient(RGTextureDesc{
@@ -90,8 +98,7 @@ void TAAFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
       .type = AttachmentTextureType::Offscreen,
       .layer_count = 1,
       .sampled = true});
-  RGResource taa_history =
-      graph.ImportTexture("TAAHistory", history_texture_);
+  RGResource taa_history = graph.ImportTexture("TAAHistory", state.history);
 
   RGResource pipeline_input = registry.Get("PipelineOutput");
   RGResource geo_depth = registry.Get("GeoDepth");
@@ -100,11 +107,11 @@ void TAAFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
   auto taa_pipeline = taa_pipeline_;
   uint32_t taa_pass = graph.AddPass(
       "TAA",
-      [this, pool, renderer, taa_pipeline](VkCommandBuffer) {
+      [&state, pool, renderer, taa_pipeline](VkCommandBuffer) {
         taa_pipeline->Bind();
         renderer->DrawFullscreen(
             taa_pipeline,
-            {taa_input_desc_, pool->GetDescriptor("GlobalDescriptor")});
+            {state.input.set(), pool->GetDescriptor("GlobalDescriptor")});
       });
   graph.PassReadsTexture(taa_pass, pipeline_input);
   // History is from the previous frame - external read to barrier without
@@ -116,52 +123,25 @@ void TAAFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
   graph.SetPassClearColor(taa_pass, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       taa_pass,
-      [this, renderer, pool, taa_pass, taa_out, taa_history, pipeline_input,
+      [&state, renderer, pool, taa_out, taa_history, pipeline_input,
        geo_depth](RenderGraph& g) {
-        auto output = g.GetTexture(taa_out);
-        auto input = g.GetTexture(pipeline_input);
-        auto history = g.GetTexture(taa_history);
-        auto depth = g.GetTexture(geo_depth);
         auto linear = renderer->GetDefaultLinearSampler();
-        auto nearest = renderer->GetDefaultNearestSampler();
-        auto taa_layout = renderer->GetDescriptorLayout("TAA");
-        auto present_layout = renderer->GetDescriptorLayout("Present");
-
-        if (taa_output_key_ != output.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, output->image_views_[0], linear);
-          desc->Bake();
-          output_desc_ = desc;
-          taa_output_key_ = output.get();
-        }
-
-        if (taa_input_key_ != input.get() ||
-            taa_history_key_ != history.get() ||
-            taa_depth_key_ != depth.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(taa_layout);
-          desc->AddCombinedImageSampler(0, input->image_views_[0], linear);
-          desc->AddCombinedImageSampler(1, history->image_views_[0], linear);
-          desc->AddCombinedImageSampler(2, depth->image_views_[0], nearest);
-          desc->Bake();
-          taa_input_desc_ = desc;
-          taa_input_key_ = input.get();
-          taa_history_key_ = history.get();
-          taa_depth_key_ = depth.get();
-        }
-
-        pool->SetTexture("PipelineOutput", output);
-        pool->SetDescriptor("PipelineOutputDescriptor", output_desc_);
+        state.input.Update(renderer->GetDescriptorLayout("TAA"),
+                           {{g.GetTexture(pipeline_input), linear},
+                            {g.GetTexture(taa_history), linear},
+                            {g.GetTexture(geo_depth),
+                             renderer->GetDefaultNearestSampler()}});
+        SetPipelineOutput(*pool, *renderer, state.output,
+                          g.GetTexture(taa_out));
       });
 
   // --- History copy pass ---
   auto copy_pipeline = copy_pipeline_;
   uint32_t taa_copy = graph.AddPass(
       "TAA History Copy",
-      [this, renderer, copy_pipeline](VkCommandBuffer) {
+      [&state, renderer, copy_pipeline](VkCommandBuffer) {
         copy_pipeline->Bind();
-        renderer->DrawFullscreen(copy_pipeline, {copy_input_desc_});
+        renderer->DrawFullscreen(copy_pipeline, {state.copy_input.set()});
       });
   graph.PassReadsTexture(taa_copy, taa_out);
   graph.PassWritesColor(taa_copy, taa_history);
@@ -169,24 +149,10 @@ void TAAFeature::AddPasses(RenderGraph& graph, RenderResourceRegistry& registry,
   graph.SetPassClearColor(taa_copy, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       taa_copy,
-      [this, renderer, taa_out, taa_history](RenderGraph& g) {
-        auto history = g.GetTexture(taa_history);
-        auto taa_output = g.GetTexture(taa_out);
-        auto linear = renderer->GetDefaultLinearSampler();
-        auto present_layout = renderer->GetDescriptorLayout("Present");
-
-        if (copy_history_key_ != history.get()) {
-          copy_history_key_ = history.get();
-        }
-
-        if (copy_input_key_ != taa_output.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, taa_output->image_views_[0], linear);
-          desc->Bake();
-          copy_input_desc_ = desc;
-          copy_input_key_ = taa_output.get();
-        }
+      [&state, renderer, taa_out](RenderGraph& g) {
+        state.copy_input.Update(renderer->GetDescriptorLayout("Present"),
+                                renderer->GetDefaultLinearSampler(),
+                                {g.GetTexture(taa_out)});
       });
 
   registry.Register("PipelineOutput", taa_out);

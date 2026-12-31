@@ -16,6 +16,16 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct FxaaState {
+  GraphInputs input;
+  GraphInputs output;
+};
+
+}  // namespace
+
 FXAAFeature::FXAAFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   push_constants_ = std::make_shared<FxaaPushConstants>();
@@ -66,15 +76,16 @@ void FXAAFeature::AddPasses(RenderGraph& graph,
 
   RGResource pipeline_input = registry.Get("PipelineOutput");
 
+  auto& state = ctx.resources.State<FxaaState>();
   auto pipeline = pipeline_;
   uint32_t fxaa_pass = graph.AddPass(
       "FXAA",
-      [this, renderer, pipeline, push_constants,
+      [&state, renderer, pipeline, push_constants,
        viewport_size](VkCommandBuffer) {
         push_constants->inverse_screen_size = {1.0f / viewport_size.x,
                                                1.0f / viewport_size.y};
         pipeline->Bind();
-        renderer->DrawFullscreen(pipeline, {input_desc_});
+        renderer->DrawFullscreen(pipeline, {state.input.set()});
       });
   graph.PassReadsTexture(fxaa_pass, pipeline_input);
   graph.PassWritesColor(fxaa_pass, fxaa_out);
@@ -82,32 +93,12 @@ void FXAAFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(fxaa_pass, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       fxaa_pass,
-      [this, renderer, pool, fxaa_out, pipeline_input](RenderGraph& g) {
-        auto output = g.GetTexture(fxaa_out);
-        auto input = g.GetTexture(pipeline_input);
-        auto present_layout = renderer->GetDescriptorLayout("Present");
-        auto linear = renderer->GetDefaultLinearSampler();
-
-        if (output_key_ != output.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, output->image_views_[0], linear);
-          desc->Bake();
-          output_desc_ = desc;
-          output_key_ = output.get();
-        }
-
-        if (input_key_ != input.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, input->image_views_[0], linear);
-          desc->Bake();
-          input_desc_ = desc;
-          input_key_ = input.get();
-        }
-
-        pool->SetTexture("PipelineOutput", output);
-        pool->SetDescriptor("PipelineOutputDescriptor", output_desc_);
+      [&state, renderer, pool, fxaa_out, pipeline_input](RenderGraph& g) {
+        state.input.Update(renderer->GetDescriptorLayout("Present"),
+                           renderer->GetDefaultLinearSampler(),
+                           {g.GetTexture(pipeline_input)});
+        SetPipelineOutput(*pool, *renderer, state.output,
+                          g.GetTexture(fxaa_out));
       });
 
   registry.Register("PipelineOutput", fxaa_out);

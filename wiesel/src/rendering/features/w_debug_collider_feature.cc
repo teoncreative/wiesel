@@ -32,6 +32,17 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct DebugColliderState {
+  GraphInputs drawn;
+  GraphInputs input;
+  GraphInputs output;
+};
+
+}  // namespace
+
 DebugColliderFeature::DebugColliderFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   SamplingMode msaa = renderer_->options().msaa_mode;
@@ -404,6 +415,7 @@ void DebugColliderFeature::AddPasses(RenderGraph& graph,
   PROFILE_ZONE_SCOPED_N("DebugColliderFeature::AddPasses");
 
   CameraResourcePool* pool = &ctx.resources;
+  auto& state = ctx.resources.State<DebugColliderState>();
   std::shared_ptr<Renderer> renderer = renderer_;
   MultiScene& scenes = ctx.scenes;
   auto pipeline = pipeline_;
@@ -918,17 +930,10 @@ void DebugColliderFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(draw_pass, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       draw_pass,
-      [this, renderer, debug_out](RenderGraph& g) {
-        auto resolve = g.GetTexture(debug_out);
-        if (draw_resolve_key_ != resolve.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(renderer->GetDescriptorLayout("Present"));
-          desc->AddCombinedImageSampler(0, resolve->image_views_[0],
-                                        renderer->GetDefaultLinearSampler());
-          desc->Bake();
-          draw_output_desc_ = desc;
-          draw_resolve_key_ = resolve.get();
-        }
+      [&state, renderer, debug_out](RenderGraph& g) {
+        state.drawn.Update(renderer->GetDescriptorLayout("Present"),
+                           renderer->GetDefaultLinearSampler(),
+                           {g.GetTexture(debug_out)});
       });
 
   // Composite pass: blend debug overlay onto PipelineOutput
@@ -946,10 +951,10 @@ void DebugColliderFeature::AddPasses(RenderGraph& graph,
   std::shared_ptr<Pipeline> comp_pipeline = comp_pipeline_;
   uint32_t comp_pass = graph.AddPass(
       "DebugCollidersComposite",
-      [this, renderer, comp_pipeline](VkCommandBuffer) {
+      [&state, renderer, comp_pipeline](VkCommandBuffer) {
         comp_pipeline->Bind();
-        renderer->DrawFullscreen(comp_pipeline, {comp_input_desc_});
-        renderer->DrawFullscreen(comp_pipeline, {draw_output_desc_});
+        renderer->DrawFullscreen(comp_pipeline, {state.input.set()});
+        renderer->DrawFullscreen(comp_pipeline, {state.drawn.set()});
       });
   graph.PassReadsTexture(comp_pass, pipeline_out);
   graph.PassReadsTexture(comp_pass, debug_out);
@@ -958,32 +963,12 @@ void DebugColliderFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(comp_pass, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       comp_pass,
-      [this, pool, comp_out, pipeline_out](RenderGraph& g) {
-        auto output = g.GetTexture(comp_out);
-        auto input = g.GetTexture(pipeline_out);
-        auto linear = renderer_->GetDefaultLinearSampler();
-        auto present_layout = renderer_->GetDescriptorLayout("Present");
-
-        if (comp_output_key_ != output.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, output->image_views_[0], linear);
-          desc->Bake();
-          comp_output_desc_ = desc;
-          comp_output_key_ = output.get();
-        }
-
-        if (comp_input_key_ != input.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, input->image_views_[0], linear);
-          desc->Bake();
-          comp_input_desc_ = desc;
-          comp_input_key_ = input.get();
-        }
-
-        pool->SetTexture("PipelineOutput", output);
-        pool->SetDescriptor("PipelineOutputDescriptor", comp_output_desc_);
+      [&state, renderer, pool, comp_out, pipeline_out](RenderGraph& g) {
+        state.input.Update(renderer->GetDescriptorLayout("Present"),
+                           renderer->GetDefaultLinearSampler(),
+                           {g.GetTexture(pipeline_out)});
+        SetPipelineOutput(*pool, *renderer, state.output,
+                          g.GetTexture(comp_out));
       });
 
   registry.Register("PipelineOutput", comp_out);

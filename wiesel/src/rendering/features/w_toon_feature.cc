@@ -16,6 +16,17 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct ToonState {
+  // The picture so far, normals and depth.
+  GraphInputs input;
+  GraphInputs output;
+};
+
+}  // namespace
+
 ToonFeature::ToonFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   // 3-sampler descriptor layout (scene color + normals + depth)
@@ -81,14 +92,15 @@ void ToonFeature::AddPasses(RenderGraph& graph,
 
   auto pipeline = pipeline_;
   auto input_layout = toon_input_layout_;
+  auto& state = ctx.resources.State<ToonState>();
   uint32_t toon_pass = graph.AddPass(
-      "Toon", [this, renderer, pipeline, push_constants](VkCommandBuffer) {
+      "Toon", [&state, renderer, pipeline, push_constants](VkCommandBuffer) {
         const RendererOptions& options = renderer->options();
         push_constants->bands = options.toon_bands;
         push_constants->edge_threshold = options.toon_edge_threshold;
         push_constants->edge_strength = options.toon_edge_strength;
         pipeline->Bind();
-        renderer->DrawFullscreen(pipeline, {input_desc_});
+        renderer->DrawFullscreen(pipeline, {state.input.set()});
       });
   graph.PassReadsTexture(toon_pass, pipeline_input);
   graph.PassReadsTexture(toon_pass, geo_normal);
@@ -98,41 +110,16 @@ void ToonFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(toon_pass, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       toon_pass,
-      [this, renderer, pool, toon_out, pipeline_input, geo_normal, geo_depth,
+      [&state, renderer, pool, toon_out, pipeline_input, geo_normal, geo_depth,
        input_layout](RenderGraph& g) {
-        auto output = g.GetTexture(toon_out);
-        auto input = g.GetTexture(pipeline_input);
-        auto normal = g.GetTexture(geo_normal);
-        auto depth = g.GetTexture(geo_depth);
-        auto linear = renderer->GetDefaultLinearSampler();
         auto nearest = renderer->GetDefaultNearestSampler();
-        auto present_layout = renderer->GetDescriptorLayout("Present");
-
-        if (output_key_ != output.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, output->image_views_[0], linear);
-          desc->Bake();
-          output_desc_ = desc;
-          output_key_ = output.get();
-        }
-
-        if (input_key_ != input.get() || normal_key_ != normal.get() ||
-            depth_key_ != depth.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(input_layout);
-          desc->AddCombinedImageSampler(0, input->image_views_[0], linear);
-          desc->AddCombinedImageSampler(1, normal->image_views_[0], nearest);
-          desc->AddCombinedImageSampler(2, depth->image_views_[0], nearest);
-          desc->Bake();
-          input_desc_ = desc;
-          input_key_ = input.get();
-          normal_key_ = normal.get();
-          depth_key_ = depth.get();
-        }
-
-        pool->SetTexture("PipelineOutput", output);
-        pool->SetDescriptor("PipelineOutputDescriptor", output_desc_);
+        state.input.Update(input_layout,
+                           {{g.GetTexture(pipeline_input),
+                             renderer->GetDefaultLinearSampler()},
+                            {g.GetTexture(geo_normal), nearest},
+                            {g.GetTexture(geo_depth), nearest}});
+        SetPipelineOutput(*pool, *renderer, state.output,
+                          g.GetTexture(toon_out));
       });
 
   registry.Register("PipelineOutput", toon_out);

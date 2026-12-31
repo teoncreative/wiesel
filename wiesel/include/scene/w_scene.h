@@ -140,17 +140,28 @@ class Scene {
   // themselves when they are destroyed.
   void EndBehaviors();
 
-  // Gives every camera the size of what it is seen in, in pixels, unless the
-  // scene has a resolution of its own.
+  // Gives every camera the size of its part of the game view, which is `size`
+  // pixels large unless the scene has a resolution of its own.
   void FitCameras(const glm::vec2& size);
+
+  // The size of the whole game view in pixels, which all cameras and the
+  // canvases on the screen share. Until FitCameras, and always without a
+  // window, it is the one the scene was saved with.
+  glm::vec2 GetGameViewSize() const {
+    return game_view_size_.x > 0 ? game_view_size_ : saved_view_size_;
+  }
+
+  void SetSavedViewSize(const glm::vec2& size) { saved_view_size_ = size; }
+
+  // The same as it is shown, in the pixels input reports: the editor scales it
+  // to its panel.
+  glm::vec2 GetDisplaySize() const;
 
   void SetViewportOrigin(glm::vec2 origin) { viewport_origin_ = origin; }
 
   glm::vec2 GetViewportOrigin() const { return viewport_origin_; }
 
   void SetViewportDisplaySize(glm::vec2 size) { viewport_display_size_ = size; }
-
-  glm::vec2 GetViewportDisplaySize() const { return viewport_display_size_; }
 
   // Set a per-camera render pipeline override.
   void SetRenderPipeline(entt::entity camera,
@@ -291,6 +302,8 @@ class Scene {
   std::unordered_set<entt::entity> destroy_queued_;
   // This camera is used to render the scene to the current camera
   std::shared_ptr<CameraData> current_camera_;
+  glm::vec2 game_view_size_{0.0f};  // zero until FitCameras
+  glm::vec2 saved_view_size_{1280.0f, 720.0f};
   std::shared_ptr<Skybox> skybox_;
   std::shared_ptr<Skybox> default_skybox_;
   AssetHandle skybox_asset_;

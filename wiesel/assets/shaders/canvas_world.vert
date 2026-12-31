@@ -33,8 +33,7 @@ layout(push_constant) uniform PushConstants {
 
 layout(location = 0) out vec2 outUV;
 layout(location = 1) out vec4 outColor;
-layout (location = 2) out flat uint outEntityId;
-layout (location = 3) out float outPremultiplied;
+layout(location = 2) out float outPremultiplied;
 
 const vec2 quadPos[6] = vec2[6](
     vec2(0, 0),
@@ -50,7 +49,6 @@ void main() {
 
     outUV = mix(uvRect.xy, uvRect.zw, localPos);
     outColor = color;
-    outEntityId = entityId;
     outPremultiplied = premultiplied;
 
     // Map element pixel position onto the canvas quad

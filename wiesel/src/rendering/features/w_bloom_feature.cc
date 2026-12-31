@@ -17,6 +17,27 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct BloomState {
+  GraphInputs extract;
+  // The selective extract reads the scene and the glow of opaque meshes in
+  // one set, then a set each for what is laid over them, back to front:
+  // transparent meshes ("TransparencyGlow") and effects ("ParticleGlow").
+  GraphInputs selective_scene;
+  std::array<GraphInputs, 2> selective_layers;
+  GraphInputs blur_h;
+  GraphInputs blur_v;
+  GraphInputs blur_h2;
+  GraphInputs blur_v2;
+  // The picture so far and the final blur.
+  GraphInputs composite;
+  GraphInputs output;
+};
+
+}  // namespace
+
 BloomFeature::BloomFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   extract_push_ = std::make_shared<BloomExtractPushConstants>();
@@ -134,6 +155,7 @@ void BloomFeature::AddPasses(RenderGraph& graph,
                              RenderContext& ctx) {
   PROFILE_ZONE_SCOPED_N("BloomFeature::AddPasses");
   auto* pool = &ctx.resources;
+  auto& state = ctx.resources.State<BloomState>();
   auto renderer = renderer_;
   auto& opts = renderer_->options();
   bool hq = opts.bloom_high_quality;
@@ -181,17 +203,16 @@ void BloomFeature::AddPasses(RenderGraph& graph,
   RGResource pipeline_input = registry.Get("PipelineOutput");
 
   // Wire a single-sampler stage (extract or blur iteration): pass reads
-  // input_resource, writes output_resource, resolve fn rebuilds the
-  // input descriptor when pool assignments change.
-  auto emit_stage = [&, this, renderer](
+  // input_resource, writes output_resource.
+  auto emit_stage = [&, renderer](
                         const std::shared_ptr<Pipeline>& pipeline,
-                        StageBindings& bindings, RGResource input_resource,
+                        GraphInputs& input, RGResource input_resource,
                         RGResource output_resource, const char* pass_name) {
     uint32_t pass = graph.AddPass(
         pass_name,
-        [renderer, pipeline, &bindings](VkCommandBuffer) {
+        [renderer, pipeline, &input](VkCommandBuffer) {
           pipeline->Bind();
-          renderer->DrawFullscreen(pipeline, {bindings.input_desc});
+          renderer->DrawFullscreen(pipeline, {input.set()});
         });
     graph.PassReadsTexture(pass, input_resource);
     graph.PassWritesColor(pass, output_resource);
@@ -199,25 +220,10 @@ void BloomFeature::AddPasses(RenderGraph& graph,
     graph.SetPassClearColor(pass, {0, 0, 0, 0});
     graph.SetPassResolveFn(
         pass,
-        [this, renderer, &bindings, input_resource,
-         output_resource](RenderGraph& g) {
-          auto output = g.GetTexture(output_resource);
-          auto input = g.GetTexture(input_resource);
-          auto linear = renderer->GetDefaultLinearSampler();
-          auto present_layout = renderer->GetDescriptorLayout("Present");
-
-          if (bindings.output_key != output.get()) {
-            bindings.output_key = output.get();
-          }
-
-          if (bindings.input_key != input.get()) {
-            auto desc = std::make_shared<DescriptorSet>();
-            desc->SetLayout(present_layout);
-            desc->AddCombinedImageSampler(0, input->image_views_[0], linear);
-            desc->Bake();
-            bindings.input_desc = desc;
-            bindings.input_key = input.get();
-          }
+        [renderer, &input, input_resource](RenderGraph& g) {
+          input.Update(renderer->GetDescriptorLayout("Present"),
+                       renderer->GetDefaultLinearSampler(),
+                       {g.GetTexture(input_resource)});
         });
   };
 
@@ -248,13 +254,14 @@ void BloomFeature::AddPasses(RenderGraph& graph,
     auto pipeline = selective_extract_pipeline_;
     uint32_t pass =
         graph.AddPass("Bloom Extract Selective",
-                      [this, renderer, pipeline, constants](VkCommandBuffer) {
+                      [this, &state, renderer, pipeline,
+                       constants](VkCommandBuffer) {
                         *selective_push_ = constants;
                         pipeline->Bind();
                         renderer->DrawFullscreen(
-                            pipeline, {selective_bindings_.scene_desc,
-                                       selective_bindings_.layers[0].desc,
-                                       selective_bindings_.layers[1].desc});
+                            pipeline, {state.selective_scene.set(),
+                                       state.selective_layers[0].set(),
+                                       state.selective_layers[1].set()});
                       });
     graph.PassReadsTexture(pass, pipeline_input);
     graph.PassReadsTexture(pass, mesh_glow);
@@ -266,45 +273,25 @@ void BloomFeature::AddPasses(RenderGraph& graph,
     graph.PassWritesColor(pass, extract_out);
     graph.SetPassViewport(pass, half_vp);
     graph.SetPassClearColor(pass, {0, 0, 0, 0});
-    graph.SetPassResolveFn(pass, [this, renderer, pipeline_input, mesh_glow,
+    graph.SetPassResolveFn(pass, [&state, renderer, pipeline_input, mesh_glow,
                                   layers](RenderGraph& g) {
-      auto scene = g.GetTexture(pipeline_input);
-      auto glow = g.GetTexture(mesh_glow);
       auto linear = renderer->GetDefaultLinearSampler();
-      SelectiveBindings& bindings = selective_bindings_;
-
-      if (bindings.scene_key != scene.get() ||
-          bindings.glow_key != glow.get()) {
-        auto desc = std::make_shared<DescriptorSet>();
-        desc->SetLayout(renderer->GetDescriptorLayout("Postprocess2Input"));
-        desc->AddCombinedImageSampler(0, scene->image_views_[0], linear);
-        desc->AddCombinedImageSampler(1, glow->image_views_[0], linear);
-        desc->Bake();
-        bindings.scene_desc = desc;
-        bindings.scene_key = scene.get();
-        bindings.glow_key = glow.get();
-      }
+      state.selective_scene.Update(
+          renderer->GetDescriptorLayout("Postprocess2Input"), linear,
+          {g.GetTexture(pipeline_input), g.GetTexture(mesh_glow)});
       for (size_t i = 0; i < layers.size(); i++) {
-        auto texture = g.GetTexture(layers[i]);
-        SelectiveBindings::Layer& layer = bindings.layers[i];
-        if (layer.key == texture.get()) {
-          continue;
-        }
-        auto desc = std::make_shared<DescriptorSet>();
-        desc->SetLayout(renderer->GetDescriptorLayout("Present"));
-        desc->AddCombinedImageSampler(0, texture->image_views_[0], linear);
-        desc->Bake();
-        layer.desc = desc;
-        layer.key = texture.get();
+        state.selective_layers[i].Update(
+            renderer->GetDescriptorLayout("Present"), linear,
+            {g.GetTexture(layers[i])});
       }
     });
   } else {
-    emit_stage(extract_pipeline_, extract_bindings_, pipeline_input,
+    emit_stage(extract_pipeline_, state.extract, pipeline_input,
                extract_out, "Bloom Extract");
   }
-  emit_stage(blur_h_pipeline_, blur_h_bindings_, extract_out, blur_h_out,
+  emit_stage(blur_h_pipeline_, state.blur_h, extract_out, blur_h_out,
              "Bloom Blur H");
-  emit_stage(blur_v_pipeline_, blur_v_bindings_, blur_h_out, blur_v_out,
+  emit_stage(blur_v_pipeline_, state.blur_v, blur_h_out, blur_v_out,
              "Bloom Blur V");
 
   RGResource final_blur = blur_v_out;
@@ -314,9 +301,9 @@ void BloomFeature::AddPasses(RenderGraph& graph,
     half_desc.name = "bloom.blur_v2";
     RGResource blur_v2_out = graph.DeclareTransient(half_desc);
 
-    emit_stage(blur_h2_pipeline_, blur_h2_bindings_, blur_v_out, blur_h2_out,
+    emit_stage(blur_h2_pipeline_, state.blur_h2, blur_v_out, blur_h2_out,
                "Bloom Blur H2");
-    emit_stage(blur_v2_pipeline_, blur_v2_bindings_, blur_h2_out, blur_v2_out,
+    emit_stage(blur_v2_pipeline_, state.blur_v2, blur_h2_out, blur_v2_out,
                "Bloom Blur V2");
 
     final_blur = blur_v2_out;
@@ -327,9 +314,9 @@ void BloomFeature::AddPasses(RenderGraph& graph,
   auto composite_pipeline = composite_pipeline_;
   uint32_t comp_pass = graph.AddPass(
       "Bloom Composite",
-      [this, renderer, composite_pipeline](VkCommandBuffer) {
+      [&state, renderer, composite_pipeline](VkCommandBuffer) {
         composite_pipeline->Bind();
-        renderer->DrawFullscreen(composite_pipeline, {composite_input_desc_});
+        renderer->DrawFullscreen(composite_pipeline, {state.composite.set()});
       });
   graph.PassReadsTexture(comp_pass, pipeline_input);
   graph.PassReadsTexture(comp_pass, final_blur);
@@ -338,39 +325,14 @@ void BloomFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(comp_pass, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       comp_pass,
-      [this, renderer, pool, composite_out, pipeline_input,
+      [&state, renderer, pool, composite_out, pipeline_input,
        final_blur](RenderGraph& g) {
-        auto output = g.GetTexture(composite_out);
-        auto input = g.GetTexture(pipeline_input);
-        auto blur = g.GetTexture(final_blur);
-        auto linear = renderer->GetDefaultLinearSampler();
-        auto present_layout = renderer->GetDescriptorLayout("Present");
-        auto two_input_layout =
-            renderer->GetDescriptorLayout("Postprocess2Input");
-
-        if (composite_output_key_ != output.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, output->image_views_[0], linear);
-          desc->Bake();
-          composite_output_desc_ = desc;
-          composite_output_key_ = output.get();
-        }
-
-        if (composite_input_key_ != input.get() ||
-            composite_blur_key_ != blur.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(two_input_layout);
-          desc->AddCombinedImageSampler(0, input->image_views_[0], linear);
-          desc->AddCombinedImageSampler(1, blur->image_views_[0], linear);
-          desc->Bake();
-          composite_input_desc_ = desc;
-          composite_input_key_ = input.get();
-          composite_blur_key_ = blur.get();
-        }
-
-        pool->SetTexture("PipelineOutput", output);
-        pool->SetDescriptor("PipelineOutputDescriptor", composite_output_desc_);
+        state.composite.Update(
+            renderer->GetDescriptorLayout("Postprocess2Input"),
+            renderer->GetDefaultLinearSampler(),
+            {g.GetTexture(pipeline_input), g.GetTexture(final_blur)});
+        SetPipelineOutput(*pool, *renderer, state.output,
+                          g.GetTexture(composite_out));
       });
 
   registry.Register("PipelineOutput", composite_out);

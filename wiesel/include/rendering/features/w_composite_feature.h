@@ -15,9 +15,6 @@
 
 namespace wiesel {
 
-class AttachmentTexture;
-class DescriptorSet;
-
 class CompositeFeature : public RenderFeature {
  public:
   explicit CompositeFeature(std::shared_ptr<Renderer> renderer);
@@ -32,9 +29,6 @@ class CompositeFeature : public RenderFeature {
   static inline std::string name_ = "Composite";
   std::shared_ptr<Renderer> renderer_;
   std::shared_ptr<Pipeline> pipeline_;
-
-  std::shared_ptr<DescriptorSet> output_desc_;
-  AttachmentTexture* resolve_key_ = nullptr;
 };
 
 }  // namespace wiesel

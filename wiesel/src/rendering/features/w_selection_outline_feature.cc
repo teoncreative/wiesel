@@ -20,6 +20,19 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct SelectionOutlineState {
+  GraphInputs blur_h;
+  GraphInputs blur_v;
+  // The picture so far, the blurred mask and the mask.
+  GraphInputs composite;
+  GraphInputs output;
+};
+
+}  // namespace
+
 SelectionOutlineFeature::SelectionOutlineFeature(
     std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
@@ -139,6 +152,7 @@ void SelectionOutlineFeature::AddPasses(RenderGraph& graph,
   PROFILE_ZONE_SCOPED_N("SelectionOutlineFeature::AddPasses");
 
   CameraResourcePool* pool = &ctx.resources;
+  auto& state = ctx.resources.State<SelectionOutlineState>();
 
   struct MeshDraw {
     std::shared_ptr<Mesh> mesh;
@@ -265,15 +279,15 @@ void SelectionOutlineFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(mask_pass, {0, 0, 0, 0});
 
   // --- Blur helper (single-sampler R8 blur) ---
-  auto emit_blur = [&, this, renderer](
+  auto emit_blur = [&, renderer](
                        const std::shared_ptr<Pipeline>& pipeline,
-                       BlurBindings& bindings, RGResource input_resource,
+                       GraphInputs& input, RGResource input_resource,
                        RGResource output_resource, const char* pass_name) {
     uint32_t pass = graph.AddPass(
         pass_name,
-        [renderer, pipeline, &bindings](VkCommandBuffer) {
+        [renderer, pipeline, &input](VkCommandBuffer) {
           pipeline->Bind();
-          Engine::renderer()->DrawFullscreen(pipeline, {bindings.input_desc});
+          Engine::renderer()->DrawFullscreen(pipeline, {input.set()});
         });
     graph.PassReadsTexture(pass, input_resource);
     graph.PassWritesColor(pass, output_resource);
@@ -281,38 +295,25 @@ void SelectionOutlineFeature::AddPasses(RenderGraph& graph,
     graph.SetPassClearColor(pass, {0, 0, 0, 0});
     graph.SetPassResolveFn(
         pass,
-        [this, renderer, &bindings, input_resource,
-         output_resource](RenderGraph& g) {
-          auto output = g.GetTexture(output_resource);
-          auto input = g.GetTexture(input_resource);
-          auto linear = renderer->GetDefaultLinearSampler();
-
-          if (bindings.output_key != output.get()) {
-            bindings.output_key = output.get();
-          }
-
-          if (bindings.input_key != input.get()) {
-            auto desc = std::make_shared<DescriptorSet>();
-            desc->SetLayout(renderer->GetDescriptorLayout("Present"));
-            desc->AddCombinedImageSampler(0, input->image_views_[0], linear);
-            desc->Bake();
-            bindings.input_desc = desc;
-            bindings.input_key = input.get();
-          }
+        [renderer, &input, input_resource](RenderGraph& g) {
+          input.Update(renderer->GetDescriptorLayout("Present"),
+                       renderer->GetDefaultLinearSampler(),
+                       {g.GetTexture(input_resource)});
         });
   };
 
-  emit_blur(blur_h_pipeline, blur_h_bindings_, mask_out, blur_h_out,
+  emit_blur(blur_h_pipeline, state.blur_h, mask_out, blur_h_out,
             "SelectionBlurH");
-  emit_blur(blur_v_pipeline, blur_v_bindings_, blur_h_out, blur_v_out,
+  emit_blur(blur_v_pipeline, state.blur_v, blur_h_out, blur_v_out,
             "SelectionBlurV");
 
   // --- Composite pass ---
   uint32_t comp_pass = graph.AddPass(
       "SelectionOutlineComposite",
-      [this, comp_pipeline](VkCommandBuffer) {
+      [&state, comp_pipeline](VkCommandBuffer) {
         comp_pipeline->Bind();
-        Engine::renderer()->DrawFullscreen(comp_pipeline, {comp_input_desc_});
+        Engine::renderer()->DrawFullscreen(comp_pipeline,
+                                           {state.composite.set()});
       });
   if (pipeline_out.IsValid()) {
     graph.PassReadsTexture(comp_pass, pipeline_out);
@@ -324,45 +325,16 @@ void SelectionOutlineFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(comp_pass, {0, 0, 0, 1});
   graph.SetPassResolveFn(
       comp_pass,
-      [this, renderer, pool, comp_out, pipeline_out, blur_v_out,
+      [this, &state, renderer, pool, comp_out, pipeline_out, blur_v_out,
        mask_out](RenderGraph& g) {
-        auto output = g.GetTexture(comp_out);
-        auto scene = pipeline_out.IsValid() ? g.GetTexture(pipeline_out)
-                                            : std::shared_ptr<AttachmentTexture>{};
-        auto blur = g.GetTexture(blur_v_out);
-        auto mask = g.GetTexture(mask_out);
         auto linear = renderer->GetDefaultLinearSampler();
-        auto nearest = renderer->GetDefaultNearestSampler();
-        auto present_layout = renderer->GetDescriptorLayout("Present");
-
-        if (comp_output_key_ != output.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, output->image_views_[0], linear);
-          desc->Bake();
-          output_desc_ = desc;
-          comp_output_key_ = output.get();
-        }
-
-        AttachmentTexture* scene_key = scene ? scene.get() : nullptr;
-        if (comp_scene_key_ != scene_key || comp_blur_key_ != blur.get() ||
-            comp_mask_key_ != mask.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(comp_desc_layout_);
-          if (scene) {
-            desc->AddCombinedImageSampler(0, scene->image_views_[0], linear);
-          }
-          desc->AddCombinedImageSampler(1, blur->image_views_[0], linear);
-          desc->AddCombinedImageSampler(2, mask->image_views_[0], nearest);
-          desc->Bake();
-          comp_input_desc_ = desc;
-          comp_scene_key_ = scene_key;
-          comp_blur_key_ = blur.get();
-          comp_mask_key_ = mask.get();
-        }
-
-        pool->SetTexture("PipelineOutput", output);
-        pool->SetDescriptor("PipelineOutputDescriptor", output_desc_);
+        state.composite.Update(comp_desc_layout_,
+                               {{g.GetTexture(pipeline_out), linear},
+                                {g.GetTexture(blur_v_out), linear},
+                                {g.GetTexture(mask_out),
+                                 renderer->GetDefaultNearestSampler()}});
+        SetPipelineOutput(*pool, *renderer, state.output,
+                          g.GetTexture(comp_out));
       });
 
   registry.Register("PipelineOutput", comp_out);

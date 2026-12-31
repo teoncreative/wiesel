@@ -16,6 +16,16 @@
 
 namespace wiesel {
 
+namespace {
+
+// What it keeps per camera.
+struct MotionBlurState {
+  GraphInputs input;
+  GraphInputs output;
+};
+
+}  // namespace
+
 MotionBlurFeature::MotionBlurFeature(std::shared_ptr<Renderer> renderer)
     : renderer_(std::move(renderer)) {
   // Pipeline (2-input layout + global layout + push constants)
@@ -67,16 +77,18 @@ void MotionBlurFeature::AddPasses(RenderGraph& graph,
   RGResource pipeline_input = registry.Get("PipelineOutput");
   RGResource geo_world_pos = registry.Get("GeoWorldPos");
 
+  auto& state = ctx.resources.State<MotionBlurState>();
   auto pipeline = pipeline_;
   uint32_t motion_blur = graph.AddPass(
       "MotionBlur",
-      [this, pool, renderer, pipeline, push_constants](VkCommandBuffer) {
+      [&state, pool, renderer, pipeline, push_constants](VkCommandBuffer) {
         auto& s = renderer->options();
         push_constants->strength = s.motion_blur_strength;
         push_constants->num_samples = s.motion_blur_samples;
         pipeline->Bind();
         renderer->DrawFullscreen(
-            pipeline, {input_desc_, pool->GetDescriptor("GlobalDescriptor")});
+            pipeline,
+            {state.input.set(), pool->GetDescriptor("GlobalDescriptor")});
       });
   graph.PassReadsTexture(motion_blur, pipeline_input);
   graph.PassReadsTexture(motion_blur, geo_world_pos);
@@ -85,39 +97,16 @@ void MotionBlurFeature::AddPasses(RenderGraph& graph,
   graph.SetPassClearColor(motion_blur, {0, 0, 0, 0});
   graph.SetPassResolveFn(
       motion_blur,
-      [this, renderer, pool, motion_blur_out, pipeline_input,
+      [&state, renderer, pool, motion_blur_out, pipeline_input,
        geo_world_pos](RenderGraph& g) {
-        auto output = g.GetTexture(motion_blur_out);
-        auto input = g.GetTexture(pipeline_input);
-        auto world_pos = g.GetTexture(geo_world_pos);
-        auto linear = renderer->GetDefaultLinearSampler();
-        auto nearest = renderer->GetDefaultNearestSampler();
-        auto two_input_layout =
-            renderer->GetDescriptorLayout("Postprocess2Input");
-        auto present_layout = renderer->GetDescriptorLayout("Present");
-
-        if (output_key_ != output.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(present_layout);
-          desc->AddCombinedImageSampler(0, output->image_views_[0], linear);
-          desc->Bake();
-          output_desc_ = desc;
-          output_key_ = output.get();
-        }
-
-        if (input_key_ != input.get() || world_pos_key_ != world_pos.get()) {
-          auto desc = std::make_shared<DescriptorSet>();
-          desc->SetLayout(two_input_layout);
-          desc->AddCombinedImageSampler(0, input->image_views_[0], linear);
-          desc->AddCombinedImageSampler(1, world_pos->image_views_[0], nearest);
-          desc->Bake();
-          input_desc_ = desc;
-          input_key_ = input.get();
-          world_pos_key_ = world_pos.get();
-        }
-
-        pool->SetTexture("PipelineOutput", output);
-        pool->SetDescriptor("PipelineOutputDescriptor", output_desc_);
+        state.input.Update(
+            renderer->GetDescriptorLayout("Postprocess2Input"),
+            {{g.GetTexture(pipeline_input),
+              renderer->GetDefaultLinearSampler()},
+             {g.GetTexture(geo_world_pos),
+              renderer->GetDefaultNearestSampler()}});
+        SetPipelineOutput(*pool, *renderer, state.output,
+                          g.GetTexture(motion_blur_out));
       });
 
   registry.Register("PipelineOutput", motion_blur_out);
