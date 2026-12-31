@@ -257,6 +257,13 @@ class Renderer {
   std::shared_ptr<MemoryBuffer> CreateVertexBuffer(
       const std::string& debug_name, std::vector<T> vertices);
 
+  // A buffer with all `parts` one after the other, in memory that this side
+  // writes and the graphics card reads. For data that is used a few times:
+  // slower to read than CreateVertexBuffer, but there is no copy to wait for.
+  std::shared_ptr<MemoryBuffer> CreateHostBuffer(
+      const std::string& debug_name, VkBufferUsageFlags usage,
+      std::initializer_list<std::span<const std::byte>> parts);
+
   std::shared_ptr<IndexBuffer> CreateIndexBuffer(const std::string& debug_name,
                                                  std::vector<Index> indices);
 

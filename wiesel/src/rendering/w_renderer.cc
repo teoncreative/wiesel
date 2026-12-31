@@ -281,8 +281,35 @@ template std::shared_ptr<MemoryBuffer>
 Renderer::CreateVertexBuffer<BillboardVertex>(const std::string& debug_name,
                                               std::vector<BillboardVertex>);
 
-template std::shared_ptr<MemoryBuffer> Renderer::CreateVertexBuffer<RmlVertex>(
-    const std::string& debug_name, std::vector<RmlVertex>);
+std::shared_ptr<MemoryBuffer> Renderer::CreateHostBuffer(
+    const std::string& debug_name, VkBufferUsageFlags usage,
+    std::initializer_list<std::span<const std::byte>> parts) {
+  PROFILE_ZONE_SCOPED();
+  VkDeviceSize size = 0;
+  for (std::span<const std::byte> part : parts) {
+    size += part.size();
+  }
+  auto buffer = std::make_shared<MemoryBuffer>(MemoryTypeVertexBuffer);
+  buffer->size_ = static_cast<uint32_t>(size);
+  VmaAllocation allocation;
+  CreateBuffer(size, usage,
+               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                   VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+               buffer->buffer_handle_, allocation);
+  buffer->vma_buffer_ = std::make_unique<VmaBuffer>(
+      vma_allocator_, buffer->buffer_handle_, allocation, debug_name);
+
+  void* mapped;
+  WIESEL_CHECK_VKRESULT(vmaMapMemory(vma_allocator_, allocation, &mapped));
+  auto* to = static_cast<std::byte*>(mapped);
+  for (std::span<const std::byte> part : parts) {
+    to = std::ranges::copy(part, to).out;
+  }
+  vmaUnmapMemory(vma_allocator_, allocation);
+  WIESEL_CHECK_VKRESULT(
+      vmaFlushAllocation(vma_allocator_, allocation, 0, VK_WHOLE_SIZE));
+  return buffer;
+}
 
 std::shared_ptr<IndexBuffer> Renderer::CreateIndexBuffer(
     const std::string& debug_name, std::vector<Index> indices) {

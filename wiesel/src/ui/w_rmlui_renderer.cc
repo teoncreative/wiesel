@@ -185,10 +185,10 @@ void RmlRenderInterface::RenderGeometryWithPipeline(
   vkCmdBindDescriptorSets(active_cmd_, VK_PIPELINE_BIND_POINT_GRAPHICS,
                           pipeline->layout_, 0, 1, &ds, 0, nullptr);
 
-  VkBuffer vb = compiled->vertex_buffer->buffer_handle_;
-  VkDeviceSize offset = 0;
-  vkCmdBindVertexBuffers(active_cmd_, 0, 1, &vb, &offset);
-  vkCmdBindIndexBuffer(active_cmd_, compiled->index_buffer->buffer_handle_, 0,
+  const VkBuffer buffer = compiled->buffer->buffer_handle_;
+  const VkDeviceSize offset = 0;
+  vkCmdBindVertexBuffers(active_cmd_, 0, 1, &buffer, &offset);
+  vkCmdBindIndexBuffer(active_cmd_, buffer, compiled->index_offset,
                        VK_INDEX_TYPE_UINT32);
   vkCmdDrawIndexed(active_cmd_, compiled->index_count, 1, 0, 0, 0);
 }
@@ -196,8 +196,6 @@ void RmlRenderInterface::RenderGeometryWithPipeline(
 Rml::CompiledGeometryHandle RmlRenderInterface::CompileGeometry(
     Rml::Span<const Rml::Vertex> vertices, Rml::Span<const int> indices) {
   PROFILE_ZONE_SCOPED_N("RmlUi::CompileGeometry");
-  auto* compiled = new RmlCompiledGeometry();
-
   std::vector<RmlVertex> verts(vertices.size());
   for (size_t i = 0; i < vertices.size(); i++) {
     const Rml::Vertex& rv = vertices[i];
@@ -206,15 +204,16 @@ Rml::CompiledGeometryHandle RmlRenderInterface::CompileGeometry(
                      (rv.colour.blue << 16) | (rv.colour.alpha << 24);
     verts[i].tex_coord = {rv.tex_coord.x, rv.tex_coord.y};
   }
-  compiled->vertex_buffer = renderer_->CreateVertexBuffer(
-      "RmlCompiledGeometry::vertex_buffer", verts);
+  static_assert(sizeof(int) == sizeof(uint32_t));
 
-  std::vector<Index> idx(indices.size());
-  for (size_t i = 0; i < indices.size(); i++) {
-    idx[i] = static_cast<Index>(indices[i]);
-  }
-  compiled->index_buffer =
-      renderer_->CreateIndexBuffer("RmlCompiledGeometry::index_buffer", idx);
+  // Made anew for every text that changes, so nothing may wait for it.
+  auto* compiled = new RmlCompiledGeometry();
+  compiled->buffer = renderer_->CreateHostBuffer(
+      "RmlCompiledGeometry",
+      VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+      {std::as_bytes(std::span(verts)),
+       std::as_bytes(std::span(indices.data(), indices.size()))});
+  compiled->index_offset = verts.size() * sizeof(RmlVertex);
   compiled->index_count = static_cast<uint32_t>(indices.size());
 
   return reinterpret_cast<Rml::CompiledGeometryHandle>(compiled);

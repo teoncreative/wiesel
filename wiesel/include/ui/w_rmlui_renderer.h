@@ -45,8 +45,9 @@ struct RmlVertex {
 
 // Compiled geometry stored by the render backend
 struct RmlCompiledGeometry {
-  std::shared_ptr<MemoryBuffer> vertex_buffer;
-  std::shared_ptr<IndexBuffer> index_buffer;
+  // The vertices and after them the indices.
+  std::shared_ptr<MemoryBuffer> buffer;
+  VkDeviceSize index_offset = 0;
   uint32_t index_count = 0;
 };
 
