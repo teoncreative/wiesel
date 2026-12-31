@@ -18,14 +18,9 @@
 #include "events/w_keyevents.h"
 #include "events/w_mouseevents.h"
 #include "util/w_keycodes.h"
+#include "util/w_platform.h"
 
 namespace wiesel {
-
-#if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_ANDROID)
-static constexpr bool kIsPhone = true;
-#else
-static constexpr bool kIsPhone = false;
-#endif
 
 // SDL counts from one and has the middle button before the right one.
 static MouseCode ToMouseCode(uint8_t sdl_button) {

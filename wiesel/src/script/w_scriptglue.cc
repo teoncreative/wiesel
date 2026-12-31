@@ -4237,6 +4237,10 @@ void Internals_Settings_SetRTShadows(bool value) {
   RenderOptions().rt_shadows_enabled = value;
 }
 
+bool Internals_Settings_IsMobile() {
+  return Engine::app().is_mobile();
+}
+
 bool Internals_Settings_IsRTSupported() {
   auto renderer = Engine::renderer();
   return renderer && renderer->IsRayTracingSupported();
@@ -5429,6 +5433,7 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Settings_GetRTShadows);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetRTShadows);
   WIESEL_ADD_INTERNAL_CALL(Settings_IsRTSupported);
+  WIESEL_ADD_INTERNAL_CALL(Settings_IsMobile);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetAAMode);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetAAMode);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetBloomIntensity);

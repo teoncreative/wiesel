@@ -22,6 +22,7 @@
 #include "layer/w_layerimgui.h"
 #include "rendering/w_renderer.h"
 #include "scene/w_scene.h"
+#include "util/w_platform.h"
 #include "util/w_utils.h"
 
 namespace wiesel {
@@ -61,6 +62,10 @@ class Application {
   WIESEL_GETTER_FN float_t GetMaxFPS() const { return max_fps_; }
 
   void SetIdleMaxFPS(float_t fps) { idle_max_fps_ = fps; }
+
+  // On a phone or tablet, or pretending to be for a test.
+  bool is_mobile() const { return is_mobile_; }
+  void SetMobile(bool is_mobile) { is_mobile_ = is_mobile; }
 
   void SetIdleTimeout(float_t seconds) { idle_timeout_ = seconds; }
 
@@ -115,6 +120,7 @@ class Application {
   uint64_t frame_start_ns_ = 0;
   float_t max_fps_ = 0.0f;        // 0 = unlimited
   float_t idle_max_fps_ = 15.0f;  // FPS when idle (no input)
+  bool is_mobile_ = kIsPhone;
   // Seconds of no input before idle mode. Never, unless an application asks:
   // a game goes on while the player only watches.
   float_t idle_timeout_ = std::numeric_limits<float_t>::infinity();

@@ -135,6 +135,15 @@ namespace WieselEngine
             get { return Internals.Settings_IsRTSupported(); }
         }
 
+        /// <summary>
+        /// The game runs on a phone or tablet: always over the whole screen, and
+        /// on a battery. The console command mobile pretends it on a computer.
+        /// </summary>
+        public static bool IsMobile
+        {
+            get { return Internals.Settings_IsMobile(); }
+        }
+
         public static AntiAliasingMode AAMode
         {
             get { return (AntiAliasingMode)Internals.Settings_GetAAMode(); }

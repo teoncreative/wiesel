@@ -1404,6 +1404,8 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Settings_IsRTSupported();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Settings_IsMobile();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern int Settings_GetAAMode();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetAAMode(int mode);

@@ -78,6 +78,12 @@ void RegisterEngineCommands(DeveloperConsole& console) {
                                   time.minute, time.second),
             static_cast<uint32_t>(std::max(ctx.Int("frames later", 0), 0)));
       });
+
+  console.Register(
+      "mobile", "Pretend that the game runs on a phone",
+      Params::Make(Params::Bool("on", true)), [](const CommandContext& ctx) {
+        Engine::app().SetMobile(ctx.Bool("on", true));
+      });
 }
 
 }  // namespace wiesel
