@@ -379,6 +379,9 @@ class ScriptManager {
   // What that was when the scripts were compiled.
   const std::string& game_commit() const { return game_commit_; }
 
+  // Since the program started.
+  int CountGarbageCollections() const;
+
   bool IsCompiling() const { return compiling_; }
 
   const CompileResult& last_compile_result() const {

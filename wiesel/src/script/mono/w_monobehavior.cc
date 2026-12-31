@@ -10,6 +10,7 @@
 
 #include "script/mono/w_monobehavior.h"
 
+#include "debug/w_profile_scope.h"
 #include "events/w_network_events.h"
 #include "input/w_input.h"
 #include "networking/w_replication_types.h"
@@ -32,6 +33,7 @@ void MonoBehavior::OnUpdate(float_t delta_time) {
   if (unset_ || !enabled_) {
     return;
   }
+  ProfileScope zone(name_);
   script_instance_->OnUpdate(delta_time);
 }
 
@@ -39,6 +41,7 @@ bool MonoBehavior::OnLateUpdate(float_t delta_time) {
   if (unset_ || !enabled_) {
     return false;
   }
+  ProfileScope zone(name_);
   return script_instance_->OnLateUpdate(delta_time);
 }
 

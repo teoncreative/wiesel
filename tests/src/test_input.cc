@@ -168,6 +168,33 @@ WIESEL_TEST(ActionBoundToNoSuchButtonStaysQuiet) {
   EXPECT_TRUE(input.GetActionDown("Jump"));
 }
 
+WIESEL_TEST(CapturedInputLetsGoOfEverything) {
+  InputManager input;
+  auto press = [&input](KeyCode key) {
+    KeyPressedEvent event(key, false);
+    input.TrackKeys(event);
+    input.OnEvent(event);
+  };
+  press(KeyW);
+  MouseButtonPressedEvent click(kMouseButton0);
+  input.OnEvent(click);
+  EXPECT_TRUE(input.IsKeyPressed(KeyW));
+  EXPECT_TRUE(input.IsMouseButtonPressed(kMouseButton0));
+
+  input.SetCaptured(true);
+  input.Update();
+  EXPECT_TRUE(!input.IsKeyPressed(KeyW));
+  EXPECT_TRUE(!input.IsMouseButtonPressed(kMouseButton0));
+  // What is typed into a console, which keeps it from OnEvent.
+  KeyPressedEvent typed(KeyD, false);
+  input.TrackKeys(typed);
+  EXPECT_TRUE(!input.IsKeyPressed(KeyD));
+
+  input.SetCaptured(false);
+  press(KeyD);
+  EXPECT_TRUE(input.IsKeyPressed(KeyD));
+}
+
 // What a made up gamepad was told last.
 struct Motors {
   uint16_t low = 0;

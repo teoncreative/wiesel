@@ -1152,6 +1152,20 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern string Application_GetEngineCommit();
 
+        // Developer tools
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool DeveloperTools_GetConsoleAllowed();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void DeveloperTools_SetConsoleAllowed(bool allowed);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool DeveloperTools_GetProfilerAllowed();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void DeveloperTools_SetProfilerAllowed(bool allowed);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Profiler_Begin(string name);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Profiler_End();
+
         // Entity tags
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Entity_HasTag(ulong scenePtr, ulong entityId, string tag);

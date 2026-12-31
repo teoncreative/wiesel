@@ -12,9 +12,11 @@
 #include "rendering/w_renderer.h"
 #include "asset/w_asset_properties.h"
 #include "asset/w_image_file.h"
+#include "debug/w_profile_scope.h"
 #include "rendering/features/w_billboard_feature.h"
 #include "rendering/features/w_debug_collider_feature.h"
 #include "rendering/w_acceleration_structure.h"
+#include "rendering/w_gpu_timer.h"
 #include "rendering/w_mesh_instance_batcher.h"
 #include "rendering/w_ssao_kernel.h"
 #include "rendering/w_mesh_render_utils.h"
@@ -172,6 +174,9 @@ void Renderer::Initialize(const RendererProperties&& properties) {
 #endif
 
   CreateLogicalDevice();
+  gpu_timer_ = std::make_unique<GpuTimer>(physical_device_, logical_device_,
+                                          GetGraphicsQueueFamilyIndex(),
+                                          kMaxFramesInFlight);
   VkPipelineCacheCreateInfo cache_info{};
   cache_info.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
   WIESEL_CHECK_VKRESULT(vkCreatePipelineCache(logical_device_, &cache_info,
@@ -1622,6 +1627,7 @@ void Renderer::Cleanup() {
   WaitForGPU();
 
   transient_resource_pool_ = nullptr;
+  gpu_timer_ = nullptr;
 
   camera_ = nullptr;
   quad_index_buffer_ = nullptr;
@@ -3182,13 +3188,18 @@ void Renderer::BeginRender() {
   transient_resource_pool_->BeginFrame();
 
   // Wait for this frame slot's previous work to complete
-  WIESEL_CHECK_VKRESULT(vkWaitForFences(
-      logical_device_, 1, &fences_[current_frame_], VK_TRUE, UINT64_MAX));
+  {
+    ProfileScope zone = ProfileScope::Waiting("Wait for the GPU");
+    WIESEL_CHECK_VKRESULT(vkWaitForFences(
+        logical_device_, 1, &fences_[current_frame_], VK_TRUE, UINT64_MAX));
+  }
   WIESEL_CHECK_VKRESULT(
       vkResetFences(logical_device_, 1, &fences_[current_frame_]));
 
   command_buffers_[current_frame_]->Reset();
   command_buffers_[current_frame_]->Begin();
+  gpu_timer_->BeginFrame(command_buffers_[current_frame_]->handle_,
+                         current_frame_);
 
   // Reloading stuff
   if (recreate_swap_chain_) {
@@ -3227,10 +3238,13 @@ uint64_t Renderer::GetDeviceMemorySize() const {
 
 bool Renderer::BeginPresent() {
   PROFILE_ZONE_SCOPED();
-  VkResult result =
-      vkAcquireNextImageKHR(logical_device_, swap_chain_, UINT64_MAX,
-                            image_available_semaphores_[current_frame_],
-                            VK_NULL_HANDLE, &image_index_);
+  VkResult result;
+  {
+    ProfileScope zone = ProfileScope::Waiting("Wait for the display");
+    result = vkAcquireNextImageKHR(logical_device_, swap_chain_, UINT64_MAX,
+                                   image_available_semaphores_[current_frame_],
+                                   VK_NULL_HANDLE, &image_index_);
+  }
   if (result == VK_ERROR_OUT_OF_DATE_KHR) {
     LOG_INFO(
         "Received VK_ERROR_OUT_OF_DATE_KHR, trying to recreate swap chain.");
@@ -3240,6 +3254,7 @@ bool Renderer::BeginPresent() {
     // render_order here -- render_finished is skipped because the
     // presentation engine may still reference it from a prior present, and
     // signaling it again would violate the Vulkan spec.
+    gpu_timer_->EndFrame(command_buffers_[current_frame_]->handle_);
     command_buffers_[current_frame_]->End();
     VkCommandBufferSubmitInfo cmd_info{};
     cmd_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO;
@@ -3364,6 +3379,7 @@ void Renderer::EndPresent() {
   swap_chain_texture_->current_layout_ = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 
   PROFILE_GPU_COLLECT(tracy_ctx_, command_buffers_[current_frame_]->handle_);
+  gpu_timer_->EndFrame(cmd);
   command_buffers_[current_frame_]->End();
 
   // Presentation
@@ -3409,6 +3425,7 @@ void Renderer::EndPresent() {
 
   VkResult result;
   {
+    ProfileScope zone("Submit");
     std::lock_guard<std::mutex> lock(queue_mutex_);
     WIESEL_CHECK_VKRESULT(vkQueueSubmit2(graphics_queue_, 1, &submitInfo,
                                          fences_[current_frame_]));
@@ -3429,6 +3446,7 @@ void Renderer::EndPresent() {
   presentInfo.pResults = nullptr;  // Optional
 
   {
+    ProfileScope zone = ProfileScope::Waiting("Wait for the display");
     std::lock_guard<std::mutex> lock(queue_mutex_);
     result = vkQueuePresentKHR(present_queue_, &presentInfo);
   }
@@ -3470,7 +3488,7 @@ void Renderer::EndPresent() {
                             : 0;
   prev_alloc_count_ = current_alloc_count;
   alloc_rate_accumulator_ += new_allocs;
-  alloc_rate_timer_ += stats_.frame_time_ms / 1000.0f;
+  alloc_rate_timer_ += Engine::app().GetDeltaTime();
   if (alloc_rate_timer_ >= 1.0f) {
     stats_.gpu_allocations_per_second = alloc_rate_accumulator_;
     alloc_rate_accumulator_ = 0;

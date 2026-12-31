@@ -14,6 +14,7 @@
 #include <rendering/w_sprite_asset.h>
 #include <nlohmann/json.hpp>
 #include <ranges>
+#include "debug/w_profile_scope.h"
 #include "input/w_input.h"
 
 #include <RmlUi/Core.h>
@@ -334,11 +335,12 @@ void Scene::OnUpdate(float_t delta_time) {
     if (headless && !system->RunHeadless()) {
       continue;
     }
+    ProfileScope zone(system->GetName());
     system->Update(*this, delta_time);
   }
 
   if (!first_update_) [[likely]] {
-    // UI events
+    ProfileScope zone("UI events");
     ui_event_system_.Update(*this, delta_time);
   } else {
     first_update_ = false;
@@ -352,6 +354,7 @@ void Scene::OnUpdateEditor(float_t delta_time) {
     if (!system->RunInEditor()) {
       continue;
     }
+    ProfileScope zone(system->GetName());
     system->Update(*this, delta_time);
   }
 }

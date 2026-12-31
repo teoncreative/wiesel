@@ -189,6 +189,7 @@ struct RendererOptions {
   Setting<float> lod_pixel_error = 1.0f;
 };
 
+class GpuTimer;
 struct TextureImage;
 
 struct RendererProperties {};
@@ -212,7 +213,6 @@ struct RenderStats {
   uint32_t triangles = 0;
   uint32_t meshes = 0;
   uint32_t models = 0;
-  float frame_time_ms = 0.0f;
   uint32_t swap_chain_images = 0;
   uint32_t frames_in_flight = 0;
 
@@ -660,6 +660,8 @@ class Renderer {
   // Frames rendered since startup.
   uint64_t GetFrameCounter() const { return frame_counter_; }
 
+  GpuTimer& gpu_timer() { return *gpu_timer_; }
+
   void SetBoundPipeline(Pipeline* p) { bound_pipeline_ = p; }
 
   Pipeline* GetBoundPipeline() const { return bound_pipeline_; }
@@ -961,6 +963,7 @@ class Renderer {
   bool pick_pending_ = false;
 
   RenderStats stats_;
+  std::unique_ptr<GpuTimer> gpu_timer_;
   uint8_t current_scene_index_ = 0;
   uint32_t pick_x_ = 0;
   uint32_t pick_y_ = 0;

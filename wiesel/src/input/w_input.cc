@@ -242,7 +242,9 @@ void InputManager::LoadFromSettings(const InputSettings& settings) {
 void InputManager::TrackKeys(Event& event) {
   EventDispatcher dispatcher(event);
   dispatcher.Dispatch<KeyPressedEvent>([this](KeyPressedEvent& pressed) {
-    raw_keys_[pressed.GetKeyCode()].Press();
+    if (!captured_) {
+      raw_keys_[pressed.GetKeyCode()].Press();
+    }
     return false;
   });
   dispatcher.Dispatch<KeyReleasedEvent>([this](KeyReleasedEvent& released) {
@@ -565,6 +567,21 @@ InputMode InputManager::GetInputMode(int player) {
     return kInputModeKeyboardAndMouse;
   }
   return players_[player].GetInputMode();
+}
+
+void InputManager::SetCaptured(bool captured) {
+  captured_ = captured;
+  if (!captured) {
+    return;
+  }
+  for (auto* keys : {&keys_, &raw_keys_}) {
+    for (auto& [code, key] : *keys) {
+      key.Release();
+    }
+  }
+  for (KeyData& button : mouse_buttons_) {
+    button.Release();
+  }
 }
 
 void InputManager::SetEnabled(bool enabled) {

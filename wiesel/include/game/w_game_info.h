@@ -94,6 +94,12 @@ struct InputSettings {
   float mouse_sensitivity_y = 80.0f;
 };
 
+// What may be opened over the game while it runs.
+struct DeveloperToolsSettings {
+  bool console = false;
+  bool profiler = false;
+};
+
 // Runtime game configuration - loaded from gameinfo.wgame.
 // Contains everything a shipped game needs to start.
 struct GameInfo {
@@ -104,7 +110,8 @@ struct GameInfo {
   RenderOptionsSerialized render_options;
   InputSettings input;
   std::optional<MatchmakingSettings> matchmaking;  // online games only
-  std::vector<std::string> search_paths;  // ordered pak search directories
+  DeveloperToolsSettings developer_tools;  // for whoever plays it exported
+  std::vector<std::string> search_paths;   // ordered pak search directories
   std::string commit;  // of the project, only in an exported game
 
   // The game's name as one safe directory name, for its per-user data.

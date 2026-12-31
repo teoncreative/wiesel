@@ -17,6 +17,7 @@
 #include <unordered_set>
 
 #include "asset/w_asset_manager.h"
+#include "debug/w_profile_scope.h"
 #include "math/w_math.h"
 #include "rendering/features/w_billboard_feature.h"
 #include "rendering/features/w_bloom_feature.h"
@@ -453,16 +454,24 @@ bool SceneManager::RenderGameView() {
       }
     }
   }
-  AccumulateLights(positions);
+  {
+    ProfileScope zone("Lights");
+    AccumulateLights(positions);
+  }
 
   const glm::vec2 view_size = active_scene_->GetGameViewSize();
-  for (auto& scene : loaded_scenes_) {
-    CanvasSystem().Update(*scene, view_size);
+  {
+    ProfileScope zone("UI");
+    for (auto& scene : loaded_scenes_) {
+      CanvasSystem().Update(*scene, view_size);
+    }
+    document_renderer_->Render(multi_scene_, view_size, false);
   }
-  document_renderer_->Render(multi_scene_, view_size, false);
 
   compositor_->Begin(view_size);
+  int view = 0;
   for (const EnabledCamera& enabled : cameras) {
+    ProfileScope zone(std::format("View {}", ++view));
     CameraComponent& camera = *enabled.camera;
     RenderContext ctx{*renderer,
                       multi_scene_,
@@ -479,7 +488,10 @@ bool SceneManager::RenderGameView() {
                 ctx, camera.render_graph, *enabled.scene, *enabled.transform);
     compositor_->AddView(camera.resource_pool, camera.AreaIn(view_size));
   }
-  compositor_->Finish(multi_scene_);
+  {
+    ProfileScope zone("Composite views");
+    compositor_->Finish(multi_scene_);
+  }
   return !cameras.empty();
 }
 
@@ -546,6 +558,7 @@ bool SceneManager::RenderExternalView(MultiScene& scenes, Scene& camera_scene,
   if (!default_pipeline_) {
     return false;
   }
+  ProfileScope zone("Editor view");
   AccumulateLights({&transform.GetPosition(), 1});
 
   // Compute canvas layout for all scenes

@@ -17,6 +17,7 @@
 // clang-format off
 #include <backends/imgui_impl_vulkan.h>
 #include <imgui.h>
+#include <imnodes.h>
 // clang-format on
 
 #include "util/w_tracy.h"
@@ -167,6 +168,7 @@ EditorLayer::EditorLayer(Application& app) : Layer("Demo Overlay"), app_(app) {}
 EditorLayer::~EditorLayer() = default;
 
 void EditorLayer::OnAttach() {
+  ImNodes::CreateContext();
   LOG_DEBUG("OnAttach");
   ThumbnailCache::Set(&thumbnail_cache_instance_);
 
@@ -652,6 +654,7 @@ void EditorLayer::OnAttach() {
 }
 
 void EditorLayer::OnDetach() {
+  ImNodes::DestroyContext();
   LOG_DEBUG("OnDetach");
   StopLsp();
   CleanupThumbnailCache();

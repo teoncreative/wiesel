@@ -103,6 +103,8 @@ class ParticleSystem : public ISystem {
   const ParticleDropStats& GetDropStats() const { return drop_stats_; }
   void ResetDropStats() { drop_stats_ = {}; }
 
+  // Live particles of the scene, those in the pool included.
+  uint32_t GetParticleCount(Scene& scene) const;
   // Live particles in the pool, sub-emitters included.
   uint32_t GetPooledParticleCount() const;
 

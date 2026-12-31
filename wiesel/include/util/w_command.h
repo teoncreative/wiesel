@@ -70,7 +70,15 @@ class DeveloperConsole {
 
   void Clear();
 
-  const std::vector<ConsoleLine>& GetLog() const { return log_; }
+  // What is over this is forgotten, oldest first.
+  static constexpr size_t kMaxLines = 5000;
+
+  // Calls fn with all lines while nobody can add one, so it must not log.
+  template <typename Fn>
+  void ReadLog(Fn&& fn) {
+    std::lock_guard lock(mutex_);
+    fn(std::as_const(log_));
+  }
   // Thread-safe snapshot - callers that iterate across a frame should
   // use this so background threads pushing new lines can't invalidate
   // the iterator mid-read.
@@ -86,7 +94,6 @@ class DeveloperConsole {
   std::map<std::string, CommandEntry> commands_;
   std::vector<ConsoleLine> log_;
   std::mutex mutex_;
-  bool visible_ = false;
 };
 
 // The commands of the engine itself. Exported games do without them, some would

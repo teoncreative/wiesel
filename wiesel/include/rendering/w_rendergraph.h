@@ -125,15 +125,6 @@ class RenderGraphPass {
   bool IsEnabled() const { return enabled_; }
 };
 
-// Per-pass timing data
-struct PassTimingResult {
-  std::string name;
-  float cpu_time_ms = 0.0f;
-#ifdef WIESEL_GPU_PROFILING
-  float gpu_time_ms = 0.0f;
-#endif
-};
-
 class RenderGraph {
  public:
   explicit RenderGraph(Renderer& renderer);
@@ -216,15 +207,6 @@ class RenderGraph {
   RenderGraphPass& GetPass(uint32_t index);
   const RenderGraphPass& GetPass(uint32_t index) const;
 
-  const std::vector<PassTimingResult>& GetPassTimings() const {
-    return pass_timings_;
-  }
-
-#ifdef WIESEL_GPU_PROFILING
-  void CreateQueryPool();
-  void DestroyQueryPool();
-#endif
-
  private:
   void TopologicalSort();
   void TransitionResource(VkCommandBuffer cmd, RGResourceData& resource,
@@ -241,24 +223,10 @@ class RenderGraph {
   std::vector<RGResourceData> resources_;
   std::vector<RenderGraphPass> passes_;
   std::vector<uint32_t> sorted_order_;
-  std::vector<PassTimingResult> pass_timings_;
   // Textures acquired from TransientResourcePool this compile. Multiple
   // RGResourceData entries may share one pointer when aliased; this list
   // stores only the unique slot textures so Release is called once each.
   std::vector<std::shared_ptr<AttachmentTexture>> acquired_transients_;
-
-#ifdef WIESEL_GPU_PROFILING
-  // Triple-buffered query pools so we always read from a frame guaranteed
-  // complete by the fence (needs kMaxFramesInFlight + 1 pools).
-  static constexpr uint32_t kTimingFrames = 3;
-  VkQueryPool query_pools_[kTimingFrames] = {};
-  uint32_t timing_frame_ = 0;
-  uint32_t query_count_ = 0;  // Number of queries used in the current frame
-  float timestamp_period_ = 0.0f;
-  // Per-pool pass name lists so we read the correct names for each pool
-  std::vector<std::string> query_pass_names_[kTimingFrames];
-  bool query_pool_created_ = false;
-#endif
 };
 
 }  // namespace wiesel

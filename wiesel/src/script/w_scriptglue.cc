@@ -57,6 +57,16 @@
 
 namespace wiesel {
 
+static std::string ReadString(MonoString* string) {
+  if (!string) {
+    return "";
+  }
+  char* chars = mono_string_to_utf8(string);
+  std::string result = chars;
+  mono_free(chars);
+  return result;
+}
+
 // The handle a script passes as text, invalid for null.
 static AssetHandle ReadAssetHandle(MonoString* text) {
   if (!text) {
@@ -598,6 +608,34 @@ MonoString* Internals_Application_GetEngineCommit() {
   return mono_string_new_len(Engine::script_manager().app_domain(),
                              kBuildInfo.commit.data(),
                              static_cast<uint32_t>(kBuildInfo.commit.size()));
+}
+
+// --- Developer tools bindings ---
+
+bool Internals_DeveloperTools_GetConsoleAllowed() {
+  return Engine::developer_tools().console;
+}
+
+void Internals_DeveloperTools_SetConsoleAllowed(bool allowed) {
+  Engine::developer_tools().console = allowed;
+}
+
+bool Internals_DeveloperTools_GetProfilerAllowed() {
+  return Engine::developer_tools().profiler;
+}
+
+void Internals_DeveloperTools_SetProfilerAllowed(bool allowed) {
+  Engine::developer_tools().profiler = allowed;
+}
+
+void Internals_Profiler_Begin(MonoString* name) {
+  if (Engine::profiler().recording()) {
+    Engine::profiler().Begin(ReadString(name));
+  }
+}
+
+void Internals_Profiler_End() {
+  Engine::profiler().EndInner();
 }
 
 // --- Entity tag bindings ---
@@ -4574,16 +4612,6 @@ static int64_t ReadModifiedTime(const std::string& vfs_path) {
       .count();
 }
 
-static std::string ReadString(MonoString* string) {
-  if (!string) {
-    return "";
-  }
-  char* chars = mono_string_to_utf8(string);
-  std::string result = chars;
-  mono_free(chars);
-  return result;
-}
-
 // The path of a file of the player. Empty, with an error, for anything else:
 // what ships with the game is an asset and has a handle.
 static std::string ReadUserPath(MonoString* path) {
@@ -5023,6 +5051,12 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_Rumble);
   WIESEL_ADD_INTERNAL_CALL(Application_GetGameCommit);
   WIESEL_ADD_INTERNAL_CALL(Application_GetEngineCommit);
+  WIESEL_ADD_INTERNAL_CALL(DeveloperTools_GetConsoleAllowed);
+  WIESEL_ADD_INTERNAL_CALL(DeveloperTools_SetConsoleAllowed);
+  WIESEL_ADD_INTERNAL_CALL(DeveloperTools_GetProfilerAllowed);
+  WIESEL_ADD_INTERNAL_CALL(DeveloperTools_SetProfilerAllowed);
+  WIESEL_ADD_INTERNAL_CALL(Profiler_Begin);
+  WIESEL_ADD_INTERNAL_CALL(Profiler_End);
 
   WIESEL_ADD_INTERNAL_CALL(Entity_HasTag);
   WIESEL_ADD_INTERNAL_CALL(Entity_AddTag);

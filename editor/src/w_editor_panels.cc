@@ -46,15 +46,20 @@ Scene* scene();
 void EditorLayer::RenderRenderStatsPanel() {
   {
     bool& stats_open = panel_stats_;
+    bool visible = false;
     if (stats_open) {
-      if (ImGui::Begin(ICON_LC_GAUGE " Render Stats", &stats_open)) {
+      visible = ImGui::Begin(ICON_LC_GAUGE " Render Stats", &stats_open);
+      if (visible) {
         std::shared_ptr<Renderer> renderer = Engine::renderer();
         const auto& stats = renderer->GetStats();
 
         ImGui::SeparatorText("Performance");
-        ImGui::Text("FPS: %.1f", app_.GetFPS());
-        ImGui::Text("Frame Time: %.2f ms", stats.frame_time_ms);
-        ImGui::Text("Delta Time: %.4f s", app_.GetDeltaTime());
+        profiler_view_.DrawSummary();
+        if (ImGui::TreeNodeEx("Breakdown",
+                              ImGuiTreeNodeFlags_DefaultOpen)) {
+          profiler_view_.DrawZones();
+          ImGui::TreePop();
+        }
 
         ImGui::SeparatorText("Draw Stats");
         ImGui::Text("Draw Calls: %u", stats.draw_calls);
@@ -186,99 +191,12 @@ void EditorLayer::RenderRenderStatsPanel() {
                 ImGui::Text("%s", cam_name.c_str());
               }
 
-              // Feature list with timings
+              // Its features
               ImGui::TextDisabled("Features:");
               const auto& features = info.pipeline->GetFeatures();
 
-              // Collect pass timings: prefer external render graph (editor camera)
-              // in edit mode since ECS camera graphs may have stale data.
-              std::vector<PassTimingResult> timings;
-              if (editor_state_ == EditorState::Edit) {
-                auto ext_graph =
-                    Engine::scene_manager().GetExternalRenderGraph();
-                if (ext_graph) {
-                  timings = ext_graph->GetPassTimings();
-                }
-              } else {
-                for (auto& s : Engine::scene_manager().GetLoadedScenes()) {
-                  bool found = false;
-                  for (entt::entity entity :
-                       s->GetAllEntitiesWith<CameraComponent>()) {
-                    auto& cam = s->GetComponent<CameraComponent>(entity);
-                    RenderPipeline* cam_pl = cam.render_pipeline
-                                                 ? cam.render_pipeline.get()
-                                                 : default_pipeline.get();
-                    if (cam_pl != ptr) {
-                      continue;
-                    }
-                    auto graph = cam.render_graph;
-                    if (graph) {
-                      timings = graph->GetPassTimings();
-                    }
-                    found = true;
-                    break;
-                  }
-                  if (found) {
-                    break;
-                  }
-                }
-                // Fallback to external render graph if no ECS camera graph found
-                if (timings.empty()) {
-                  auto ext_graph =
-                      Engine::scene_manager().GetExternalRenderGraph();
-                  if (ext_graph) {
-                    timings = ext_graph->GetPassTimings();
-                  }
-                }
-              }
-
               for (const auto& feature : features) {
-                const auto& fname = feature->GetName();
-                float cpu_total = 0.0f;
-                int pass_count = 0;
-#ifdef WIESEL_GPU_PROFILING
-                float gpu_total = 0.0f;
-#endif
-                for (const auto& t : timings) {
-                  if (t.name.size() >= fname.size() &&
-                      t.name.compare(0, fname.size(), fname) == 0) {
-                    cpu_total += t.cpu_time_ms;
-#ifdef WIESEL_GPU_PROFILING
-                    gpu_total += t.gpu_time_ms;
-#endif
-                    pass_count++;
-                  }
-                }
-                if (pass_count > 0) {
-#ifdef WIESEL_GPU_PROFILING
-                  ImGui::BulletText("%-20s  CPU %.3f ms  GPU %.3f ms",
-                                    fname.c_str(), cpu_total, gpu_total);
-#else
-                  ImGui::BulletText("%-20s  CPU %.3f ms", fname.c_str(),
-                                    cpu_total);
-#endif
-                } else {
-                  ImGui::BulletText("%s", fname.c_str());
-                }
-              }
-
-              if (!timings.empty()) {
-                float total_cpu = 0.0f;
-#ifdef WIESEL_GPU_PROFILING
-                float total_gpu = 0.0f;
-#endif
-                for (const auto& t : timings) {
-                  total_cpu += t.cpu_time_ms;
-#ifdef WIESEL_GPU_PROFILING
-                  total_gpu += t.gpu_time_ms;
-#endif
-                }
-#ifdef WIESEL_GPU_PROFILING
-                ImGui::Text("  Total: CPU %.3f ms  GPU %.3f ms", total_cpu,
-                            total_gpu);
-#else
-                ImGui::Text("  Total: CPU %.3f ms", total_cpu);
-#endif
+                ImGui::BulletText("%s", feature->GetName().c_str());
               }
               ImGui::TreePop();
             }
@@ -287,6 +205,8 @@ void EditorLayer::RenderRenderStatsPanel() {
       }
       ImGui::End();
     }
+    // Only while somebody looks.
+    Engine::profiler().SetEnabled(visible);
   }
 }
 

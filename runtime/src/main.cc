@@ -14,6 +14,7 @@
 // linked into it either.
 
 #include "game/w_game_application.h"
+#include "layer/w_layerdevtools.h"
 #include "layer/w_layerscene.h"
 #include "util/w_command.h"
 #include "w_engine.h"
@@ -45,6 +46,7 @@ class RuntimeApplication : public GameApplication {
 #ifdef WIESEL_DEV_TOOLS
     PushLayer(std::make_shared<UIDebuggerLayer>());
 #endif
+    PushLayer(std::make_shared<DeveloperToolsLayer>());
 
     const EngineProperties& props = Engine::properties();
 
@@ -62,6 +64,8 @@ class RuntimeApplication : public GameApplication {
       LOG_ERROR("Failed to load game from: {}", game_info_path.string());
     }
 #ifdef WIESEL_DEV_TOOLS
+    // Whatever the game says about those who play it.
+    Engine::developer_tools() = {.console = true, .profiler = true};
     if (props.bake) {
       BakeAllAssets();
       Close();

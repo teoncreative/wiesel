@@ -377,6 +377,10 @@ std::unique_ptr<GameInfo> GameInfo::Load(const std::filesystem::path& path) {
   if (auto it = j.find("matchmaking"); it != j.end() && it->is_object()) {
     info->matchmaking = MatchmakingSettings{.rules = *it};
   }
+  if (auto it = j.find("developer_tools"); it != j.end() && it->is_object()) {
+    info->developer_tools = {.console = it->value("console", false),
+                             .profiler = it->value("profiler", false)};
+  }
   if (j.contains("search_paths") && j["search_paths"].is_array()) {
     for (const auto& sp : j["search_paths"]) {
       info->search_paths.push_back(sp.get<std::string>());
@@ -396,6 +400,10 @@ bool GameInfo::Save(const std::filesystem::path& path) const {
   SerializeInputSettings(j, input);
   if (matchmaking) {
     j["matchmaking"] = matchmaking->rules;
+  }
+  if (developer_tools.console || developer_tools.profiler) {
+    j["developer_tools"] = {{"console", developer_tools.console},
+                            {"profiler", developer_tools.profiler}};
   }
   if (!search_paths.empty()) {
     j["search_paths"] = nlohmann::json::array();

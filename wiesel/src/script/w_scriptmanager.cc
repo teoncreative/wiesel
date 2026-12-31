@@ -13,6 +13,7 @@
 
 #include <SDL3/SDL_messagebox.h>
 #include <imgui.h>
+#include <mono/metadata/mono-gc.h>
 #include <mono/utils/mono-logger.h>
 #include <urkern/platform.h>
 #include "asset/w_asset_manager.h"
@@ -1087,6 +1088,15 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
       SwapDomain();
     });
   }).detach();
+}
+
+int ScriptManager::CountGarbageCollections() const {
+  int count = 0;
+  for (int generation = 0; generation <= mono_gc_max_generation();
+       generation++) {
+    count += mono_gc_collection_count(generation);
+  }
+  return count;
 }
 
 std::string ScriptManager::FindGameCommit() {

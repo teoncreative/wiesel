@@ -77,6 +77,8 @@ std::unique_ptr<ReplicationManager> Engine::replication_manager_;
 std::unique_ptr<SceneManager> Engine::scene_manager_;
 std::unique_ptr<UIManager> Engine::ui_manager_;
 std::unique_ptr<CursorManager> Engine::cursor_manager_;
+DeveloperToolsSettings Engine::developer_tools_;
+FrameProfiler Engine::profiler_;
 std::shared_ptr<GameInfo> Engine::game_info_;
 std::unique_ptr<UserConfig> Engine::game_config_;
 AssetHandle Engine::primitive_cube_;
@@ -368,6 +370,8 @@ void Engine::InitGameConfig(const std::string& game_name) {
 
 void Engine::SetGameInfo(std::shared_ptr<GameInfo> info) {
   game_info_ = std::move(info);
+  developer_tools_ =
+      game_info_ ? game_info_->developer_tools : DeveloperToolsSettings{};
   if (!vfs_ || !game_info_) {
     return;
   }

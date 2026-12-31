@@ -357,6 +357,15 @@ void ParticleSystem::Reset(Scene& scene) {
   mesh_frame_ = UINT64_MAX;
 }
 
+uint32_t ParticleSystem::GetParticleCount(Scene& scene) const {
+  uint32_t count = 0;
+  ForEachEmitter(scene, [&count](const ParticleEmitter& emitter,
+                                 const glm::vec4&) {
+    count += emitter.GetParticleCount(false);
+  });
+  return count;
+}
+
 uint32_t ParticleSystem::GetPooledParticleCount() const {
   uint32_t count = 0;
   for (const auto& [handle, pooled] : pool_) {

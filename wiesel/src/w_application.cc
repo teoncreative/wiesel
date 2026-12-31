@@ -16,12 +16,15 @@
 #include "asset/w_asset_manager.h"
 #include "audio/w_audio.h"
 #include "cursor/w_cursor.h"
+#include "debug/w_profile_scope.h"
 #include "events/w_network_events.h"
 #include "networking/w_matchmaking_manager.h"
 #include "networking/w_network.h"
 #include "networking/w_replication_manager.h"
 #include "input/w_input.h"
 #include "scene/w_scene_manager.h"
+#include "script/w_scriptmanager.h"
+#include "systems/w_particle_system.h"
 #include "w_engine.h"
 
 namespace wiesel {
@@ -124,6 +127,29 @@ void Application::LimitFrameRate() {
   frame_start_ns_ = SDL_GetTicksNS();
 }
 
+// What the profiler counts, at the end of a frame.
+static FrameCounts CountFrame(bool headless) {
+  static int collections_before = 0;
+  FrameCounts counts;
+  const int collections = Engine::script_manager().CountGarbageCollections();
+  counts.garbage_collections = static_cast<uint32_t>(
+      collections - std::exchange(collections_before, collections));
+  for (const std::unique_ptr<Scene>& scene :
+       Engine::scene_manager().GetLoadedScenes()) {
+    if (const auto* particles = scene->GetSystem<ParticleSystem>()) {
+      counts.particles += particles->GetParticleCount(*scene);
+    }
+  }
+  if (!headless) {
+    const RenderStats& stats = Engine::renderer()->GetStats();
+    counts.draw_calls = stats.draw_calls;
+    counts.triangles = stats.triangles;
+    const LightsUniformData& lights = Engine::renderer()->lights_data();
+    counts.lights = lights.direct_light_count + lights.point_light_count;
+  }
+  return counts;
+}
+
 void Application::Run() {
   PROFILE_THREAD("Application Thread");
   previous_frame_ = Time::GetTime();
@@ -138,10 +164,12 @@ void Application::Run() {
   std::shared_ptr<Renderer> renderer = headless ? nullptr : Engine::renderer();
   while (is_running_) {
     PROFILE_FRAME_MARK();
+    Engine::profiler().NextFrame();
     // Before input is polled, so the wait does not add to its latency.
     // Headless runs as fast as it can; there is no display to pace to and a
     // test should not wait on a frame cap.
     if (!headless) {
+      ProfileScope zone = ProfileScope::Waiting("Frame limit");
       LimitFrameRate();
     }
     float time = Time::GetTime();
@@ -191,6 +219,7 @@ void Application::Run() {
     // If Update() runs after OnUpdate(), the single-frame Down/Up signals are lost.
     Engine::input().Update();
     if (!headless) {
+      ProfileScope zone("Events");
       window_->OnUpdate();
       if (window_resized_) {
         window_->GetWindowFramebufferSize(window_size_);
@@ -199,22 +228,34 @@ void Application::Run() {
       }
     }
 
-    Engine::audio().Update(delta_time_);
-    Engine::network().Update();
-    Engine::matchmaking().Update([](const MatchmakingEvent& update) {
-      MatchmakingUpdateEvent event(update);
-      Engine::BroadcastEvent(event);
-    });
+    {
+      ProfileScope zone("Audio");
+      Engine::audio().Update(delta_time_);
+    }
+    {
+      ProfileScope zone("Network");
+      Engine::network().Update();
+      Engine::matchmaking().Update([](const MatchmakingEvent& update) {
+        MatchmakingUpdateEvent event(update);
+        Engine::BroadcastEvent(event);
+      });
+    }
     if (!headless) {
       // Cursor state is a window concept.
       Engine::cursor_manager().Update(delta_time_);
     }
-    ExecuteQueue();
+    {
+      ProfileScope zone("Main thread tasks");
+      ExecuteQueue();
+    }
     Engine::replication_manager().Update(delta_time_);
 
     float_t scaled_delta = delta_time_ * time_scale_;
-    for (const auto& layer : layers_) {
-      layer->OnUpdate(scaled_delta);
+    {
+      ProfileScope zone("Update");
+      for (const auto& layer : layers_) {
+        layer->OnUpdate(scaled_delta);
+      }
     }
     if (headless) {
       frames_run++;
@@ -223,8 +264,8 @@ void Application::Run() {
         is_running_ = false;
       }
     } else if (!is_minimized_) {
+      ProfileScope zone("Render");
       renderer->BeginRender();
-      renderer->stats_.frame_time_ms = delta_time_ * 1000.0f;
       for (const auto& layer : layers_) {
         layer->OnPrePresent();
       }
@@ -243,6 +284,9 @@ void Application::Run() {
     }
     for (const auto& layer : layers_) {
       layer->OnFrameEnd();
+    }
+    if (Engine::profiler().recording()) {
+      Engine::profiler().SetCounts(CountFrame(headless));
     }
   }
 }

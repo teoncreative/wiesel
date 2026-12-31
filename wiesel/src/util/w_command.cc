@@ -128,6 +128,10 @@ void DeveloperConsole::Log(ConsoleLogLevel level, const std::string& message,
 
   std::lock_guard lock(mutex_);
   log_.push_back({level, message, std::move(stack_trace)});
+  // Many at once, since the rest has to move up.
+  if (log_.size() > kMaxLines) {
+    log_.erase(log_.begin(), log_.begin() + kMaxLines / 5);
+  }
 }
 
 void DeveloperConsole::Clear() {

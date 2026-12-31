@@ -17,7 +17,11 @@
 namespace wiesel {
 class ImGuiLayer : public Layer {
  public:
-  ImGuiLayer();
+  // An overlay lies over a running game and leaves alone what is the game's:
+  // the cursor, the text input and the folder it runs in.
+  enum class Purpose : uint8_t { kEditor, kOverlay };
+
+  explicit ImGuiLayer(Purpose purpose = Purpose::kEditor);
   ~ImGuiLayer() override;
 
   void OnAttach() override;
@@ -31,6 +35,9 @@ class ImGuiLayer : public Layer {
   void ReinitializeImGuiVulkan();
 
  private:
+  void InitBackends();
+
+  Purpose purpose_;
   VkDescriptorPool m_ImGuiPool;
   bool needs_reinitialization_ = false;
 };

@@ -16,7 +16,6 @@
 #include <backends/imgui_impl_vulkan.h>
 #include <imgui.h>
 #include <ImGuizmo.h>
-#include <imnodes.h>
 // clang-format on
 
 #include <backends/imgui_impl_sdl3.h>
@@ -27,7 +26,7 @@
 
 namespace wiesel {
 
-ImGuiLayer::ImGuiLayer() : Layer("ImGui") {}
+ImGuiLayer::ImGuiLayer(Purpose purpose) : Layer("ImGui"), purpose_(purpose) {}
 
 ImGuiLayer::~ImGuiLayer() = default;
 
@@ -63,14 +62,18 @@ void ImGuiLayer::OnAttach() {
   //this initializes the core structures of imgui
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
-  ImNodes::CreateContext();
   //ImGui::StyleColorsDark(&ImGui::GetStyle());
   ImGui::Moonlight::ApplyTheme();
   ImGui::Moonlight::LoadFont();
 
   auto& io = ImGui::GetIO();
-  io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+  if (purpose_ == Purpose::kEditor) {
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+  } else {
+    io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+    io.IniFilename = nullptr;
+  }
   //io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
   if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
     auto& style = ImGui::GetStyle();
@@ -78,9 +81,16 @@ void ImGuiLayer::OnAttach() {
     style.Colors[ImGuiCol_WindowBg].w = 1.0f;
   }
 
-  Engine::renderer()->window_->ImGuiInit();
+  InitBackends();
+}
 
-  //this initializes imgui for Vulkan
+void ImGuiLayer::InitBackends() {
+  Engine::renderer()->window_->ImGuiInit();
+  if (purpose_ == Purpose::kOverlay) {
+    // It would switch the text input of the window off.
+    ImGui::GetPlatformIO().Platform_SetImeDataFn = nullptr;
+  }
+
   ImGui_ImplVulkan_InitInfo init_info = {};
   init_info.Instance = Engine::renderer()->instance_;
   init_info.PhysicalDevice = Engine::renderer()->physical_device_;
@@ -106,7 +116,6 @@ void ImGuiLayer::OnAttach() {
 void ImGuiLayer::OnDetach() {
   LOG_DEBUG("Destroying imgui pool");
   Engine::renderer()->WaitDeviceIdle();
-  ImNodes::DestroyContext();
   ImGui_ImplVulkan_Shutdown();
   vkDestroyDescriptorPool(Engine::renderer()->logical_device_, m_ImGuiPool,
                           nullptr);
@@ -135,31 +144,7 @@ void ImGuiLayer::ReinitializeImGuiVulkan() {
   ImGui_ImplVulkan_Shutdown();
   ImGui_ImplSDL3_Shutdown();
 
-  // Reinitialize window backend (must be done before Vulkan backend)
-  Engine::renderer()->window_->ImGuiInit();
-
-  // Reinitialize Vulkan backend with new settings
-  ImGui_ImplVulkan_InitInfo init_info = {};
-  init_info.Instance = Engine::renderer()->instance_;
-  init_info.PhysicalDevice = Engine::renderer()->physical_device_;
-  init_info.Device = Engine::renderer()->logical_device_;
-  init_info.Queue = Engine::renderer()->graphics_queue_;
-  init_info.DescriptorPool = m_ImGuiPool;
-  init_info.MinImageCount = 3;
-  init_info.ImageCount = 3;
-  init_info.PipelineInfoMain.MSAASamples =
-      ToVkSampleCountFlagBits(Engine::renderer()->options().msaa_mode);
-  init_info.UseDynamicRendering = true;
-  VkFormat swap_format = Engine::renderer()->GetSwapChainImageFormat();
-  init_info.PipelineInfoMain.PipelineRenderingCreateInfo.sType =
-      VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR;
-  init_info.PipelineInfoMain.PipelineRenderingCreateInfo
-      .colorAttachmentCount = 1;
-  init_info.PipelineInfoMain.PipelineRenderingCreateInfo
-      .pColorAttachmentFormats = &swap_format;
-
-  ImGui_ImplVulkan_Init(&init_info);
-
+  InitBackends();
   needs_reinitialization_ = false;
 }
 

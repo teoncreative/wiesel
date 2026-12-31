@@ -16,6 +16,7 @@
 #define WIESEL_PARENT_W_EDITOR_H
 
 #include "TextEditor.h"
+#include "debug/w_profiler_view.h"
 #include "w_anim_clip_editor.h"
 #include "w_anim_controller_editor.h"
 
@@ -214,6 +215,7 @@ class EditorLayer : public Layer {
   bool panel_asset_browser_ = true;
   bool panel_console_ = true;
   bool panel_stats_ = true;
+  ProfilerView profiler_view_;
   bool panel_scene_view_ = true;
   bool panel_game_view_ = true;
   bool panel_lsp_debug_ = false;

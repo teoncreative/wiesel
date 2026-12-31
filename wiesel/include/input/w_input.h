@@ -140,6 +140,10 @@ class InputManager {
   void OnEvent(Event& event);
   void LoadFromSettings(const InputSettings& settings);
 
+  // While something over the game has the keyboard and the mouse. Everything
+  // that is held counts as let go, and nothing goes down until it is over.
+  void SetCaptured(bool captured);
+
   void SetEnabled(bool enabled);
   bool IsEnabled();
 
@@ -183,6 +187,7 @@ class InputManager {
   // --- Data ---
   std::map<KeyCode, KeyData> keys_;
   std::map<KeyCode, KeyData> raw_keys_;  // see TrackKeys
+  bool captured_ = false;
   int mouse_x_ = 0;
   int mouse_y_ = 0;
   KeyData mouse_buttons_[kMaxMouseButtons] = {};

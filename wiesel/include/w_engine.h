@@ -13,6 +13,7 @@
 
 #include "rendering/w_renderer.h"
 #include <urkern/thread_pool.h>
+#include "debug/w_frame_profiler.h"
 #include "util/w_vfs.h"
 #include "w_application.h"
 
@@ -34,6 +35,7 @@ class NetworkSceneManager;
 class ReplicationManager;
 class UserConfig;
 class InputManager;
+struct DeveloperToolsSettings;
 struct GameInfo;
 #ifdef WIESEL_DISCORD_RPC
 class DiscordRPC;
@@ -183,6 +185,15 @@ class Engine {
     return *cursor_manager_;
   }
 
+  // What may be opened over the game now. Starts with the settings of the
+  // game, and scripts can change it.
+  WIESEL_GETTER_FN static DeveloperToolsSettings& developer_tools() {
+    return developer_tools_;
+  }
+
+  // Where the time of the frames goes. Off until somebody wants to know.
+  WIESEL_GETTER_FN static FrameProfiler& profiler() { return profiler_; }
+
   WIESEL_GETTER_FN static std::shared_ptr<GameInfo> game_info() {
     return game_info_;
   }
@@ -240,6 +251,8 @@ class Engine {
   static std::unique_ptr<SceneManager> scene_manager_;
   static std::unique_ptr<UIManager> ui_manager_;
   static std::unique_ptr<CursorManager> cursor_manager_;
+  static DeveloperToolsSettings developer_tools_;
+  static FrameProfiler profiler_;
   static std::shared_ptr<GameInfo> game_info_;
   static std::unique_ptr<UserConfig> game_config_;
   static Application* application_;
