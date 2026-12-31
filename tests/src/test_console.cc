@@ -77,6 +77,36 @@ WIESEL_TEST(CheatsNeedTheSwitchOfTheHost) {
   EXPECT_TRUE(runs == 2);
 }
 
+WIESEL_TEST(CommandsAreFoundInAnyCase) {
+  DeveloperConsole console;
+  int runs = 0;
+  std::string word;
+  console.Register("Profiler_Dim", "",
+                   Params::Make(Params::String("word", "")),
+                   [&](const CommandContext& ctx) {
+                     runs++;
+                     word = ctx.String("word");
+                   });
+  console.Execute("profiler_dim");
+  console.Execute("PROFILER_DIM Big");
+  EXPECT_TRUE(runs == 2);
+  EXPECT_TRUE(word == "Big");
+
+  // What the i key types on a Turkish keyboard in capitals, and the key next
+  // to it.
+  console.Execute("PROF\xC4\xB0LER_D\xC4\xB0M");
+  console.Execute("prof\xC4\xB1ler_dim");
+  EXPECT_TRUE(runs == 4);
+  // Other letters stay what they are.
+  console.Execute("prof\xC4\x9Fler_dim");
+  console.Execute("profiler_di\xC4");
+  EXPECT_TRUE(runs == 4);
+
+  EXPECT_TRUE(console.Find("PROFILER_DIM")->name == "Profiler_Dim");
+  console.Unregister("profiler_DIM");
+  EXPECT_TRUE(console.Find("Profiler_Dim") == nullptr);
+}
+
 WIESEL_TEST(ConsoleForgetsOldLines) {
   DeveloperConsole console;
   for (size_t i = 0; i < DeveloperConsole::kMaxLines + 1; i++) {

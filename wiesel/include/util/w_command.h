@@ -46,6 +46,18 @@ struct CommandEntry {
   uint8_t flags = kCommandNoFlags;  // CommandFlags
 };
 
+// A command name the way names are compared: in small letters whatever the
+// language of the system, with the dotted and the dotless I of Turkish as i.
+std::string CommandKey(std::string_view name);
+
+struct CommandNameLess {
+  bool operator()(std::string_view a, std::string_view b) const {
+    return CommandKey(a) < CommandKey(b);
+  }
+};
+
+using CommandMap = std::map<std::string, CommandEntry, CommandNameLess>;
+
 class DeveloperConsole {
  public:
   DeveloperConsole();
@@ -119,12 +131,12 @@ class DeveloperConsole {
     std::lock_guard lock(mutex_);
     return log_;
   }
-  const std::map<std::string, CommandEntry>& GetCommands() const {
+  const CommandMap& GetCommands() const {
     return commands_;
   }
 
  private:
-  std::map<std::string, CommandEntry> commands_;
+  CommandMap commands_;
   std::vector<ConsoleLine> log_;
   std::function<bool()> is_guest_;
   bool cheats_ = false;

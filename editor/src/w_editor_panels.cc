@@ -607,9 +607,9 @@ void EditorLayer::RenderDeveloperConsolePanel() {
 
           if (tokens.empty() || cursor_tok_index == 0) {
             const std::string prefix =
-                tokens.empty() ? std::string() : tokens.front();
+                tokens.empty() ? std::string() : CommandKey(tokens.front());
             for (const auto& [name, entry] : cmd.GetCommands()) {
-              if (name.compare(0, prefix.size(), prefix) == 0) {
+              if (CommandKey(name).starts_with(prefix)) {
                 suggestions.push_back({name, entry.description, false});
               }
             }

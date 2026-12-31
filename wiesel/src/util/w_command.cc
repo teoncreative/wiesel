@@ -18,6 +18,23 @@ namespace wiesel {
 
 static std::unique_ptr<DeveloperConsole> console_;
 
+std::string CommandKey(std::string_view name) {
+  std::string key;
+  key.reserve(name.size());
+  for (size_t i = 0; i < name.size(); i++) {
+    const std::string_view letter = name.substr(i, 2);
+    if (letter == "\xC4\xB0" || letter == "\xC4\xB1") {
+      key += 'i';
+      i++;
+    } else if (name[i] >= 'A' && name[i] <= 'Z') {
+      key += static_cast<char>(name[i] - 'A' + 'a');
+    } else {
+      key += name[i];
+    }
+  }
+  return key;
+}
+
 void DeveloperConsole::Init() {
   console_ = std::make_unique<DeveloperConsole>();
 }
