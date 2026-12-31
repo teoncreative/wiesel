@@ -294,12 +294,13 @@ void EditorLayer::RenderProjectSettingsPopup() {
       changed |= ImGui::Checkbox(PrefixLabel("Developer Console").c_str(),
                                  &game_info.developer_tools.console);
       ImGui::SetItemTooltip(
-          "Opens with the key below Escape and runs the commands of the game. "
+          "Opens with F7 or the key below Escape and runs the commands of the "
+          "game. "
           "Scripts can change it with DeveloperTools.");
       changed |= ImGui::Checkbox(PrefixLabel("Profiler").c_str(),
                                  &game_info.developer_tools.profiler);
       ImGui::SetItemTooltip(
-          "Opens with F9 and shows what takes how long. F10 writes it to a "
+          "Opens with F6 and shows what takes how long. F10 writes it to a "
           "file.");
 
       ImGui::SeparatorText("Skybox");

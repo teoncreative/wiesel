@@ -32,8 +32,10 @@ namespace wiesel {
 
 namespace {
 
+// The one below Escape, which also types something.
 constexpr KeyCode kConsoleKey = KeyGraveAccent;
-constexpr KeyCode kProfilerKey = KeyF9;
+constexpr KeyCode kOtherConsoleKey = KeyF7;
+constexpr KeyCode kProfilerKey = KeyF6;
 constexpr KeyCode kSaveKey = KeyF10;
 
 // What somebody has to know to make sense of the numbers.
@@ -115,9 +117,9 @@ void DeveloperToolsLayer::OnUpdate(float_t delta_time) {
 
 bool DeveloperToolsLayer::OnKeyPressed(KeyCode key) {
   const DeveloperToolsSettings& allowed = Engine::developer_tools();
-  if (key == kConsoleKey && allowed.console) {
+  if ((key == kConsoleKey || key == kOtherConsoleKey) && allowed.console) {
     OpenConsole(!console_open_);
-    ignore_text_ = true;
+    ignore_text_ = key == kConsoleKey;
     return true;
   }
   if (key == kProfilerKey && allowed.profiler) {
@@ -263,7 +265,7 @@ void DeveloperToolsLayer::DrawProfiler() {
     if (ImGui::GetTime() < message_until_) {
       ImGui::TextWrapped("%s", message_.c_str());
     } else {
-      ImGui::TextDisabled("F9 next view   F10 save to a file");
+      ImGui::TextDisabled("F6 next view   F10 save to a file");
     }
   }
   ImGui::End();

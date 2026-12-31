@@ -25,9 +25,9 @@ namespace wiesel {
 // The developer console and the profiler over a running game, as far as
 // Engine::developer_tools() allows them.
 //
-// The key below Escape opens the console, which then has the keyboard and the
-// mouse. F9 goes through the views of the profiler, and F10 writes what it
-// measured to user://profiles while one is open.
+// F7 or the key below Escape opens the console, which then has the keyboard
+// and the mouse. F6 goes through the views of the profiler, and F10 writes what
+// it measured to user://profiles while one is open.
 //
 // ImGui is only started when something is opened for the first time.
 class DeveloperToolsLayer : public Layer {

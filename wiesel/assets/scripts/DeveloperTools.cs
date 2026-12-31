@@ -2,7 +2,7 @@ namespace WieselEngine
 {
     /// <summary>
     /// What may be opened over the running game: the developer console with
-    /// the key below Escape and the profiler with F9.
+    /// F7 or the key below Escape, and the profiler with F6.
     /// </summary>
     /// <remarks>
     /// An exported game starts with what its project settings allow, and
