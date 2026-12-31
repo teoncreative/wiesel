@@ -63,6 +63,18 @@ function(wiesel_stage_runtime target program out)
             VERBATIM)
 endfunction()
 
+if (IOS)
+    # Mono writes the machine code of scripts as assembler
+    enable_language(ASM OBJCXX)
+    # Discord has no way in from another app there
+    set(WIESEL_ENABLE_DISCORD_RPC OFF CACHE BOOL "" FORCE)
+endif ()
+
+if (APPLE AND NOT IOS)
+    # The file dialogs of macOS
+    enable_language(OBJC)
+endif ()
+
 include(${VENDOR_DIR}/CMakeLists.txt)
 add_subdirectory(vendor/urkern)
 add_subdirectory(libs/wpak)
@@ -70,11 +82,15 @@ add_subdirectory(libs/monolib)
 
 # tools
 add_subdirectory(tools/codegen)
-add_subdirectory(tools/asset_packer)
 
 add_subdirectory(wiesel)
-add_subdirectory(editor)
 add_subdirectory(runtime)
+if (IOS)
+    # Games are made on a computer
+    return()
+endif ()
+add_subdirectory(tools/asset_packer)
+add_subdirectory(editor)
 
 enable_testing()
 add_subdirectory(tests)

@@ -57,7 +57,7 @@ class Application {
   WIESEL_GETTER_FN float_t GetDeltaTime() const { return delta_time_; }
 
   // 0 is no limit.
-  void SetMaxFPS(float_t max_fps) { max_fps_ = max_fps; }
+  void SetMaxFPS(float_t max_fps);
 
   WIESEL_GETTER_FN float_t GetMaxFPS() const { return max_fps_; }
 
@@ -121,6 +121,8 @@ class Application {
   float_t max_fps_ = 0.0f;        // 0 = unlimited
   float_t idle_max_fps_ = 15.0f;  // FPS when idle (no input)
   bool is_mobile_ = kIsPhone;
+  // The screen keeps to max_fps_ itself, so frames only wait for it.
+  bool screen_limits_fps_ = false;
   // Seconds of no input before idle mode. Never, unless an application asks:
   // a game goes on while the player only watches.
   float_t idle_timeout_ = std::numeric_limits<float_t>::infinity();

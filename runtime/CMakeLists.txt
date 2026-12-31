@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.25)
 project(runtime)
 
+if (IOS)
+    include(ios.cmake)
+    return()
+endif ()
+
 # The same program twice, see main.cc: games are shipped with wiesel-player,
 # wiesel-runtime tests and exports them.
 add_executable(wiesel-player src/main.cc)

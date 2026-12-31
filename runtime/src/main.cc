@@ -19,6 +19,7 @@
 #include "layer/w_layerscene.h"
 #include "util/w_command.h"
 #include "util/w_discord_rpc.h"
+#include "util/w_platform.h"
 #include "w_engine.h"
 
 #ifdef WIESEL_DEV_TOOLS
@@ -33,6 +34,11 @@
 
 #ifdef WIN32
 #include <windows.h>
+#endif
+
+#ifdef WIESEL_PHONE
+// Starts the app the way the phone wants it and calls main() from there
+#include <SDL3/SDL_main.h>
 #endif
 
 using namespace wiesel;

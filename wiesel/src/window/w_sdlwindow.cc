@@ -194,6 +194,10 @@ SdlAppWindow::SdlAppWindow(const WindowProperties&& properties)
   LOG_DEBUG("SDL3 Vulkan Support: {}", SDL_Vulkan_LoadLibrary(nullptr));
 
   SDL_WindowFlags flags = SDL_WINDOW_VULKAN;
+  if (kIsPhone) {
+    // Without the bar with the clock, and in all pixels it has
+    flags |= SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+  }
   if (properties_.resizable) {
     flags |= SDL_WINDOW_RESIZABLE;
   }
@@ -541,6 +545,19 @@ void SdlAppWindow::GetWindowFramebufferSize(WindowSize& size) {
   int w, h;
   SDL_GetWindowSizeInPixels(handle_, &w, &h);
   size = {w, h};
+}
+
+#ifdef SDL_PLATFORM_IOS
+void SetScreenRateIos(float frames_per_second);
+#endif
+
+bool SdlAppWindow::SetScreenRate(float frames_per_second) {
+#ifdef SDL_PLATFORM_IOS
+  SetScreenRateIos(frames_per_second);
+  return true;
+#else
+  return false;
+#endif
 }
 
 void SdlAppWindow::ShowKeyboard(bool shown) {

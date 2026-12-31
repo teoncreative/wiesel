@@ -1,0 +1,85 @@
+Mono 6.12 for iOS with Xcode 27, on top of the patches of godot-mono-builds:
+- bool is a macro for _Bool in the headers of the SDK.
+- The runtime takes nmethods - nextra_methods for the rows of the method table.
+  Counting them while methods are added is off with many internal calls, and
+  the last methods of such an assembly have no code then.
+- Unknown kinds of clang are only skipped over by the offsets tool.
+- The compiler for the phone runs on a Mac and needs its memory for code.
+
+diff --git a/mono/metadata/icall.c b/mono/metadata/icall.c
+--- a/mono/metadata/icall.c
++++ b/mono/metadata/icall.c
+@@ -9439,6 +9439,7 @@ typedef enum ICallSigType {
+ 	ICALL_SIG_TYPE_void     = 0x0F,
+ } ICallSigType;
+ 
++#define ICALL_SIG_TYPE__Bool ICALL_SIG_TYPE_bool
+ #define ICALL_SIG_TYPES_1(a) 		  	ICALL_SIG_TYPE_ ## a,
+ #define ICALL_SIG_TYPES_2(a, b) 	  	ICALL_SIG_TYPES_1 (a            ) ICALL_SIG_TYPES_1 (b)
+ #define ICALL_SIG_TYPES_3(a, b, c) 	  	ICALL_SIG_TYPES_2 (a, b         ) ICALL_SIG_TYPES_1 (c)
+diff --git a/mono/mini/aot-compiler.c b/mono/mini/aot-compiler.c
+--- a/mono/mini/aot-compiler.c
++++ b/mono/mini/aot-compiler.c
+@@ -11252,7 +11252,7 @@ init_aot_file_info (MonoAotCompile *acfg, MonoAotFileInfo *info)
+ 	info->plt_size = acfg->plt_offset;
+ 	info->nmethods = acfg->nmethods;
+ 	info->call_table_entry_size = acfg->call_table_entry_size;
+-	info->nextra_methods = acfg->nextra_methods;
++	info->nextra_methods = acfg->nmethods - acfg->image->tables [MONO_TABLE_METHOD].rows;
+ 	info->flags = acfg->flags;
+ 	info->opts = acfg->opts;
+ 	info->simd_opts = acfg->simd_opts;
+diff --git a/mono/tools/offsets-tool/clang/cindex.py b/mono/tools/offsets-tool/clang/cindex.py
+--- a/mono/tools/offsets-tool/clang/cindex.py
++++ b/mono/tools/offsets-tool/clang/cindex.py
+@@ -657,7 +657,7 @@ class BaseEnumeration(object):
+             # add mapping from the old to the new value so using the binding with an older clang still works.
+             return cls._kinds[350]
+         if id >= len(cls._kinds) or cls._kinds[id] is None:
+-            raise ValueError('Unknown template argument kind %d' % id)
++            return cls(id)
+         return cls._kinds[id]
+ 
+     def __repr__(self):
+diff --git a/mono/utils/mono-codeman.c b/mono/utils/mono-codeman.c
+--- a/mono/utils/mono-codeman.c
++++ b/mono/utils/mono-codeman.c
+@@ -4,7 +4,7 @@
+ 
+ #include "config.h"
+ 
+-#if defined(TARGET_OSX)
++#if defined(TARGET_OSX) || defined(MONO_CROSS_COMPILE)
+ /* So we can use the declaration of pthread_jit_write_protect_np () */
+ #define _DARWIN_C_SOURCE
+ #endif
+@@ -666,7 +666,7 @@ mono_code_manager_size (MonoCodeManager *cman, int *used_size)
+ void
+ mono_codeman_enable_write (void)
+ {
+-#if defined(HAVE_PTHREAD_JIT_WRITE_PROTECT_NP) && defined(TARGET_OSX)
++#if defined(HAVE_PTHREAD_JIT_WRITE_PROTECT_NP) && (defined(TARGET_OSX) || defined(MONO_CROSS_COMPILE))
+ 	if (__builtin_available (macOS 11, *)) {
+ 		int level = GPOINTER_TO_INT (mono_native_tls_get_value (write_level_tls_id));
+ 		level ++;
+@@ -685,7 +685,7 @@ mono_codeman_enable_write (void)
+ void
+ mono_codeman_disable_write (void)
+ {
+-#if defined(HAVE_PTHREAD_JIT_WRITE_PROTECT_NP) && defined(TARGET_OSX)
++#if defined(HAVE_PTHREAD_JIT_WRITE_PROTECT_NP) && (defined(TARGET_OSX) || defined(MONO_CROSS_COMPILE))
+ 	if (__builtin_available (macOS 11, *)) {
+ 		int level = GPOINTER_TO_INT (mono_native_tls_get_value (write_level_tls_id));
+ 		g_assert (level);
+diff --git a/mono/utils/mono-mmap.c b/mono/utils/mono-mmap.c
+--- a/mono/utils/mono-mmap.c
++++ b/mono/utils/mono-mmap.c
+@@ -288,7 +288,7 @@ mono_valloc (void *addr, size_t length, int flags, MonoMemAccountType type)
+ 		return NULL;
+ #endif
+ 
+-#if defined(__APPLE__) && defined(MAP_JIT) && defined(TARGET_OSX)
++#if defined(__APPLE__) && defined(MAP_JIT) && (defined(TARGET_OSX) || defined(MONO_CROSS_COMPILE))
+ 	if (get_darwin_version () >= DARWIN_VERSION_MOJAVE) {
+ 		/* Check for hardened runtime */
+ 		static int is_hardened_runtime;

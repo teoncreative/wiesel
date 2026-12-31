@@ -13,9 +13,16 @@
 #include <fstream>
 #include <random>
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+
 namespace fs = std::filesystem;
 
 CommandResult RunCommand(const std::string& command) {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+  return {-1, "A phone starts no other programs: " + command};
+#else
   const fs::path tmp =
       fs::temp_directory_path() /
       ("wiesel_cmd_" + std::to_string(std::random_device()()) + ".txt");
@@ -29,6 +36,7 @@ CommandResult RunCommand(const std::string& command) {
   std::error_code ec;
   fs::remove(tmp, ec);
   return {exit_code, output};
+#endif
 }
 
 DotNetProject::DotNetProject(const std::string& assembly_name)

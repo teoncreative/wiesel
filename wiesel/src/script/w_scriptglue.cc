@@ -17,6 +17,10 @@
 #include "util/w_vfs.h"
 #include "w_engine.h"
 
+#ifdef __APPLE__
+#include <sys/stat.h>
+#endif
+
 #include <imgui.h>
 #include <urkern/platform.h>
 #include "asset/w_asset_manager.h"
@@ -4697,6 +4701,11 @@ static int64_t ReadModifiedTime(const std::string& vfs_path) {
   if (!physical) {
     return 0;
   }
+#ifdef __APPLE__
+  // Its library has no way from the clock of files to the one of the system.
+  struct stat status;
+  return stat(physical->c_str(), &status) == 0 ? status.st_mtime : 0;
+#else
   std::error_code ec;
   std::filesystem::file_time_type time =
       std::filesystem::last_write_time(*physical, ec);
@@ -4708,6 +4717,7 @@ static int64_t ReadModifiedTime(const std::string& vfs_path) {
              std::chrono::clock_cast<std::chrono::system_clock>(time)
                  .time_since_epoch())
       .count();
+#endif
 }
 
 // The path of a file of the player. Empty, with an error, for anything else:

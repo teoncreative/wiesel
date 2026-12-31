@@ -19,6 +19,18 @@ if(WIN32)
     set(MONO_LIB_DIR ${MONO_ROOT}/lib)
     set(MONO_ETC_DIR ${MONO_ROOT}/etc)
     set(MONO_BIN_DIR ${MONO_ROOT}/bin)
+elseif(IOS)
+    # Without a JIT: all scripts and the class library are compiled ahead and
+    # linked into the program, see runtime/ios.cmake.
+    set(MONO_ROOT ${WIESEL_IOS_DEPS}/mono/runtime)
+    set(MONO_INCLUDE_DIRS ${MONO_ROOT}/include/mono-2.0)
+    set(MONO_LIBRARIES
+            ${MONO_ROOT}/lib/libmonosgen-2.0.a
+            ${MONO_ROOT}/lib/libmono-icall-table.a
+            # The class library looks these functions up by name
+            -Wl,-force_load,${MONO_ROOT}/lib/libmono-native.a
+            "-framework Foundation" "-framework Security" "-framework GSS"
+            z iconv objc)
 else()
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(MONO REQUIRED mono-2)

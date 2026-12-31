@@ -19,7 +19,7 @@ namespace wiesel {
 // thread: assets that load in the background replace what was there before.
 class DeletionQueue {
  public:
-  using DeleteFn = std::move_only_function<void()>;
+  using DeleteFn = std::function<void()>;
 
   void Push(DeleteFn fn, uint32_t frames_to_wait = 2) {
     std::lock_guard lock(mutex_);
@@ -28,7 +28,8 @@ class DeletionQueue {
 
   template <typename T>
   void Defer(std::unique_ptr<T> obj, uint32_t frames_to_wait = 2) {
-    Push([held = std::move(obj)]() mutable { held.reset(); }, frames_to_wait);
+    Push([held = std::shared_ptr<T>(std::move(obj))]() mutable { held.reset(); },
+         frames_to_wait);
   }
 
   // Call once per frame after presenting. Ticks down all counters and

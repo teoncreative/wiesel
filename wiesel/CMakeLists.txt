@@ -54,7 +54,12 @@ FetchContent_MakeAvailable(nlohmann_json)
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST OFF CACHE BOOL "" FORCE)
+# Apple wants to know what an app needs a camera and Bluetooth for. Gamepads
+# come without the second one, from the system.
 set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
+if (IOS)
+    set(SDL_HIDAPI OFF CACHE BOOL "" FORCE)
+endif ()
 FetchContent_Declare(
         sdl3
         GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
@@ -143,6 +148,16 @@ add_custom_target(wiesel-build-info
 
 add_library(wiesel STATIC ${SOURCES} ${HEADERS} ${IMGUI_FILES} ${IMGUIZMO_FILES} ${GLSLANG_FILES} ${BUILD_INFO})
 add_dependencies(wiesel wiesel-build-info)
+if (IOS)
+    target_sources(wiesel PRIVATE
+            ${SOURCES_DIRECTORY}/window/w_screen_rate_ios.mm)
+    set_source_files_properties(
+            ${SOURCES_DIRECTORY}/window/w_screen_rate_ios.mm
+            PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    set_source_files_properties(${SOURCES_DIRECTORY}/audio/w_miniaudio.cc
+            PROPERTIES COMPILE_OPTIONS "-xobjective-c++"
+            SKIP_PRECOMPILE_HEADERS ON)
+endif ()
 
 if (MSVC)
     target_compile_options(wiesel PRIVATE
@@ -158,6 +173,10 @@ else()
     elseif (DEVICEARCHITECTURE STREQUAL "x86_64")
         # AVX2 and what came with it, which Jolt asks for as well
         set(ARCH_OPTION -march=x86-64-v3)
+    endif ()
+    if (IOS)
+        # Go into the archive and make crash reports readable
+        target_compile_options(wiesel PRIVATE -gline-tables-only)
     endif ()
     target_compile_options(wiesel PRIVATE
             $<$<CONFIG:Release>:-O2 ${ARCH_OPTION} -DNDEBUG -ffast-math>
@@ -248,7 +267,9 @@ endif()
 target_link_libraries(wiesel PUBLIC assimp)
 target_link_libraries(wiesel PUBLIC freetype)
 target_link_libraries(wiesel PUBLIC EnTT)
-target_link_libraries(wiesel PUBLIC nfd)
+if (NOT IOS)
+    target_link_libraries(wiesel PUBLIC nfd)
+endif()
 target_link_libraries(wiesel PUBLIC glslang)
 target_link_libraries(wiesel PUBLIC monolib)
 target_link_libraries(wiesel PUBLIC wpak)
@@ -268,6 +289,11 @@ target_link_libraries(wiesel PUBLIC nlohmann_json::nlohmann_json)
 
 if (WIN32)
     target_link_libraries(wiesel PUBLIC shell32 ole32)
+endif()
+if (IOS)
+    # What MoltenVK draws with
+    target_link_libraries(wiesel PUBLIC "-framework Metal"
+            "-framework QuartzCore" "-framework IOSurface")
 endif()
 
 function(_hash s outvar)

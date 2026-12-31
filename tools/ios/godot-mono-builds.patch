@@ -1,0 +1,59 @@
+A compiler for the phone that runs on the processor of this Mac, without LLVM:
+it may merge a * b + c, and phones and PCs would calculate differently.
+
+diff --git a/ios.py b/ios.py
+--- a/ios.py
++++ b/ios.py
+@@ -108,7 +108,7 @@ def setup_ios_device_template(env: dict, opts: iOSOpts, target: str):
+ 
+     bitcode_marker = env.get('ios-%s_BITCODE_MARKER' % target, '')
+ 
+-    CFLAGS = sysroot_flags + [
++    CFLAGS = sysroot_flags + ['-Wno-error=implicit-function-declaration', '-Wno-error=incompatible-function-pointer-types', '-Wno-error=int-conversion', '-Wno-error=implicit-int'] + [
+     	'-arch %s' % arch,
+     	'-Wl,-application_extension',
+     	'-fexceptions'
+@@ -231,7 +231,7 @@ def setup_ios_simulator_template(env: dict, opts: iOSOpts, target: str):
+         'mono_cv_uscore=yes'
+     ]
+ 
+-    CFLAGS = sysroot_flags + [
++    CFLAGS = sysroot_flags + ['-Wno-error=implicit-function-declaration', '-Wno-error=incompatible-function-pointer-types', '-Wno-error=int-conversion', '-Wno-error=implicit-int'] + [
+     	'-arch %s' % arch,
+     	'-Wl,-application_extension'
+     ]
+@@ -390,8 +390,8 @@ def setup_ios_cross_template(env: dict, opts: iOSOpts, target: str, host_arch: s
+ 
+     AC_VARS = ['ac_cv_func_shm_open_working_with_mmap=no']
+ 
+-    CFLAGS = ['-isysroot', osx_sysroot_path, '-mmacosx-version-min=10.9', '-Qunused-arguments']
+-    CXXFLAGS = ['-isysroot', osx_sysroot_path, '-mmacosx-version-min=10.9', '-Qunused-arguments', '-stdlib=libc++']
++    CFLAGS = ['-isysroot', osx_sysroot_path, '-mmacosx-version-min=14.0', '-Qunused-arguments', '-Wno-error=implicit-function-declaration', '-Wno-error=incompatible-function-pointer-types', '-Wno-error=int-conversion', '-Wno-error=implicit-int']
++    CXXFLAGS = ['-isysroot', osx_sysroot_path, '-mmacosx-version-min=14.0', '-Qunused-arguments', '-stdlib=libc++']
+     CPPFLAGS = ['-DMONOTOUCH=1']
+     LDFLAGS = ['-stdlib=libc++']
+ 
+@@ -433,9 +433,8 @@ def configure(opts: iOSOpts, product: str, target: str):
+     if is_cross(target):
+         import llvm
+ 
+-        host_arch='x86_64'
++        host_arch='aarch64'
+ 
+-        llvm.make(opts, llvm_for(host_arch))
+ 
+         setup_ios_cross_template(env, opts, target, host_arch)
+     else:
+diff --git a/runtime.py b/runtime.py
+--- a/runtime.py
++++ b/runtime.py
+@@ -95,8 +95,7 @@ def setup_runtime_cross_template(env: dict, opts: RuntimeOpts, product: str, tar
+                 target_triple: str, device_target: str, llvm: str, offsets_dumper_abi: str):
+     CONFIGURE_FLAGS = [
+         '--target=%s' % target_triple,
+-        '--with-cross-offsets=%s.h' % target_triple,
+-        '--with-llvm=%s/llvm-%s' % (opts.install_dir, llvm)
++        '--with-cross-offsets=%s.h' % target_triple
+     ]
+ 
+     env['_cross-runtime_%s-%s_CONFIGURE_FLAGS' % (product, target)] = CONFIGURE_FLAGS

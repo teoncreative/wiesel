@@ -46,6 +46,7 @@ Application::Application(const WindowProperties&& window_props,
 
   Engine::InitWindow(std::move(window_props));
   window_ = Engine::window();
+  SetMaxFPS(max_fps_);
   window_->SetEventHandler(WIESEL_BIND_FN(Application::OnEvent));
 
   window_->GetWindowFramebufferSize(window_size_);
@@ -125,8 +126,15 @@ void Application::RemoveLayer(const std::shared_ptr<Layer>& layer) {
   // todo
 }
 
+void Application::SetMaxFPS(float_t max_fps) {
+  max_fps_ = max_fps;
+  // TOCHECK: whether frames come evenly at 60 and at 120, on a phone.
+  screen_limits_fps_ = window_ && window_->SetScreenRate(max_fps);
+}
+
 void Application::LimitFrameRate() {
-  const float_t fps = is_idle_ ? idle_max_fps_ : max_fps_;
+  const float_t own_limit = screen_limits_fps_ ? 0.0f : max_fps_;
+  const float_t fps = is_idle_ ? idle_max_fps_ : own_limit;
   if (fps > 0.0f) {
     // From start to start, so the work of a frame counts towards its time.
     const uint64_t next =

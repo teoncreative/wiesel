@@ -51,6 +51,7 @@
 #include "util/w_build_info.h"
 #include "util/w_git.h"
 #include "util/w_logger.h"
+#include "util/w_platform.h"
 #include "util/w_utils.h"
 #include "w_engine.h"
 
@@ -70,6 +71,13 @@ static std::string AssemblyPath(const char* path) {
           std::filesystem::path(path).filename())
       .string();
 }
+
+#ifdef WIESEL_PHONE
+// Nothing may be compiled while running there. The machine code of all scripts
+// and the class library is linked into the program, see runtime/ios.cmake.
+extern "C" void mono_icall_table_init();
+extern "C" void WieselRegisterMachineCode();
+#endif
 
 // The machine code of an exported game's scripts, if it has any.
 static std::string MachineCodePath() {
@@ -911,7 +919,7 @@ void ScriptManager::Init(const ScriptManagerProperties&& props) {
   //
   // Registered here rather than left to the config file so it holds in both
   // cases.
-  std::string native_library = "libmono-native";
+  std::string native_library = kIsPhone ? "__Internal" : "libmono-native";
   if (std::filesystem::path bundled = mono_dir / "lib/libmono-native.so";
       std::filesystem::exists(bundled)) {
     native_library = bundled.string();
@@ -937,6 +945,11 @@ void ScriptManager::Init(const ScriptManagerProperties&& props) {
       mono_jit_set_aot_mode(MONO_AOT_MODE_HYBRID);
     }
   }
+#ifdef WIESEL_PHONE
+  mono_icall_table_init();
+  WieselRegisterMachineCode();
+  mono_jit_set_aot_mode(MONO_AOT_MODE_FULL);
+#endif
   root_domain_ = mono_jit_init("WieselJITRuntime");
 }
 
@@ -1327,7 +1340,8 @@ bool ScriptManager::LoadAppDll(const std::string& dll_path) {
 
   app_assembly_image_ = mono_assembly_get_image(app_assembly_);
   // Nothing is left in it to run then, and Mono crashes when it tries.
-  if (mono_class_from_name(app_assembly_image_, "", "Protected") &&
+  if (!kIsPhone &&
+      mono_class_from_name(app_assembly_image_, "", "Protected") &&
       (s_machine_code_refused || !std::filesystem::exists(MachineCodePath()))) {
     const std::string message =
         std::format("{} is missing or does not fit this computer. A virus "

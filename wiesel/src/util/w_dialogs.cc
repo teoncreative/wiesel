@@ -14,13 +14,36 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_misc.h>
 #include "util/w_logger.h"
+#include "util/w_platform.h"
 
+#ifndef WIESEL_PHONE
 #include "nfd.h"
+#endif
 
 #include <thread>
 
 namespace wiesel::dialogs {
 
+#ifdef WIESEL_PHONE
+// The dialogs are for making games.
+void Init() {}
+
+void OpenFileDialog(std::vector<FilterEntry> /*filters*/,
+                    std::function<void(const std::string&)> fn) {
+  fn("");
+}
+
+void SaveFileDialog(std::vector<FilterEntry> /*filters*/,
+                    std::function<void(const std::string&)> fn) {
+  fn("");
+}
+
+void SelectFolderDialog(std::function<void(const std::string&)> fn) {
+  fn("");
+}
+
+void Destroy() {}
+#else
 // todo workaround for this main-thread requirement on Apple platform
 // maybe move render things to another thread?
 // Headless never calls Init, because dialogs live with the window. Quitting
@@ -90,6 +113,15 @@ void SelectFolderDialog(std::function<void(const std::string&)> fn) {
   }
 }
 
+void Destroy() {
+  if (!s_initialized) {
+    return;
+  }
+  NFD_Quit();
+  s_initialized = false;
+}
+#endif  // WIESEL_PHONE
+
 std::string FileUrl(const std::filesystem::path& path) {
   const std::u8string text = std::filesystem::absolute(path).generic_u8string();
   std::string url = text.starts_with(u8"/") ? "file://" : "file:///";
@@ -117,14 +149,6 @@ bool ShowFolder(const std::filesystem::path& folder) {
     return false;
   }
   return true;
-}
-
-void Destroy() {
-  if (!s_initialized) {
-    return;
-  }
-  NFD_Quit();
-  s_initialized = false;
 }
 
 }  // namespace wiesel::dialogs

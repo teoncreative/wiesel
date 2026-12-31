@@ -87,6 +87,10 @@ class AppWindow {
   // where typed text always arrives.
   virtual void ShowKeyboard(bool shown) {}
 
+  // Asks the screen to show so many pictures a second, 0 for the most it can.
+  // False when it goes at a rate of its own, as on a desktop.
+  virtual bool SetScreenRate(float frames_per_second) { return false; }
+
   // What a notch, round corners or a bar of the system cover at the sides.
   Insets GetSafeInsets() const {
     return test_insets_.value_or(FindSafeInsets());

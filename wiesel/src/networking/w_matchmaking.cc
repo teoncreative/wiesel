@@ -12,6 +12,7 @@
 
 #include <openssl/evp.h>
 
+#include <charconv>
 #include <condition_variable>
 #include <deque>
 

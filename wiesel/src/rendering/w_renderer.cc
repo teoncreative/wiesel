@@ -1756,6 +1756,18 @@ void Renderer::Cleanup() {
   initialized_ = false;
 }
 
+#ifdef __APPLE__
+static bool HasInstanceExtension(std::string_view name) {
+  uint32_t count = 0;
+  vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
+  std::vector<VkExtensionProperties> extensions(count);
+  vkEnumerateInstanceExtensionProperties(nullptr, &count, extensions.data());
+  return std::ranges::any_of(extensions, [&](const auto& extension) {
+    return name == extension.extensionName;
+  });
+}
+#endif
+
 void Renderer::CreateVulkanInstance() {
 #ifdef VULKAN_VALIDATION
   if (!CheckValidationLayerSupport()) {
@@ -1779,8 +1791,12 @@ void Renderer::CreateVulkanInstance() {
   extensions.emplace_back(
       VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
 #ifdef __APPLE__
-  extensions.emplace_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
-  create_info.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+  // The loader of Vulkan asks for it. MoltenVK alone, as in an app for a phone,
+  // does not know it.
+  if (HasInstanceExtension(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME)) {
+    extensions.emplace_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+    create_info.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+  }
 #endif
 
   create_info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());

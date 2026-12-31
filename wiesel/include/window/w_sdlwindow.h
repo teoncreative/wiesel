@@ -42,6 +42,7 @@ class SdlAppWindow : public AppWindow {
   bool IsFullscreen() const override;
   bool HasTouchscreen() const override;
   void ShowKeyboard(bool shown) override;
+  bool SetScreenRate(float frames_per_second) override;
   void SetCursorMode(CursorMode cursor_mode) override;
   void WarpCursor(double x, double y) override;
   void GetCursorDelta(double& dx, double& dy) override;

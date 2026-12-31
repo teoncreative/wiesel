@@ -12,6 +12,10 @@
 #include <mono/metadata/appdomain.h>
 #include <mono/metadata/object.h>
 
+#include <charconv>
+#include <locale>
+#include <sstream>
+
 #include "game/w_game_info.h"
 #include "networking/w_matchmaking_manager.h"
 #include "script/mono/w_mono_util.h"
@@ -60,8 +64,11 @@ MatchAttributes UnpackAttributes(MonoArray* packed) {
     } else if (type == "s") {
       out[text(i)] = value;
     } else {
+      // Not std::from_chars, which only reads whole numbers before iOS 26
       double number = 0;
-      std::from_chars(value.data(), value.data() + value.size(), number);
+      std::istringstream stream(value);
+      stream.imbue(std::locale::classic());
+      stream >> number;
       out[text(i)] = number;
     }
   }

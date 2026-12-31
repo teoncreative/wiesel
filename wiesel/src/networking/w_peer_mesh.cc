@@ -10,6 +10,8 @@
 
 #include "networking/w_peer_mesh.h"
 
+#include <charconv>
+
 #include "util/w_logger.h"
 #include "znet/codec.h"
 #include "znet/init.h"

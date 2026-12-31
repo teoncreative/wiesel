@@ -23,6 +23,8 @@
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 
+#include <charconv>
+
 #include "util/w_logger.h"
 #include "util/w_random.h"
 

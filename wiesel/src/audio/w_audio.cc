@@ -9,11 +9,6 @@
 //        http://www.apache.org/licenses/LICENSE-2.0
 //
 
-// miniaudio reads .ogg only when it sees the Vorbis decoder.
-#define STB_VORBIS_HEADER_ONLY
-#include <stb_vorbis.c>
-
-#define MINIAUDIO_IMPLEMENTATION
 #include <miniaudio.h>
 
 #include "asset/w_asset_manager.h"
@@ -21,6 +16,7 @@
 #include "audio/w_audio_stages.h"
 #include "audio/w_wav_writer.h"
 #include "util/w_logger.h"
+#include "util/w_platform.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
 
@@ -358,7 +354,30 @@ struct Voice {
   }
 };
 
+struct ContextDeleter {
+  void operator()(ma_context* context) const {
+    ma_context_uninit(context);
+    delete context;
+  }
+};
+
+// Sound the way games on a phone have it: the switch at its side turns it off
+// and the music of another app goes on. miniaudio would ask for the microphone.
+static ma_context* CreatePhoneContext() {
+  ma_context_config config = ma_context_config_init();
+  config.coreaudio.sessionCategory = ma_ios_session_category_ambient;
+  ma_context* context = new ma_context();
+  if (ma_context_init(nullptr, 0, &config, context) != MA_SUCCESS) {
+    LOG_ERROR("Failed to set up the sound of the phone");
+    delete context;
+    return nullptr;
+  }
+  return context;
+}
+
 struct AudioManager::Impl {
+  // Only on a phone, others get one from the engine.
+  std::unique_ptr<ma_context, ContextDeleter> context;
   ma_engine engine{};
   bool initialized = false;
   bool has_device = false;
@@ -550,6 +569,9 @@ bool AudioManager::Init(const AudioConfig& config) {
     engine_config.noDevice = MA_TRUE;
     engine_config.channels = 2;
     engine_config.sampleRate = 48000;
+  } else if (kIsPhone) {
+    impl_->context.reset(CreatePhoneContext());
+    engine_config.pContext = impl_->context.get();
   }
 
   ma_result result = ma_engine_init(&engine_config, &impl_->engine);
@@ -586,6 +608,7 @@ void AudioManager::Shutdown() {
   impl_->recording.Close();
   impl_->mix.reset();
   ma_engine_uninit(&impl_->engine);
+  impl_->context.reset();
   impl_->clips.clear();
   impl_->initialized = false;
   LOG_INFO("Audio engine shut down");
@@ -882,7 +905,3 @@ uint32_t AudioManager::GetSampleRate() const {
 }
 
 }  // namespace wiesel
-
-// Last, since it defines macros with very short names.
-#undef STB_VORBIS_HEADER_ONLY
-#include <stb_vorbis.c>

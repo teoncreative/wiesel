@@ -74,6 +74,26 @@ cmake --build build
 
 Sample projects live in the [`examples/`](examples/) directory.
 
+### iOS
+
+On a Mac with Xcode. Export the game first, on any computer:
+
+```bash
+wiesel-runtime --export game --export-plain-scripts --app-assets ... --game-info ...
+```
+
+Then build the libraries once and the app:
+
+```bash
+tools/ios/build_deps.sh build/ios-deps
+cmake -S . -B build/ios -G Ninja --toolchain cmake/ios.cmake \
+  -DWIESEL_IOS_DEPS=$PWD/build/ios-deps -DWIESEL_GAME=$PWD/game \
+  -DWIESEL_APP_NAME=MyGame -DWIESEL_APP_ID=com.example.mygame -DWIESEL_APP_ICON=$PWD/icon.png
+cmake --build build/ios --target wiesel-archive
+```
+
+`build/ios/App.xcarchive` is unsigned. The simulator cannot draw the renderer.
+
 ## Project Structure
 
 ```
