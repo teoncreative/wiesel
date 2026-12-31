@@ -36,6 +36,7 @@
 #include "ui/w_ui_row.h"
 #include "ui/w_ui_section.h"
 #include "ui/w_ui_style.h"
+#include "util/w_build_info.h"
 #include "util/imgui/imgui_theme.h"
 #include "w_editor_input_ui.h"
 #include <urkern/natural_sort.h>
@@ -965,8 +966,12 @@ void EditorLayer::RenderMainMenuBar() {
                             &about_open, ImVec2(520, 0))) {
     ui::section::BeginSection("Engine", ICON_LC_CPU, /*fill=*/true);
     ImGui::Text("Version: %s", kEngineVersion);
-    ImGui::Text("Git Branch: %s", WIESEL_GIT_BRANCH);
-    ImGui::Text("Git Commit: %s", WIESEL_GIT_COMMIT);
+    ImGui::TextUnformatted(
+        std::format("Git Branch: {}", kBuildInfo.branch).c_str());
+    ImGui::TextUnformatted(
+        std::format("Git Commit: {}", kBuildInfo.commit).c_str());
+    ImGui::TextUnformatted(
+        std::format("Built: {} UTC", kBuildInfo.time).c_str());
     ImGui::Text("Build Type: %s", WIESEL_BUILD_TYPE);
     ImGui::Text("Window Backend: SDL3");
     ui::section::EndSection();

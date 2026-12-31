@@ -132,7 +132,17 @@ file(
         "${VENDOR_DIR}/glslang/SPIRV/*.cpp"
 )
 
-add_library(wiesel STATIC ${SOURCES} ${HEADERS} ${IMGUI_FILES} ${IMGUIZMO_FILES} ${GLSLANG_FILES})
+# What this is built from, looked up with every build
+set(BUILD_INFO ${CMAKE_BINARY_DIR}/generated/w_build_info.cc)
+add_custom_target(wiesel-build-info
+        COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -DOUT=${BUILD_INFO}
+        -P ${CMAKE_SOURCE_DIR}/cmake/build_info.cmake
+        BYPRODUCTS ${BUILD_INFO}
+        COMMENT "Looking up the commit and branch"
+        VERBATIM)
+
+add_library(wiesel STATIC ${SOURCES} ${HEADERS} ${IMGUI_FILES} ${IMGUIZMO_FILES} ${GLSLANG_FILES} ${BUILD_INFO})
+add_dependencies(wiesel wiesel-build-info)
 
 if (MSVC)
     target_compile_options(wiesel PRIVATE

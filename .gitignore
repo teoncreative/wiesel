@@ -76,7 +76,7 @@ shaders_runtime
 
 cmake-build-debug-*/
 cmake-build-release-*/
-build*
+/build*/
 out/
 TODO.md
 FEATURES.md
