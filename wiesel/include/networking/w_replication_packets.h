@@ -205,6 +205,7 @@ class SceneLoadPacketSerializer
 struct GameRules {
   float time_scale = 1.0f;
   bool cheats = false;
+  std::string compatibility;  // see HashCompatibility
 
   bool operator==(const GameRules&) const = default;
 };

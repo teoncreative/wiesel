@@ -598,12 +598,13 @@ void Internals_Input_Rumble(int gamepad_index, float low, float high,
 // --- Application bindings ---
 
 MonoString* Internals_Application_GetGameCommit() {
-  // An exported game brings it along.
-  const std::shared_ptr<GameInfo> info = Engine::game_info();
-  const std::string& commit = info && !info->commit.empty()
-                                  ? info->commit
-                                  : Engine::script_manager().game_commit();
-  return mono_string_new(Engine::script_manager().app_domain(), commit.c_str());
+  return mono_string_new(Engine::script_manager().app_domain(),
+                         Engine::game_source().commit.c_str());
+}
+
+MonoString* Internals_Application_GetCompatibility() {
+  return mono_string_new(Engine::script_manager().app_domain(),
+                         Engine::game_source().compatibility.c_str());
 }
 
 MonoString* Internals_Application_GetEngineCommit() {
@@ -5115,6 +5116,7 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadName);
   WIESEL_ADD_INTERNAL_CALL(Input_Rumble);
   WIESEL_ADD_INTERNAL_CALL(Application_GetGameCommit);
+  WIESEL_ADD_INTERNAL_CALL(Application_GetCompatibility);
   WIESEL_ADD_INTERNAL_CALL(Application_GetEngineCommit);
   WIESEL_ADD_INTERNAL_CALL(Discord_Show);
   WIESEL_ADD_INTERNAL_CALL(Discord_Clear);

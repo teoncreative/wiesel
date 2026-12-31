@@ -12,6 +12,7 @@
 #include "networking/w_replication_manager.h"
 
 #include "behavior/w_behavior.h"
+#include "game/w_game_info.h"
 #include "networking/w_network.h"
 #include "networking/w_network_component_serializer.h"
 #include "networking/w_network_scene_manager.h"
@@ -58,7 +59,8 @@ void ReplicationManager::Update(float delta_time) {
 // Of this machine, as they are now.
 static GameRules CurrentRules() {
   return {.time_scale = Engine::app().GetTimeScale(),
-          .cheats = DeveloperConsole::Get().cheats()};
+          .cheats = DeveloperConsole::Get().cheats(),
+          .compatibility = Engine::game_source().compatibility};
 }
 
 void ReplicationManager::ShareGameRules() {
@@ -126,6 +128,16 @@ void ReplicationManager::ProcessIncomingCommands() {
         if (Engine::network().role() == NetworkRole::kClient) {
           const GameRules& rules =
               std::static_pointer_cast<GameRulesPacket>(cmd.packet)->rules;
+          const std::string& own = Engine::game_source().compatibility;
+          if (rules.compatibility != own) {
+            DCON_LOG_ERROR(
+                "Disconnected, the server has another version of the game: "
+                "'{}', and this is '{}'",
+                rules.compatibility, own);
+            Engine::app().SubmitToMainThread(
+                []() { Engine::network().Disconnect(); });
+            break;
+          }
           has_server_rules_ = true;
           Engine::app().SetTimeScale(rules.time_scale);
           DeveloperConsole::Get().SetCheats(rules.cheats);

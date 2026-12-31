@@ -387,7 +387,10 @@ std::unique_ptr<GameInfo> GameInfo::Load(const std::filesystem::path& path) {
       info->search_paths.push_back(sp.get<std::string>());
     }
   }
-  info->commit = j.value("commit", "");
+  info->compatibility =
+      j.value("compatibility", std::vector<std::string>());
+  info->source = {.commit = j.value("commit", ""),
+                  .compatibility = j.value("compatibility_hash", "")};
   return info;
 }
 
@@ -415,8 +418,14 @@ bool GameInfo::Save(const std::filesystem::path& path) const {
       j["search_paths"].push_back(sp);
     }
   }
-  if (!commit.empty()) {
-    j["commit"] = commit;
+  if (!compatibility.empty()) {
+    j["compatibility"] = compatibility;
+  }
+  if (!source.commit.empty()) {
+    j["commit"] = source.commit;
+  }
+  if (!source.compatibility.empty()) {
+    j["compatibility_hash"] = source.compatibility;
   }
 
   std::ofstream file(path);

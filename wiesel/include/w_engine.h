@@ -37,6 +37,7 @@ class UserConfig;
 class InputManager;
 struct DeveloperToolsSettings;
 struct GameInfo;
+struct GameSource;
 class DiscordRPC;
 
 struct EngineProperties {
@@ -195,6 +196,10 @@ class Engine {
   WIESEL_GETTER_FN static std::shared_ptr<GameInfo> game_info() {
     return game_info_;
   }
+
+  // Which state of its files the game is: from its export, or else when its
+  // scripts were compiled.
+  static const GameSource& game_source();
 
   // Also mounts the game's writable directory at user://.
   static void SetGameInfo(std::shared_ptr<GameInfo> info);

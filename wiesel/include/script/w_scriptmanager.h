@@ -15,6 +15,7 @@
 
 #include "events/w_keyevents.h"
 #include "events/w_mouseevents.h"
+#include "game/w_game_info.h"
 #include "scene/w_scene.h"
 #include "script/mono/w_mono_util.h"
 
@@ -378,11 +379,11 @@ class ScriptManager {
   static CompileResult BuildForExport(const std::filesystem::path& dir,
                                       bool with_core);
 
-  // The commit of the project app:// is from, see FindGitCommit. Empty when
-  // its files are not loose ones.
-  static std::string FindGameCommit();
+  // What the project of app:// is at now. Empty when its files are not loose
+  // ones. See GameInfo::compatibility.
+  static GameSource FindGameSource(std::span<const std::string> compatibility);
   // What that was when the scripts were compiled.
-  const std::string& game_commit() const { return game_commit_; }
+  const GameSource& game_source() const { return game_source_; }
 
   // Since the program started.
   int CountGarbageCollections() const;
@@ -508,7 +509,7 @@ class ScriptManager {
   // Async compilation
   std::atomic<bool> compiling_{false};
   CompileResult last_compile_result_;
-  std::string game_commit_;
+  GameSource game_source_;
   bool loaded_ = false;
 };
 

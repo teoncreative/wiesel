@@ -586,6 +586,33 @@ void EditorLayer::RenderProjectSettingsPopup() {
         Engine::game_info()->matchmaking = game_info.matchmaking;
         changed = true;
       }
+      ImGui::SeparatorText("Compatibility");
+      std::string paths;
+      for (const std::string& path : game_info.compatibility) {
+        paths += path + "\n";
+      }
+      char paths_buf[2048];
+      strncpy(paths_buf, paths.c_str(), sizeof(paths_buf) - 1);
+      paths_buf[sizeof(paths_buf) - 1] = '\0';
+      if (ImGui::InputTextMultiline(
+              PrefixLabel("Files and Folders").c_str(), paths_buf,
+              sizeof(paths_buf),
+              ImVec2(0.0f, ImGui::GetTextLineHeight() * 5.0f))) {
+        game_info.compatibility.clear();
+        std::istringstream lines(paths_buf);
+        for (std::string line; std::getline(lines, line);) {
+          if (!line.empty()) {
+            game_info.compatibility.push_back(line);
+          }
+        }
+        Engine::game_info()->compatibility = game_info.compatibility;
+        changed = true;
+      }
+      ImGui::SetItemTooltip(
+          "One per line and below the assets, such as scripts/rules. Only "
+          "players for whom these are the same can play together. Empty "
+          "compares the version alone. Counts from the next time the scripts "
+          "are compiled.");
     }
 
     ui::layout::EndSidebarBody();

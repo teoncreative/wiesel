@@ -23,7 +23,6 @@
 #include "rendering/w_gpu_timer.h"
 #include "rendering/w_renderer.h"
 #include "scene/w_scene_manager.h"
-#include "script/w_scriptmanager.h"
 #include "util/w_build_info.h"
 #include "util/w_command.h"
 #include "util/w_vfs.h"
@@ -40,9 +39,7 @@ constexpr KeyCode kSaveKey = KeyF10;
 // What somebody has to know to make sense of the numbers.
 std::string DescribeRun() {
   const std::shared_ptr<GameInfo> game = Engine::game_info();
-  std::string commit =
-      game->commit.empty() ? Engine::script_manager().game_commit()
-                           : game->commit;
+  std::string commit = Engine::game_source().commit;
   if (commit.empty()) {
     commit = "unknown";
   }

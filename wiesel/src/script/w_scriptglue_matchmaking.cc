@@ -100,15 +100,25 @@ NetworkSendOptions ToOptions(bool reliable, bool ordered, int channel) {
           .channel = static_cast<uint8_t>(channel)};
 }
 
+// Only players with the same one meet.
+std::string BuildName() {
+  const std::shared_ptr<GameInfo> info = Engine::game_info();
+  if (info == nullptr) {
+    return "";
+  }
+  const std::string& compatibility = Engine::game_source().compatibility;
+  return compatibility.empty() ? info->version
+                               : info->version + "-" + compatibility;
+}
+
 void Internals_Matchmaking_Connect(MonoString* endpoint, MonoString* game,
                                    MonoString* region, bool relay_only) {
-  std::shared_ptr<GameInfo> info = Engine::game_info();
   // the editor and the game it edits share user://, but not the player
   const char* profile = Engine::properties().editor_enabled ? "editor" : "";
   Engine::matchmaking().Connect(
       {.service = {.endpoint = ToString(endpoint),
                    .game = ToString(game),
-                   .build = info != nullptr ? info->version : ""},
+                   .build = BuildName()},
        .region = ToString(region),
        .relay_only = relay_only},
       LoadDeviceKey(*Engine::vfs(), profile));

@@ -201,7 +201,7 @@ std::expected<AssetExportSummary, std::string> Export(
 
   GameInfo exported_info = info;
   exported_info.search_paths = {"."};
-  exported_info.commit = ScriptManager::FindGameCommit();
+  exported_info.source = ScriptManager::FindGameSource(info.compatibility);
   if (!exported_info.Save(export_dir / "gameinfo.wgame")) {
     return std::unexpected("Could not write gameinfo.wgame");
   }

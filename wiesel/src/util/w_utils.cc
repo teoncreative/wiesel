@@ -10,6 +10,8 @@
 //
 
 #include "util/w_utils.h"
+
+#include <openssl/sha.h>
 #include "w_engine.h"
 
 namespace wiesel {
@@ -46,6 +48,17 @@ std::string GetNameFromVulkanResult(VkResult error_code) {
     default:
       return "UNKNOWN_ERROR";
   }
+}
+
+std::string Sha256Hex(std::string_view bytes) {
+  std::array<unsigned char, SHA256_DIGEST_LENGTH> digest;
+  SHA256(reinterpret_cast<const unsigned char*>(bytes.data()), bytes.size(),
+         digest.data());
+  std::string hex;
+  for (unsigned char byte : digest) {
+    std::format_to(std::back_inserter(hex), "{:02x}", byte);
+  }
+  return hex;
 }
 
 std::string TruncateUtf8(std::string_view text, size_t max_bytes) {

@@ -1151,6 +1151,8 @@ namespace WieselEngine
         public static extern string Application_GetGameCommit();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern string Application_GetEngineCommit();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string Application_GetCompatibility();
 
         // Discord
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

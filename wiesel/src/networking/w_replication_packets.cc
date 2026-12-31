@@ -275,6 +275,7 @@ std::shared_ptr<znet::Buffer> GameRulesPacketSerializer::SerializeTyped(
     std::shared_ptr<znet::Buffer> buffer) {
   buffer->WriteFloat(packet->rules.time_scale);
   buffer->WriteInt<uint8_t>(packet->rules.cheats ? 1 : 0);
+  buffer->WriteString(packet->rules.compatibility);
   return buffer;
 }
 
@@ -283,6 +284,7 @@ std::shared_ptr<GameRulesPacket> GameRulesPacketSerializer::DeserializeTyped(
   GameRules rules;
   rules.time_scale = std::max(buffer->ReadFloat(), 0.0f);
   rules.cheats = buffer->ReadInt<uint8_t>() != 0;
+  rules.compatibility = buffer->ReadString();
   return std::make_shared<GameRulesPacket>(rules);
 }
 

@@ -10,12 +10,12 @@
 
 #include "script/w_scriptmanager.h"
 #include "events/w_appevents.h"
+#include "game/w_compatibility.h"
 #include "networking/w_matchmaking.h"
 
 #include <SDL3/SDL_messagebox.h>
 #include <imgui.h>
 #include <mono/metadata/mono-gc.h>
-#include <openssl/sha.h>
 #include <mono/utils/mono-logger.h>
 #include <urkern/platform.h>
 #include "asset/w_asset_manager.h"
@@ -51,6 +51,7 @@
 #include "util/w_build_info.h"
 #include "util/w_git.h"
 #include "util/w_logger.h"
+#include "util/w_utils.h"
 #include "w_engine.h"
 
 namespace wiesel {
@@ -1060,14 +1061,7 @@ static void WarnOfOtherEngineScripts() {
   }
   std::string source(reinterpret_cast<const char*>(file.Data()), file.Size());
   std::erase(source, '\r');
-  std::array<unsigned char, SHA256_DIGEST_LENGTH> digest;
-  SHA256(reinterpret_cast<const unsigned char*>(source.data()), source.size(),
-         digest.data());
-  std::string hex;
-  for (unsigned char byte : digest) {
-    std::format_to(std::back_inserter(hex), "{:02x}", byte);
-  }
-  if (hex != kBuildInfo.script_api) {
+  if (Sha256Hex(source) != kBuildInfo.script_api) {
     DCON_LOG_WARN(
         "The engine scripts are not from the build of this program ({}, {} "
         "UTC). Calls into the engine may do nothing, so build it again.",
@@ -1084,7 +1078,7 @@ void ScriptManager::Reload() {
   }
   const std::vector<std::string> app_sources = CollectAppSources("out");
   if (!app_sources.empty()) {
-    game_commit_ = FindGameCommit();
+    game_source_ = FindGameSource(Engine::game_info()->compatibility);
   }
   last_compile_result_ =
       BuildScripts(".", core_sources, app_sources, enable_debugger_);
@@ -1116,12 +1110,13 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
   bool debug = enable_debugger_;
   compiling_ = true;
 
-  std::thread([this, core_sources, app_sources, debug]() {
-    const std::string commit =
-        app_sources.empty() ? game_commit_ : FindGameCommit();
+  std::thread([this, core_sources, app_sources, debug,
+               compatibility = Engine::game_info()->compatibility]() {
+    const GameSource source =
+        app_sources.empty() ? game_source_ : FindGameSource(compatibility);
     CompileResult result = BuildScripts(".", core_sources, app_sources, debug);
 
-    Engine::app().SubmitToMainThread([this, result, commit]() {
+    Engine::app().SubmitToMainThread([this, result, source]() {
       last_compile_result_ = result;
       compiling_ = false;
 
@@ -1133,7 +1128,7 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
         return;
       }
 
-      game_commit_ = commit;
+      game_source_ = source;
       SwapDomain();
     });
   }).detach();
@@ -1148,14 +1143,17 @@ int ScriptManager::CountGarbageCollections() const {
   return count;
 }
 
-std::string ScriptManager::FindGameCommit() {
+GameSource ScriptManager::FindGameSource(
+    std::span<const std::string> compatibility) {
   const std::optional<std::filesystem::path> assets =
       Engine::vfs()->GetPhysicalPath("app://");
   if (!assets || !std::filesystem::is_directory(*assets)) {
-    return "";
+    return {};
   }
   // The folder of the project has them in a folder of their own.
-  return FindGitCommit(std::filesystem::canonical(*assets).parent_path());
+  const std::filesystem::path folder = std::filesystem::canonical(*assets);
+  return {.commit = FindGitCommit(folder.parent_path()),
+          .compatibility = HashCompatibility(folder, compatibility)};
 }
 
 CompileResult ScriptManager::BuildForExport(const std::filesystem::path& dir,

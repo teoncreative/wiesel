@@ -100,6 +100,14 @@ struct DeveloperToolsSettings {
   bool profiler = false;
 };
 
+// Which state of a game's files something was made of.
+struct GameSource {
+  std::string commit;         // see FindGitCommit
+  std::string compatibility;  // see HashCompatibility
+
+  bool operator==(const GameSource&) const = default;
+};
+
 // Runtime game configuration - loaded from gameinfo.wgame.
 // Contains everything a shipped game needs to start.
 struct GameInfo {
@@ -113,7 +121,10 @@ struct GameInfo {
   std::string discord_application_id;      // empty = no status in Discord
   DeveloperToolsSettings developer_tools;  // for whoever plays it exported
   std::vector<std::string> search_paths;   // ordered pak search directories
-  std::string commit;  // of the project, only in an exported game
+  // Files and folders of the assets that have to be the same for two versions
+  // to play together, such as the scripts with the rules.
+  std::vector<std::string> compatibility;
+  GameSource source;  // only in an exported game
 
   // The game's name as one safe directory name, for its per-user data.
   std::string DataDirectoryName() const;

@@ -364,6 +364,12 @@ void Engine::InitGameConfig(const std::string& game_name) {
   game_config_->Load();
 }
 
+const GameSource& Engine::game_source() {
+  return game_info_ && game_info_->source != GameSource{}
+             ? game_info_->source
+             : script_manager_->game_source();
+}
+
 bool Engine::IsGuest() {
   if (network_manager_ && network_manager_->role() == NetworkRole::kClient) {
     return true;

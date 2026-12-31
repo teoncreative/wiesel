@@ -19,6 +19,16 @@ namespace WieselEngine
         }
 
         /// <summary>
+        /// Twelve hex digits for the files that the project settings name
+        /// under compatibility. Two versions of the game fit together when
+        /// they have the same ones. Empty when the settings name none.
+        /// </summary>
+        public static string Compatibility
+        {
+            get { return Internals.Application_GetCompatibility(); }
+        }
+
+        /// <summary>
         /// The commit the engine was built from. Empty without git.
         /// </summary>
         public static string EngineCommit
