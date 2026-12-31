@@ -100,6 +100,7 @@ bool InputManager::OnKeyReleased(KeyReleasedEvent& event) {
 bool InputManager::OnMouseMoved(MouseMovedEvent& event) {
   mouse_x_ = event.GetX();
   mouse_y_ = event.GetY();
+  mouse_is_finger_ = event.is_finger();
   if (event.GetCursorMode() == CursorModeRelative) {
     mouse_axis_x_ += -mouse_axis_sens_x_ * event.GetDeltaX();
     mouse_axis_y_ += -mouse_axis_sens_y_ * event.GetDeltaY();
@@ -119,6 +120,28 @@ bool InputManager::OnMouseButtonReleased(MouseButtonReleasedEvent& event) {
   int btn = static_cast<int>(event.GetMouseButton());
   if (btn >= 0 && btn < kMaxMouseButtons) {
     mouse_buttons_[btn].Release();
+  }
+  return false;
+}
+
+bool InputManager::OnTouch(TouchEvent& event) {
+  if (event.phase() == TouchPhase::kDown) {
+    if (!captured_) {
+      touches_.push_back({.id = event.finger(), .position = event.position()});
+      touches_.back().state.Press();
+    }
+    return false;
+  }
+  auto touch = std::ranges::find(touches_, event.finger(), &Touch::id);
+  if (touch == touches_.end()) {
+    return false;
+  }
+  touch->position = event.position();
+  if (event.phase() != TouchPhase::kMoved) {
+    touch->state.Release();
+    if (!touch->state.IsHeld()) {
+      touches_.erase(touch);
+    }
   }
   return false;
 }
@@ -239,8 +262,9 @@ void InputManager::LoadFromSettings(const InputSettings& settings) {
   LOG_INFO("Input: loaded {} contexts", contexts_.size());
 }
 
-void InputManager::TrackKeys(Event& event) {
+void InputManager::Track(Event& event) {
   EventDispatcher dispatcher(event);
+  dispatcher.Dispatch<TouchEvent>(WIESEL_BIND_FN(OnTouch));
   dispatcher.Dispatch<KeyPressedEvent>([this](KeyPressedEvent& pressed) {
     if (!captured_) {
       raw_keys_[pressed.GetKeyCode()].Press();
@@ -254,6 +278,7 @@ void InputManager::TrackKeys(Event& event) {
   // Another window hears of it when they are let go.
   dispatcher.Dispatch<WindowFocusLostEvent>([this](WindowFocusLostEvent&) {
     raw_keys_.clear();
+    touches_.clear();
     return false;
   });
 }
@@ -294,6 +319,11 @@ void InputManager::Update() {
   for (KeyData& button : mouse_buttons_) {
     button.NextFrame();
   }
+  for (Touch& touch : touches_) {
+    touch.state.NextFrame();
+  }
+  std::erase_if(touches_,
+                [](const Touch& touch) { return !touch.state.IsHeld(); });
   for (int i = 0; i < kMaxGamepads; i++) {
     if (!gamepads_[i].connected) {
       continue;
@@ -544,6 +574,20 @@ bool InputManager::IsMouseButtonUp(MouseCode button) {
   return mouse_buttons_[b].WasReleased();
 }
 
+bool InputManager::WasMouseButtonPressedAgain(MouseCode button) {
+  int b = static_cast<int>(button);
+  if (b < 0 || b >= kMaxMouseButtons) {
+    return false;
+  }
+  return mouse_buttons_[b].WasPressedAgain();
+}
+
+bool InputManager::HasPointer() const {
+  const KeyData& button =
+      mouse_buttons_[static_cast<int>(MouseCode::kMouseButtonLeft)];
+  return !mouse_is_finger_ || button.IsHeld() || button.WasReleased();
+}
+
 int InputManager::GetConnectedGamepadCount() {
   int count = 0;
   for (int i = 0; i < kMaxGamepads; i++) {
@@ -582,6 +626,7 @@ void InputManager::SetCaptured(bool captured) {
   for (KeyData& button : mouse_buttons_) {
     button.Release();
   }
+  touches_.clear();
 }
 
 void InputManager::SetEnabled(bool enabled) {

@@ -77,7 +77,7 @@ void Application::OnEvent(Event& event) {
   if (event.IsInCategory(EventCategory::kEventCategoryInput)) {
     had_input_this_frame_ = true;
   }
-  Engine::input().TrackKeys(event);
+  Engine::input().Track(event);
 
   EventDispatcher dispatcher(event);
 

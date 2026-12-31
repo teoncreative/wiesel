@@ -187,6 +187,8 @@ GamepadButton SdlAppWindow::TranslateGamepadButton(uint8_t sdl_button) {
 
 SdlAppWindow::SdlAppWindow(const WindowProperties&& properties)
     : AppWindow(properties) {
+  // SDL would only ever let the first finger be the mouse, see TouchMouse.
+  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
   SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
   LOG_DEBUG("SDL3 Vulkan Support: {}", SDL_Vulkan_LoadLibrary(nullptr));
 
@@ -224,207 +226,279 @@ SdlAppWindow::~SdlAppWindow() {
 void SdlAppWindow::OnUpdate() {
   PROFILE_ZONE_SCOPED();
 
-  // Coalesce mouse motion - accumulate dx/dy, dispatch once after loop
-  double mouse_dx = 0.0, mouse_dy = 0.0;
-  bool had_mouse_motion = false;
-
-  SDL_Event e;
+  mouse_moved_ = false;
+  mouse_way_ = {0.0, 0.0};
   {
     PROFILE_ZONE_SCOPED_N("SDL_PollEvent");
-    while (SDL_PollEvent(&e)) {
-      if (ImGui::GetCurrentContext() &&
-          cursor_capture_source_ != CursorCaptureSource::Game) {
-        ImGui_ImplSDL3_ProcessEvent(&e);
-      }
-
-      switch (e.type) {
-        case SDL_EVENT_QUIT: {
-          WindowClosedEvent event;
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_WINDOW_MINIMIZED: {
-          WindowMinimizedEvent event{};
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_WINDOW_RESTORED: {
-          WindowRestoredEvent event{};
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_WINDOW_RESIZED: {
-          int w, h;
-          SDL_GetWindowSizeInPixels(handle_, &w, &h);
-          framebuffer_size_ = {w, h};
-          SDL_GetWindowSize(handle_, &w, &h);
-          window_size_ = {w, h};
-          scale_.x =
-              framebuffer_size_.width / static_cast<float>(window_size_.width);
-          scale_.y = framebuffer_size_.height /
-                     static_cast<float>(window_size_.height);
-
-          WindowResizedEvent event({w, h}, w / static_cast<float>(h));
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_WINDOW_CLOSE_REQUESTED: {
-          WindowClosedEvent event;
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_KEY_DOWN: {
-          KeyCode key = TranslateKeyCode(e.key.scancode);
-          if (key != KeyUnknown) {
-            KeyPressedEvent event(key, e.key.repeat);
-            GetEventHandler()(event);
-          }
-          break;
-        }
-
-        case SDL_EVENT_KEY_UP: {
-          KeyCode key = TranslateKeyCode(e.key.scancode);
-          if (key != KeyUnknown) {
-            KeyReleasedEvent event(key);
-            GetEventHandler()(event);
-          }
-          break;
-        }
-
-        case SDL_EVENT_TEXT_INPUT: {
-          const char* text = e.text.text;
-          if (text && text[0]) {
-            KeyTypedEvent event(static_cast<unsigned int>(text[0]));
-            GetEventHandler()(event);
-          }
-          break;
-        }
-
-        case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-          MouseButtonPressedEvent event(ToMouseCode(e.button.button));
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_MOUSE_BUTTON_UP: {
-          MouseButtonReleasedEvent event(ToMouseCode(e.button.button));
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_MOUSE_MOTION: {
-          // Coalesce: accumulate delta, dispatch once after loop
-          mouse_dx += e.motion.xrel;
-          mouse_dy += e.motion.yrel;
-          had_mouse_motion = true;
-          break;
-        }
-
-        case SDL_EVENT_MOUSE_WHEEL: {
-          MouseScrolledEvent event(e.wheel.x, e.wheel.y);
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_DROP_FILE: {
-          if (e.drop.data != nullptr) {
-            const std::string_view path = e.drop.data;
-            FileDroppedEvent event(std::u8string(path.begin(), path.end()),
-                                   glm::vec2(e.drop.x, e.drop.y) * scale_);
-            GetEventHandler()(event);
-          }
-          break;
-        }
-
-        case SDL_EVENT_GAMEPAD_ADDED: {
-          SDL_JoystickID jid = e.gdevice.which;
-          SDL_Gamepad* gp = SDL_OpenGamepad(jid);
-          if (gp) {
-            gamepads_[jid].gamepad = gp;
-            const char* name = SDL_GetGamepadName(gp);
-            JoystickConnectedEvent event(jid, name ? name : "Gamepad", true);
-            GetEventHandler()(event);
-          }
-          break;
-        }
-
-        case SDL_EVENT_GAMEPAD_REMOVED: {
-          SDL_JoystickID jid = e.gdevice.which;
-          auto it = gamepads_.find(jid);
-          if (it != gamepads_.end()) {
-            SDL_CloseGamepad(it->second.gamepad);
-            gamepads_.erase(it);
-          }
-          JoystickDisconnectedEvent event(jid);
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_GAMEPAD_BUTTON_DOWN: {
-          JoystickButtonPressedEvent event(
-              e.gbutton.which, TranslateGamepadButton(e.gbutton.button));
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_GAMEPAD_BUTTON_UP: {
-          JoystickButtonReleasedEvent event(
-              e.gbutton.which, TranslateGamepadButton(e.gbutton.button));
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
-          float value = e.gaxis.value / 32767.0f;
-          float adjusted = (fabsf(value) < 0.15f) ? 0.0f : value;
-          JoystickAxisMovedEvent event(e.gaxis.which, e.gaxis.axis, adjusted);
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_WINDOW_FOCUS_GAINED: {
-          focused_ = true;
-          WindowFocusGainedEvent event;
-          GetEventHandler()(event);
-          break;
-        }
-
-        case SDL_EVENT_WINDOW_FOCUS_LOST: {
-          focused_ = false;
-          StopRumble();
-          WindowFocusLostEvent event;
-          GetEventHandler()(event);
-          break;
-        }
-
-        default:
-          break;
-      }
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+      HandleEvent(event);
     }
   }
 
-  // Dispatch one coalesced mouse event per frame
-  if (had_mouse_motion) {
-    double norm_dx = mouse_dx / window_size_.width;
-    double norm_dy = mouse_dy / window_size_.width;
-    if (cursor_mode_ == CursorModeRelative) {
-      float mx, my;
-      SDL_GetMouseState(&mx, &my);
-      MouseMovedEvent event(mx, my, norm_dx, norm_dy, cursor_mode_);
+  // One event for all the ways it went in this frame.
+  if (mouse_moved_) {
+    const bool is_relative = cursor_mode_ == CursorModeRelative;
+    const glm::dvec2 scale = is_relative ? glm::dvec2(1.0) : glm::dvec2(scale_);
+    MouseMovedEvent event(last_motion_.x * scale.x, last_motion_.y * scale.y,
+                          mouse_way_.x / window_size_.width,
+                          mouse_way_.y / window_size_.width, cursor_mode_,
+                          last_motion_.which == SDL_TOUCH_MOUSEID);
+    GetEventHandler()(event);
+  }
+}
+
+void SdlAppWindow::HandleEvent(const SDL_Event& e) {
+  if (ImGui::GetCurrentContext() &&
+      cursor_capture_source_ != CursorCaptureSource::Game) {
+    ImGui_ImplSDL3_ProcessEvent(&e);
+  }
+
+  switch (e.type) {
+    case SDL_EVENT_QUIT: {
+      WindowClosedEvent event;
       GetEventHandler()(event);
-    } else {
-      float mx, my;
-      SDL_GetMouseState(&mx, &my);
-      double x = static_cast<double>(mx) * scale_.x;
-      double y = static_cast<double>(my) * scale_.y;
-      MouseMovedEvent event(x, y, norm_dx, norm_dy, cursor_mode_);
-      GetEventHandler()(event);
+      break;
     }
+
+    case SDL_EVENT_WINDOW_MINIMIZED: {
+      WindowMinimizedEvent event{};
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_WINDOW_RESTORED: {
+      WindowRestoredEvent event{};
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_WINDOW_RESIZED: {
+      int w, h;
+      SDL_GetWindowSizeInPixels(handle_, &w, &h);
+      framebuffer_size_ = {w, h};
+      SDL_GetWindowSize(handle_, &w, &h);
+      window_size_ = {w, h};
+      scale_.x =
+          framebuffer_size_.width / static_cast<float>(window_size_.width);
+      scale_.y = framebuffer_size_.height /
+                 static_cast<float>(window_size_.height);
+
+      WindowResizedEvent event({w, h}, w / static_cast<float>(h));
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED: {
+      WindowClosedEvent event;
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_KEY_DOWN: {
+      KeyCode key = TranslateKeyCode(e.key.scancode);
+      if (key != KeyUnknown) {
+        KeyPressedEvent event(key, e.key.repeat);
+        GetEventHandler()(event);
+      }
+      break;
+    }
+
+    case SDL_EVENT_KEY_UP: {
+      KeyCode key = TranslateKeyCode(e.key.scancode);
+      if (key != KeyUnknown) {
+        KeyReleasedEvent event(key);
+        GetEventHandler()(event);
+      }
+      break;
+    }
+
+    case SDL_EVENT_TEXT_INPUT: {
+      const char* text = e.text.text;
+      if (text && text[0]) {
+        KeyTypedEvent event(static_cast<unsigned int>(text[0]));
+        GetEventHandler()(event);
+      }
+      break;
+    }
+
+    case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+      MouseButtonPressedEvent event(ToMouseCode(e.button.button));
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_MOUSE_BUTTON_UP: {
+      MouseButtonReleasedEvent event(ToMouseCode(e.button.button));
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_MOUSE_MOTION: {
+      mouse_way_ += glm::dvec2(e.motion.xrel, e.motion.yrel);
+      last_motion_ = e.motion;
+      mouse_moved_ = true;
+      break;
+    }
+
+    case SDL_EVENT_FINGER_DOWN: {
+      HandleFinger(e.tfinger, TouchPhase::kDown);
+      break;
+    }
+
+    case SDL_EVENT_FINGER_MOTION: {
+      HandleFinger(e.tfinger, TouchPhase::kMoved);
+      break;
+    }
+
+    case SDL_EVENT_FINGER_UP: {
+      HandleFinger(e.tfinger, TouchPhase::kUp);
+      break;
+    }
+
+    case SDL_EVENT_FINGER_CANCELED: {
+      HandleFinger(e.tfinger, TouchPhase::kCancelled);
+      break;
+    }
+
+    case SDL_EVENT_MOUSE_WHEEL: {
+      MouseScrolledEvent event(e.wheel.x, e.wheel.y);
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_DROP_FILE: {
+      if (e.drop.data != nullptr) {
+        const std::string_view path = e.drop.data;
+        FileDroppedEvent event(std::u8string(path.begin(), path.end()),
+                               glm::vec2(e.drop.x, e.drop.y) * scale_);
+        GetEventHandler()(event);
+      }
+      break;
+    }
+
+    case SDL_EVENT_GAMEPAD_ADDED: {
+      SDL_JoystickID jid = e.gdevice.which;
+      SDL_Gamepad* gp = SDL_OpenGamepad(jid);
+      if (gp) {
+        gamepads_[jid].gamepad = gp;
+        const char* name = SDL_GetGamepadName(gp);
+        JoystickConnectedEvent event(jid, name ? name : "Gamepad", true);
+        GetEventHandler()(event);
+      }
+      break;
+    }
+
+    case SDL_EVENT_GAMEPAD_REMOVED: {
+      SDL_JoystickID jid = e.gdevice.which;
+      auto it = gamepads_.find(jid);
+      if (it != gamepads_.end()) {
+        SDL_CloseGamepad(it->second.gamepad);
+        gamepads_.erase(it);
+      }
+      JoystickDisconnectedEvent event(jid);
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN: {
+      JoystickButtonPressedEvent event(
+          e.gbutton.which, TranslateGamepadButton(e.gbutton.button));
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+      JoystickButtonReleasedEvent event(
+          e.gbutton.which, TranslateGamepadButton(e.gbutton.button));
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+      float value = e.gaxis.value / 32767.0f;
+      float adjusted = (fabsf(value) < 0.15f) ? 0.0f : value;
+      JoystickAxisMovedEvent event(e.gaxis.which, e.gaxis.axis, adjusted);
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_WINDOW_FOCUS_GAINED: {
+      focused_ = true;
+      WindowFocusGainedEvent event;
+      GetEventHandler()(event);
+      break;
+    }
+
+    case SDL_EVENT_WINDOW_FOCUS_LOST: {
+      focused_ = false;
+      StopRumble();
+      WindowFocusLostEvent event;
+      GetEventHandler()(event);
+      break;
+    }
+
+    default:
+      break;
+  }
+}
+
+void SdlAppWindow::HandleFinger(const SDL_TouchFingerEvent& finger,
+                                TouchPhase phase) {
+  // A touchpad has fingers too, and moves the mouse by itself.
+  if (SDL_GetTouchDeviceType(finger.touchID) != SDL_TOUCH_DEVICE_DIRECT) {
+    return;
+  }
+  const std::pair key(finger.touchID, finger.fingerID);
+  if (phase == TouchPhase::kDown) {
+    fingers_[key] = ++last_finger_;
+  }
+  auto found = fingers_.find(key);
+  if (found == fingers_.end()) {
+    return;
+  }
+  const int id = found->second;
+  if (phase == TouchPhase::kUp || phase == TouchPhase::kCancelled) {
+    fingers_.erase(found);
+  }
+
+  const glm::vec2 share(finger.x, finger.y);
+  TouchEvent event(
+      id, phase,
+      share * glm::vec2(framebuffer_size_.width, framebuffer_size_.height));
+  GetEventHandler()(event);
+
+  // A mouse or pen that also counts as a finger is a mouse already.
+  if (finger.touchID == SDL_MOUSE_TOUCHID ||
+      finger.touchID == SDL_PEN_TOUCHID) {
+    return;
+  }
+  const glm::vec2 position =
+      share * glm::vec2(window_size_.width, window_size_.height);
+  for (const TouchMouse::Step& step :
+       touch_mouse_.OnTouch(id, phase, position)) {
+    SDL_Event mouse{};
+    if (step.kind == TouchMouse::Step::Kind::kMove) {
+      mouse.type = SDL_EVENT_MOUSE_MOTION;
+      mouse.motion.windowID = SDL_GetWindowID(handle_);
+      mouse.motion.which = SDL_TOUCH_MOUSEID;
+      mouse.motion.x = step.position.x;
+      mouse.motion.y = step.position.y;
+      mouse.motion.xrel = step.position.x - last_motion_.x;
+      mouse.motion.yrel = step.position.y - last_motion_.y;
+    } else {
+      const bool down = step.kind == TouchMouse::Step::Kind::kPress;
+      mouse.type =
+          down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+      mouse.button.windowID = SDL_GetWindowID(handle_);
+      mouse.button.which = SDL_TOUCH_MOUSEID;
+      mouse.button.button = SDL_BUTTON_LEFT;
+      mouse.button.down = down;
+      mouse.button.clicks = 1;
+      mouse.button.x = step.position.x;
+      mouse.button.y = step.position.y;
+    }
+    HandleEvent(mouse);
   }
 }
 
@@ -443,6 +517,18 @@ void SdlAppWindow::GetWindowFramebufferSize(WindowSize& size) {
   int w, h;
   SDL_GetWindowSizeInPixels(handle_, &w, &h);
   size = {w, h};
+}
+
+bool SdlAppWindow::HasTouchscreen() const {
+  int count = 0;
+  SDL_TouchID* devices = SDL_GetTouchDevices(&count);
+  const bool found =
+      std::any_of(devices, devices + count, [](SDL_TouchID device) {
+        return device != SDL_PEN_TOUCHID &&
+               SDL_GetTouchDeviceType(device) == SDL_TOUCH_DEVICE_DIRECT;
+      });
+  SDL_free(devices);
+  return found;
 }
 
 void SdlAppWindow::SetTitle(const std::string& title) {

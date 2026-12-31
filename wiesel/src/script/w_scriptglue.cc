@@ -561,6 +561,28 @@ bool Internals_Input_GetMouseButtonUp(int button) {
   return Engine::input().IsMouseButtonUp(static_cast<MouseCode>(button));
 }
 
+// --- Touchscreen bindings ---
+
+int Internals_Input_GetTouchCount() {
+  return static_cast<int>(Engine::input().touches().size());
+}
+
+bool Internals_Input_GetTouch(int index, int* id, float* x, float* y) {
+  const std::vector<Touch>& touches = Engine::input().touches();
+  if (index < 0 || index >= static_cast<int>(touches.size())) {
+    return false;
+  }
+  *id = touches[index].id;
+  *x = touches[index].position.x;
+  *y = touches[index].position.y;
+  return true;
+}
+
+bool Internals_Input_HasTouchscreen() {
+  const std::shared_ptr<AppWindow> window = Engine::window();
+  return window && window->HasTouchscreen();
+}
+
 // --- Gamepad bindings ---
 
 bool Internals_Input_GetGamepadButton(int gamepad_index, int button) {
@@ -5109,6 +5131,9 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_GetMouseButton);
   WIESEL_ADD_INTERNAL_CALL(Input_GetMouseButtonDown);
   WIESEL_ADD_INTERNAL_CALL(Input_GetMouseButtonUp);
+  WIESEL_ADD_INTERNAL_CALL(Input_GetTouchCount);
+  WIESEL_ADD_INTERNAL_CALL(Input_GetTouch);
+  WIESEL_ADD_INTERNAL_CALL(Input_HasTouchscreen);
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadButton);
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadAxis);
   WIESEL_ADD_INTERNAL_CALL(Input_GetConnectedGamepadCount);

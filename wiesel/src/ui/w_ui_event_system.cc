@@ -175,7 +175,8 @@ static entt::entity HitTestCanvas(entt::entity canvas_entity,
 // Returns the entity that was clicked (mouse_down inside), or entt::null.
 static entt::entity ForwardToUIDocuments(entt::entity canvas_entity,
                                          glm::vec2 canvas_mouse, Scene& scene,
-                                         bool mouse_down, bool mouse_up) {
+                                         bool mouse_down, bool mouse_up,
+                                         bool pressed_again) {
   entt::entity clicked_entity = entt::null;
   auto& registry = scene.GetRegistry();
 
@@ -211,12 +212,15 @@ static entt::entity ForwardToUIDocuments(entt::entity canvas_entity,
 
     rt_ui->rml_context->ProcessMouseMove(rml_x, rml_y, 0);
 
+    if (pressed_again) {
+      rt_ui->rml_context->ProcessMouseButtonUp(0, 0);
+    }
     if (inside && mouse_down) {
       rt_ui->rml_context->ProcessMouseButtonDown(0, 0);
       clicked_entity = entity;
     }
     // Also outside, or what was pressed inside would stay pressed.
-    if (mouse_up) {
+    if (mouse_up && !pressed_again) {
       rt_ui->rml_context->ProcessMouseButtonUp(0, 0);
     }
   }
@@ -295,6 +299,10 @@ void UIEventSystem::Update(Scene& scene, float delta_time) {
   if (mouse_down || mouse_up) {
     mouse_dirty_ = true;
   }
+  if (Engine::input().HasPointer() != had_pointer_) {
+    had_pointer_ = !had_pointer_;
+    mouse_dirty_ = true;
+  }
 
   if (mouse_dirty_) {
     ProcessMouseInput(scene);
@@ -327,6 +335,8 @@ void UIEventSystem::ProcessMouseInput(Scene& scene) {
   bool mouse_down =
       Engine::input().IsMouseButtonDown(MouseCode::kMouseButtonLeft);
   bool mouse_up = Engine::input().IsMouseButtonUp(MouseCode::kMouseButtonLeft);
+  const bool pressed_again = Engine::input().WasMouseButtonPressedAgain(
+      MouseCode::kMouseButtonLeft);
 
   // Per-canvas processing: transform coords once, then hit test + forward
   entt::entity hit_entity = entt::null;
@@ -334,10 +344,18 @@ void UIEventSystem::ProcessMouseInput(Scene& scene) {
     focused_rml_entity_ = entt::null;  // unless a document is clicked
   }
 
+  if (!had_pointer_) {
+    for (auto [entity, runtime] : registry.view<UIDocumentRuntime>().each()) {
+      if (runtime.rml_context) {
+        runtime.rml_context->ProcessMouseLeave();
+      }
+    }
+  }
+
   for (auto canvas_entity : registry.view<CanvasComponent>()) {
     auto& canvas = registry.get<CanvasComponent>(canvas_entity);
-    if (Engine::input().GetInputMode(canvas.player_index) !=
-        kInputModeKeyboardAndMouse) {
+    if (!had_pointer_ || Engine::input().GetInputMode(canvas.player_index) !=
+                             kInputModeKeyboardAndMouse) {
       continue;
     }
 
@@ -364,7 +382,8 @@ void UIEventSystem::ProcessMouseInput(Scene& scene) {
 
     // Phase 3b: Forward to UIDocument contexts
     entt::entity clicked_doc = ForwardToUIDocuments(
-        canvas_entity, result.coords, scene, mouse_down, mouse_up);
+        canvas_entity, result.coords, scene, mouse_down, mouse_up,
+        pressed_again);
     if (clicked_doc != entt::null) {
       focused_rml_entity_ = clicked_doc;
     }
@@ -393,8 +412,7 @@ void UIEventSystem::ProcessMouseInput(Scene& scene) {
     hovered_entity_ = hit_entity;
   }
 
-  // Pointer down
-  if (mouse_down) {
+  auto press = [&] {
     if (hit_entity != entt::null) {
       registry.get<InteractableComponent>(hit_entity).pressed_ = true;
       pressed_entity_ = hit_entity;
@@ -404,10 +422,8 @@ void UIEventSystem::ProcessMouseInput(Scene& scene) {
                            return b->OnPointerDown(mouse_x, mouse_y);
                          });
     }
-  }
-
-  // Pointer up
-  if (mouse_up) {
+  };
+  auto release = [&] {
     if (pressed_entity_ != entt::null && registry.valid(pressed_entity_)) {
       if (registry.any_of<InteractableComponent>(pressed_entity_)) {
         registry.get<InteractableComponent>(pressed_entity_).pressed_ = false;
@@ -426,6 +442,15 @@ void UIEventSystem::ProcessMouseInput(Scene& scene) {
                          });
     }
     pressed_entity_ = entt::null;
+  };
+  if (pressed_again) {
+    release();
+  }
+  if (mouse_down) {
+    press();
+  }
+  if (mouse_up && !pressed_again) {
+    release();
   }
 }
 

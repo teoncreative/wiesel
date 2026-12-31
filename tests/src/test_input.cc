@@ -9,6 +9,7 @@
 //
 
 #include "input/w_input.h"
+#include "input/w_touch_mouse.h"
 
 #include <SDL3/SDL.h>
 
@@ -100,13 +101,13 @@ WIESEL_TEST(KeyIsHeldEvenWhenItsEventWasHandled) {
   InputManager input;
   input.Update();
   KeyPressedEvent pressed(KeyLeftControl, false);
-  input.TrackKeys(pressed);
+  input.Track(pressed);
   EXPECT_TRUE(input.IsKeyPressed(KeyLeftControl));
   EXPECT_TRUE(!input.IsKeyPressed(KeyRightControl));
   input.Update();
   EXPECT_TRUE(input.IsKeyPressed(KeyLeftControl));
   KeyReleasedEvent released(KeyLeftControl);
-  input.TrackKeys(released);
+  input.Track(released);
   input.Update();
   EXPECT_TRUE(!input.IsKeyPressed(KeyLeftControl));
 }
@@ -114,9 +115,9 @@ WIESEL_TEST(KeyIsHeldEvenWhenItsEventWasHandled) {
 WIESEL_TEST(NoKeyIsHeldOnceTheWindowLostTheFocus) {
   InputManager input;
   KeyPressedEvent pressed(KeyLeftControl, false);
-  input.TrackKeys(pressed);
+  input.Track(pressed);
   WindowFocusLostEvent lost;
-  input.TrackKeys(lost);
+  input.Track(lost);
   EXPECT_TRUE(!input.IsKeyPressed(KeyLeftControl));
 }
 
@@ -220,7 +221,7 @@ WIESEL_TEST(CapturedInputLetsGoOfEverything) {
   InputManager input;
   auto press = [&input](KeyCode key) {
     KeyPressedEvent event(key, false);
-    input.TrackKeys(event);
+    input.Track(event);
     input.OnEvent(event);
   };
   press(KeyW);
@@ -235,7 +236,7 @@ WIESEL_TEST(CapturedInputLetsGoOfEverything) {
   EXPECT_TRUE(!input.IsMouseButtonPressed(kMouseButton0));
   // What is typed into a console, which keeps it from OnEvent.
   KeyPressedEvent typed(KeyD, false);
-  input.TrackKeys(typed);
+  input.Track(typed);
   EXPECT_TRUE(!input.IsKeyPressed(KeyD));
 
   input.SetCaptured(false);
@@ -401,4 +402,120 @@ WIESEL_TEST(EveryGamepadButtonArrivesUnderItsCode) {
   EXPECT_TRUE(window.GetKeyName(KeyUnknown).empty());
   SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
   SDL_ResetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS);
+}
+
+namespace {
+
+void SendTouch(InputManager& input, int finger, TouchPhase phase,
+               glm::vec2 position) {
+  TouchEvent event(finger, phase, position);
+  input.Track(event);
+}
+
+}  // namespace
+
+WIESEL_TEST(FingersAreThereWhileTheyAreDown) {
+  InputManager input;
+  input.Update();
+  SendTouch(input, 1, TouchPhase::kDown, {10.0f, 20.0f});
+  SendTouch(input, 2, TouchPhase::kDown, {30.0f, 40.0f});
+  EXPECT_TRUE(input.touches().size() == 2);
+
+  input.Update();
+  SendTouch(input, 2, TouchPhase::kMoved, {31.0f, 41.0f});
+  SendTouch(input, 1, TouchPhase::kUp, {10.0f, 20.0f});
+  EXPECT_TRUE(input.touches().size() == 1);
+  EXPECT_TRUE(input.touches()[0].id == 2);
+  EXPECT_TRUE(input.touches()[0].position == glm::vec2(31.0f, 41.0f));
+
+  input.Update();
+  SendTouch(input, 2, TouchPhase::kCancelled, {31.0f, 41.0f});
+  EXPECT_TRUE(input.touches().empty());
+}
+
+WIESEL_TEST(TapWithinOneFrameIsThereForThatFrame) {
+  InputManager input;
+  input.Update();
+  SendTouch(input, 1, TouchPhase::kDown, {5.0f, 5.0f});
+  SendTouch(input, 1, TouchPhase::kUp, {5.0f, 5.0f});
+  EXPECT_TRUE(input.touches().size() == 1);
+  input.Update();
+  EXPECT_TRUE(input.touches().empty());
+}
+
+WIESEL_TEST(FingersAreGoneWhenTheGameLosesThem) {
+  InputManager input;
+  input.Update();
+  SendTouch(input, 1, TouchPhase::kDown, {5.0f, 5.0f});
+  input.SetCaptured(true);
+  EXPECT_TRUE(input.touches().empty());
+  SendTouch(input, 2, TouchPhase::kDown, {5.0f, 5.0f});
+  EXPECT_TRUE(input.touches().empty());
+  input.SetCaptured(false);
+
+  SendTouch(input, 3, TouchPhase::kDown, {5.0f, 5.0f});
+  WindowFocusLostEvent lost;
+  input.Track(lost);
+  EXPECT_TRUE(input.touches().empty());
+}
+
+WIESEL_TEST(LastFingerIsTheMouse) {
+  using Step = TouchMouse::Step;
+  using enum Step::Kind;
+  const glm::vec2 stick(100.0f, 500.0f);
+  const glm::vec2 button(800.0f, 300.0f);
+  TouchMouse mouse;
+  EXPECT_TRUE(mouse.OnTouch(1, TouchPhase::kDown, stick) ==
+              std::vector<Step>({{kMove, stick}, {kPress, stick}}));
+  // The thumb on the stick stays down, and nothing under it gets a click.
+  EXPECT_TRUE(mouse.OnTouch(2, TouchPhase::kDown, button) ==
+              std::vector<Step>({{kMove, button},
+                                 {kRelease, button},
+                                 {kPress, button}}));
+  EXPECT_TRUE(mouse.OnTouch(1, TouchPhase::kMoved, stick).empty());
+  EXPECT_TRUE(mouse.OnTouch(1, TouchPhase::kUp, stick).empty());
+  EXPECT_TRUE(mouse.OnTouch(2, TouchPhase::kUp, button) ==
+              std::vector<Step>({{kMove, button}, {kRelease, button}}));
+
+  // A gesture of the system does not click.
+  mouse.OnTouch(3, TouchPhase::kDown, button);
+  const std::vector<Step> cancelled =
+      mouse.OnTouch(3, TouchPhase::kCancelled, button);
+  EXPECT_TRUE(cancelled.size() == 2);
+  EXPECT_TRUE(cancelled[0].kind == kMove && cancelled[0].position != button);
+}
+
+WIESEL_TEST(NothingIsHoveredAfterAFinger) {
+  InputManager input;
+  EXPECT_TRUE(input.HasPointer());
+  input.Update();
+  Press(input);
+  MouseMovedEvent touched(5.0, 5.0, 0.0, 0.0, CursorModeNormal, true);
+  input.OnEvent(touched);
+  EXPECT_TRUE(input.HasPointer());
+
+  // The frame it is let go in still needs it for the click.
+  input.Update();
+  Release(input);
+  EXPECT_TRUE(input.HasPointer());
+  input.Update();
+  EXPECT_TRUE(!input.HasPointer());
+
+  MouseMovedEvent moved(6.0, 6.0, 0.0, 0.0, CursorModeNormal);
+  input.OnEvent(moved);
+  EXPECT_TRUE(input.HasPointer());
+}
+
+WIESEL_TEST(ButtonKnowsThatItWasPressedAgain) {
+  InputManager input;
+  const MouseCode left = MouseCode::kMouseButtonLeft;
+  input.Update();
+  Press(input);
+  EXPECT_TRUE(!input.WasMouseButtonPressedAgain(left));
+  input.Update();
+  Release(input);
+  Press(input);
+  EXPECT_TRUE(input.WasMouseButtonPressedAgain(left));
+  input.Update();
+  EXPECT_TRUE(!input.WasMouseButtonPressedAgain(left));
 }

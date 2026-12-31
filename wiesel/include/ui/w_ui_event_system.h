@@ -61,6 +61,7 @@ class UIEventSystem {
   entt::entity focused_rml_entity_ =
       entt::null;  // UIDocument with keyboard focus
   bool mouse_dirty_ = true;
+  bool had_pointer_ = true;
   float last_mouse_x_ = -1.0f;
   float last_mouse_y_ = -1.0f;
 

@@ -20,12 +20,13 @@ namespace wiesel {
 class MouseMovedEvent : public Event {
  public:
   MouseMovedEvent(double x, double y, double delta_x, double delta_y,
-                  CursorMode cursor_mode)
+                  CursorMode cursor_mode, bool is_finger = false)
       : x_(x),
         y_(y),
         delta_x_(delta_x),
         delta_y_(delta_y),
-        cursor_mode_(cursor_mode) {}
+        cursor_mode_(cursor_mode),
+        is_finger_(is_finger) {}
 
   // Absolute screen position (pixels, DPI-scaled)
   WIESEL_GETTER_FN double GetX() const { return x_; }
@@ -39,12 +40,16 @@ class MouseMovedEvent : public Event {
 
   WIESEL_GETTER_FN CursorMode GetCursorMode() const { return cursor_mode_; }
 
+  // Whether a finger is the mouse, see TouchMouse.
+  WIESEL_GETTER_FN bool is_finger() const { return is_finger_; }
+
   EVENT_CLASS_TYPE(MouseMoved)
   EVENT_CLASS_CATEGORY(kEventCategoryMouse | kEventCategoryInput)
  private:
   double x_, y_;
   double delta_x_, delta_y_;
   CursorMode cursor_mode_;
+  bool is_finger_;
 };
 
 class MouseScrolledEvent : public Event {

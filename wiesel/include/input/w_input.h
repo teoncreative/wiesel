@@ -15,6 +15,7 @@
 #include "events/w_events.h"
 #include "events/w_keyevents.h"
 #include "events/w_mouseevents.h"
+#include "events/w_touchevents.h"
 #include "util/w_gamepadcodes.h"
 #include "util/w_keycodes.h"
 #include "util/w_mousecodes.h"
@@ -45,11 +46,20 @@ class KeyData {
   bool IsHeld() const { return down_ || went_down_; }
   bool WasPressed() const { return went_down_; }
   bool WasReleased() const { return went_up_; }
+  // Let go and then pressed again, both in this frame.
+  bool WasPressedAgain() const { return went_up_ && went_down_ && down_; }
 
  private:
   bool down_ = false;
   bool went_down_ = false;
   bool went_up_ = false;
+};
+
+// A finger on the screen.
+struct Touch {
+  int id = 0;  // see TouchEvent::finger
+  glm::vec2 position = {0.0f, 0.0f};
+  KeyData state;
 };
 
 enum InputMode { kInputModeKeyboardAndMouse, kInputModeGamepad };
@@ -122,6 +132,16 @@ class InputManager {
   bool IsMouseButtonPressed(MouseCode button);
   bool IsMouseButtonDown(MouseCode button);
   bool IsMouseButtonUp(MouseCode button);
+  bool WasMouseButtonPressedAgain(MouseCode button);
+  // False after a finger that was the mouse is gone. Nothing is hovered then.
+  bool HasPointer() const;
+
+  // --- Touchscreen ---
+  // The fingers that are down, oldest first. One that comes and goes within a
+  // frame is there for that frame.
+  WIESEL_GETTER_FN const std::vector<Touch>& touches() const {
+    return touches_;
+  }
 
   // --- Gamepad info ---
   // A gamepad gets the first free slot and keeps it until it is unplugged, so
@@ -135,7 +155,7 @@ class InputManager {
   // --- System ---
   void Update();
   // Every event, before anybody can handle it.
-  void TrackKeys(Event& event);
+  void Track(Event& event);
   // What nobody handled.
   void OnEvent(Event& event);
   void LoadFromSettings(const InputSettings& settings);
@@ -178,6 +198,7 @@ class InputManager {
   bool OnMouseMoved(MouseMovedEvent& event);
   bool OnMouseButtonPressed(MouseButtonPressedEvent& event);
   bool OnMouseButtonReleased(MouseButtonReleasedEvent& event);
+  bool OnTouch(TouchEvent& event);
   bool OnJoystickConnect(JoystickConnectedEvent& event);
   bool OnJoystickDisconnect(JoystickDisconnectedEvent& event);
   bool OnJoystickButtonPressed(JoystickButtonPressedEvent& event);
@@ -186,11 +207,13 @@ class InputManager {
 
   // --- Data ---
   std::map<KeyCode, KeyData> keys_;
-  std::map<KeyCode, KeyData> raw_keys_;  // see TrackKeys
+  std::map<KeyCode, KeyData> raw_keys_;  // see Track
   bool captured_ = false;
   int mouse_x_ = 0;
   int mouse_y_ = 0;
+  bool mouse_is_finger_ = false;
   KeyData mouse_buttons_[kMaxMouseButtons] = {};
+  std::vector<Touch> touches_;
   float mouse_axis_x_ = 0.0f;
   float mouse_axis_y_ = 0.0f;
   float mouse_axis_sens_x_ = 80.0f;

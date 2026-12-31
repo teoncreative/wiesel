@@ -15,6 +15,7 @@
 #include <SDL3/SDL_vulkan.h>
 #include "w_pch.h"
 
+#include "input/w_touch_mouse.h"
 #include "util/w_gamepadcodes.h"
 #include "window/w_window.h"
 
@@ -39,6 +40,7 @@ class SdlAppWindow : public AppWindow {
   void SetIcon(const uint8_t* pixels, int width, int height) override;
   void SetFullscreen(bool fullscreen) override;
   bool IsFullscreen() const override;
+  bool HasTouchscreen() const override;
   void SetCursorMode(CursorMode cursor_mode) override;
   void WarpCursor(double x, double y) override;
   void GetCursorDelta(double& dx, double& dy) override;
@@ -58,6 +60,9 @@ class SdlAppWindow : public AppWindow {
   void ResetCustomCursor() override;
 
  private:
+  void HandleEvent(const SDL_Event& event);
+  void HandleFinger(const SDL_TouchFingerEvent& finger, TouchPhase phase);
+
   static KeyCode TranslateKeyCode(SDL_Scancode scancode);
   // Negative for a button that has no code.
   static GamepadButton TranslateGamepadButton(uint8_t sdl_button);
@@ -73,6 +78,15 @@ class SdlAppWindow : public AppWindow {
   double prev_cursor_x_ = 0.0, prev_cursor_y_ = 0.0;
   bool cursor_relative_first_ = true;
   double cursor_delta_x_ = 0.0, cursor_delta_y_ = 0.0;
+
+  // The movement of the mouse in this frame, in window units.
+  bool mouse_moved_ = false;
+  glm::dvec2 mouse_way_ = {0.0, 0.0};
+  SDL_MouseMotionEvent last_motion_{};
+
+  std::map<std::pair<SDL_TouchID, SDL_FingerID>, int> fingers_;
+  int last_finger_ = 0;
+  TouchMouse touch_mouse_;
 
   // Gamepad state tracking
   struct GamepadState {

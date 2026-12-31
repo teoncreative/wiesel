@@ -73,6 +73,8 @@ class AppWindow {
 
   virtual bool IsFullscreen() const { return false; }
 
+  virtual bool HasTouchscreen() const { return false; }
+
   virtual void SetCursorMode(CursorMode mouse_mode);
   WIESEL_GETTER_FN virtual CursorMode GetCursorMode();
 

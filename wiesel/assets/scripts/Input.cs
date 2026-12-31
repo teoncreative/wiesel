@@ -164,6 +164,26 @@ namespace WieselEngine
         RightTrigger = 5
     }
 
+    /// <summary>
+    /// A finger on the screen, see <see cref="Input.GetTouch"/>.
+    /// </summary>
+    public struct Touch
+    {
+        /// <summary>
+        /// Stays the same while the finger is down and is never used again.
+        /// </summary>
+        public int Id;
+        /// <summary>
+        /// In the pixels of <see cref="Input.MousePosition"/>.
+        /// </summary>
+        public float X, Y;
+
+        public Vector2f Position
+        {
+            get { return new Vector2f(X, Y); }
+        }
+    }
+
     public class Input
     {
         public static float GetAxis(string axis)
@@ -246,6 +266,38 @@ namespace WieselEngine
         public static bool GetMouseButtonUp(int button)
         {
             return Internals.Input_GetMouseButtonUp(button);
+        }
+
+        /// <summary>
+        /// The fingers that are down right now. One that goes down and up within
+        /// a frame counts for that frame.
+        /// </summary>
+        /// <remarks>
+        /// The finger that went down last is also the mouse with its left button,
+        /// which is how the UI works with fingers.
+        /// </remarks>
+        public static int TouchCount
+        {
+            get { return Internals.Input_GetTouchCount(); }
+        }
+
+        /// <summary>
+        /// A finger by its index below <see cref="TouchCount"/>, the one that is
+        /// down for the longest time first.
+        /// </summary>
+        public static Touch GetTouch(int index)
+        {
+            Touch touch;
+            if (!Internals.Input_GetTouch(index, out touch.Id, out touch.X, out touch.Y))
+            {
+                throw new System.ArgumentOutOfRangeException(nameof(index));
+            }
+            return touch;
+        }
+
+        public static bool HasTouchscreen
+        {
+            get { return Internals.Input_HasTouchscreen(); }
         }
 
         // A gamepad gets the first free index from 0 to 15 and keeps it until it
