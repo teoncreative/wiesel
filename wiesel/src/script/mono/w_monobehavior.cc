@@ -75,6 +75,7 @@ void MonoBehavior::OnEvent(Event& event) {
   dispatcher.Dispatch<MatchmakingUpdateEvent>(
       WIESEL_BIND_FN(OnMatchmakingUpdate));
   dispatcher.Dispatch<FileDroppedEvent>(WIESEL_BIND_FN(OnFileDropped));
+  dispatcher.Dispatch<BackgroundEvent>(WIESEL_BIND_FN(OnBackground));
   dispatcher.Dispatch<NetworkClientDisconnectedEvent>(
       WIESEL_BIND_FN(OnNetworkClientDisconnected));
   dispatcher.Dispatch<NetworkConnectedToServerEvent>(
@@ -181,6 +182,14 @@ bool MonoBehavior::OnFileDropped(FileDroppedEvent& event) {
     return false;
   }
   script_instance_->OnFileDropped(event);
+  return false;
+}
+
+bool MonoBehavior::OnBackground(BackgroundEvent& event) {
+  if (unset_ || !enabled_) {
+    return false;
+  }
+  script_instance_->OnApplicationPause(event.entered());
   return false;
 }
 

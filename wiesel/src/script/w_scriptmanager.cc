@@ -699,6 +699,17 @@ void ScriptInstance::OnFileDropped(FileDroppedEvent& event) {
   InvokeSafe(script_data_->on_file_dropped_method(), handle_, args, &errored_);
 }
 
+void ScriptInstance::OnApplicationPause(bool paused) {
+  if (errored_ || !script_data_->on_application_pause_method()) {
+    return;
+  }
+  mono_domain_set(Engine::script_manager().app_domain(), true);
+  mono_bool value = paused;
+  void* args[] = {&value};
+  InvokeSafe(script_data_->on_application_pause_method(), handle_, args,
+             &errored_);
+}
+
 void ScriptInstance::OnClientDisconnected(uint64_t session_id) {
   if (errored_ || !script_data_->on_client_disconnected_method()) {
     return;
@@ -1463,6 +1474,8 @@ bool ScriptManager::LoadAppDll(const std::string& dll_path) {
         mono_class_get_method_from_name(klass, "OnMatchmaking", 1);
     script_data->on_file_dropped_method_ =
         mono_class_get_method_from_name(klass, "OnFileDropped", 2);
+    script_data->on_application_pause_method_ =
+        mono_class_get_method_from_name(klass, "OnApplicationPause", 1);
     script_data->on_client_disconnected_method_ =
         mono_class_get_method_from_name(klass, "OnClientDisconnected", 1);
     script_data->on_connected_to_server_method_ =

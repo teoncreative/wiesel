@@ -202,6 +202,19 @@ namespace WieselEngine
         {
         }
 
+        /// <summary>
+        /// Called on all scripts when the player of a phone goes to another app,
+        /// and with false when they come back.
+        /// </summary>
+        /// <remarks>
+        /// Nothing is updated, drawn or heard in between. The system may end the
+        /// program without another word, so this is the place to save. Never
+        /// called on a desktop.
+        /// </remarks>
+        public virtual void OnApplicationPause(bool paused)
+        {
+        }
+
         /// <summary>Called on all scripts when something happens in <see cref="Matchmaking"/>.</summary>
         public virtual void OnMatchmaking(MatchmakingEvent e)
         {

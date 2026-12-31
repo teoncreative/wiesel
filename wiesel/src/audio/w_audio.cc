@@ -846,6 +846,19 @@ void AudioManager::ClearReverb() {
   }
 }
 
+void AudioManager::SetSuspended(bool suspended) {
+  // Without a device nothing plays by itself.
+  if (!impl_->initialized || !impl_->has_device) {
+    return;
+  }
+  const ma_result result = suspended ? ma_engine_stop(&impl_->engine)
+                                     : ma_engine_start(&impl_->engine);
+  if (result != MA_SUCCESS) {
+    LOG_ERROR("Failed to {} the sound: {}", suspended ? "pause" : "resume",
+              static_cast<int>(result));
+  }
+}
+
 void AudioManager::Update(float delta_time) {
   if (!impl_->initialized) {
     return;

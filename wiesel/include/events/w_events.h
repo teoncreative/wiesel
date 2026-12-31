@@ -51,7 +51,8 @@ enum class EventType {
   NetworkServerStopped,
   MatchmakingUpdate,
   FileDropped,
-  Touch
+  Touch,
+  Background
 };
 
 enum EventCategory {

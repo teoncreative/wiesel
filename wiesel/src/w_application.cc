@@ -85,6 +85,14 @@ void Application::OnEvent(Event& event) {
   dispatcher.Dispatch<WindowResizedEvent>(WIESEL_BIND_FN(OnWindowResize));
   dispatcher.Dispatch<WindowMinimizedEvent>(WIESEL_BIND_FN(OnWindowMinimized));
   dispatcher.Dispatch<WindowRestoredEvent>(WIESEL_BIND_FN(OnWindowRestored));
+  // Scripts hear of it while they can still use the graphics card.
+  const bool is_background =
+      event.GetEventType() == BackgroundEvent::GetStaticType();
+  const bool entered =
+      is_background && static_cast<BackgroundEvent&>(event).entered();
+  if (is_background && !entered) {
+    LeaveBackground();
+  }
 
   for (auto it = layers_.rbegin(); it != layers_.rend(); ++it) {
     const auto& layer = *it;
@@ -101,6 +109,9 @@ void Application::OnEvent(Event& event) {
   if (!event.handled_) {
     PROFILE_ZONE_SCOPED_N("InputManager::OnEvent");
     Engine::input().OnEvent(event);
+  }
+  if (entered) {
+    EnterBackground();
   }
 }
 
@@ -222,7 +233,7 @@ void Application::Run() {
     if (!headless) {
       ProfileScope zone("Events");
       window_->OnUpdate();
-      if (window_resized_) {
+      if (window_resized_ && !background_lock_) {
         window_->GetWindowFramebufferSize(window_size_);
         renderer->RecreateSwapChain();
         window_resized_ = false;
@@ -243,6 +254,11 @@ void Application::Run() {
       if (!headless) {
         Engine::discord_rpc().Update();
       }
+    }
+    if (background_lock_) {
+      // Nobody plays. Only connections and the events of the system go on.
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      continue;
     }
     if (!headless) {
       // Cursor state is a window concept.
@@ -294,6 +310,8 @@ void Application::Run() {
       Engine::profiler().SetCounts(CountFrame(headless));
     }
   }
+  // Cleaning up needs the graphics card.
+  background_lock_ = {};
 }
 
 void Application::Close(int exit_code) {
@@ -320,6 +338,25 @@ bool Application::OnWindowMinimized(WindowMinimizedEvent& event) {
 bool Application::OnWindowRestored(WindowRestoredEvent& event) {
   is_minimized_ = false;
   return false;
+}
+
+void Application::EnterBackground() {
+  if (background_lock_) {
+    return;
+  }
+  LOG_INFO("Entered the background");
+  Engine::audio().SetSuspended(true);
+  Engine::renderer()->WaitDeviceIdle();
+  background_lock_ = Engine::renderer()->LockQueues();
+}
+
+void Application::LeaveBackground() {
+  if (!background_lock_) {
+    return;
+  }
+  LOG_INFO("Left the background");
+  background_lock_ = {};
+  Engine::audio().SetSuspended(false);
 }
 
 std::shared_ptr<AppWindow> Application::GetWindow() {

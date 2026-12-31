@@ -210,10 +210,12 @@ SdlAppWindow::SdlAppWindow(const WindowProperties&& properties)
 
   // Enable text input events (SDL3 doesn't enable by default)
   SDL_StartTextInput(handle_);
+  SDL_AddEventWatch(WatchEvents, this);
 }
 
 SdlAppWindow::~SdlAppWindow() {
   LOG_DEBUG("Destroying SdlAppWindow");
+  SDL_RemoveEventWatch(WatchEvents, this);
   for (auto& [id, state] : gamepads_) {
     if (state.gamepad) {
       SDL_CloseGamepad(state.gamepad);
@@ -253,6 +255,7 @@ void SdlAppWindow::HandleEvent(const SDL_Event& e) {
       cursor_capture_source_ != CursorCaptureSource::Game) {
     ImGui_ImplSDL3_ProcessEvent(&e);
   }
+  TrackBackground(e.type);
 
   switch (e.type) {
     case SDL_EVENT_QUIT: {
@@ -499,6 +502,24 @@ void SdlAppWindow::HandleFinger(const SDL_TouchFingerEvent& finger,
       mouse.button.y = step.position.y;
     }
     HandleEvent(mouse);
+  }
+}
+
+bool SdlAppWindow::WatchEvents(void* self, SDL_Event* event) {
+  // From another thread it has to wait for the poll, scripts hear of it.
+  if (SDL_IsMainThread()) {
+    static_cast<SdlAppWindow*>(self)->TrackBackground(event->type);
+  }
+  return true;
+}
+
+void SdlAppWindow::TrackBackground(uint32_t event_type) {
+  const bool entered = event_type == SDL_EVENT_WILL_ENTER_BACKGROUND;
+  if ((entered || event_type == SDL_EVENT_DID_ENTER_FOREGROUND) &&
+      entered != in_background_) {
+    in_background_ = entered;
+    BackgroundEvent event(entered);
+    GetEventHandler()(event);
   }
 }
 

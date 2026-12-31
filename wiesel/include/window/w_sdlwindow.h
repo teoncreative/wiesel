@@ -65,6 +65,9 @@ class SdlAppWindow : public AppWindow {
  private:
   void HandleEvent(const SDL_Event& event);
   void HandleFinger(const SDL_TouchFingerEvent& finger, TouchPhase phase);
+  // Hears of the background at once, a phone does not wait for the next poll.
+  static bool WatchEvents(void* self, SDL_Event* event);
+  void TrackBackground(uint32_t event_type);
 
   static KeyCode TranslateKeyCode(SDL_Scancode scancode);
   // Negative for a button that has no code.
@@ -100,5 +103,6 @@ class SdlAppWindow : public AppWindow {
 
   std::unordered_map<SDL_JoystickID, GamepadState> gamepads_;
   bool focused_ = false;
+  bool in_background_ = false;
 };
 }  // namespace wiesel

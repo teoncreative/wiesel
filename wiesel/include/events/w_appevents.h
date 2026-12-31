@@ -118,6 +118,21 @@ class WindowFocusLostEvent : public Event {
  private:
 };
 
+// On a phone, when the player goes to another app and when they come back. The
+// system may stop or end the program any time after they left, and ends one that
+// uses the graphics card then.
+class BackgroundEvent : public Event {
+ public:
+  explicit BackgroundEvent(bool entered) : entered_(entered) {}
+
+  WIESEL_GETTER_FN bool entered() const { return entered_; }
+
+  EVENT_CLASS_TYPE(Background)
+  EVENT_CLASS_CATEGORY(EventCategory::kEventCategoryApp)
+ private:
+  bool entered_;
+};
+
 class AppRecreateSwapChainsEvent : public Event {
  public:
   AppRecreateSwapChainsEvent(WindowSize window_size, float_t aspect_ratio)

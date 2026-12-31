@@ -84,6 +84,8 @@ class Application {
 
  private:
   void UpdateKeyboardAxis();
+  void EnterBackground();
+  void LeaveBackground();
   // Sleeps until the next frame may start.
   void LimitFrameRate();
 
@@ -94,6 +96,9 @@ class Application {
   bool is_running_;
   int exit_code_ = 0;
   bool is_minimized_;
+  // Held while the program is in the background, where no thread may give the
+  // graphics card anything to do.
+  std::unique_lock<std::mutex> background_lock_;
   bool window_resized_;
   WindowSize window_size_;
   // proper layer stack

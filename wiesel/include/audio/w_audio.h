@@ -97,6 +97,8 @@ class AudioManager {
   void Stop(SoundHandle handle, float fade = 0.0f);
   // At once. Also gives the music back its level and all its frequencies.
   void StopAll();
+  // Everything stands still and is silent until it goes on where it was.
+  void SetSuspended(bool suspended);
 
   // False once the sound is over or was told to stop.
   bool IsPlaying(SoundHandle handle) const;
