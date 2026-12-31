@@ -34,6 +34,11 @@ void SaveFileDialog(std::vector<FilterEntry> filters,
 
 void SelectFolderDialog(std::function<void(const std::string&)> fn);
 
+// Opens a folder in the file manager of the system.
+bool ShowFolder(const std::filesystem::path& folder);
+// The address of a file or folder, such as file:///home/a%20b.
+std::string FileUrl(const std::filesystem::path& path);
+
 void Destroy();
 
 }  // namespace wiesel::dialogs

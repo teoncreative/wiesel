@@ -89,6 +89,7 @@ class MonoBehavior : public IBehavior {
   bool OnMouseMoved(MouseMovedEvent& event);
   bool OnNetworkClientConnected(class NetworkClientConnectedEvent& event);
   bool OnMatchmakingUpdate(class MatchmakingUpdateEvent& event);
+  bool OnFileDropped(class FileDroppedEvent& event);
   bool OnNetworkClientDisconnected(class NetworkClientDisconnectedEvent& event);
   bool OnNetworkConnectedToServer(class NetworkConnectedToServerEvent& event);
   bool OnNetworkDisconnectedFromServer(

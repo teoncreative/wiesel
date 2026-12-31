@@ -914,6 +914,14 @@ void EditorLayer::OnEvent(Event& event) {
         return;
       }
     }
+    if (event.GetEventType() == FileDroppedEvent::GetStaticType()) {
+      const glm::vec2 at = static_cast<FileDroppedEvent&>(event).position();
+      const glm::vec2 end = game_panel_position_ + game_panel_size_;
+      if (at.x < game_panel_position_.x || at.y < game_panel_position_.y ||
+          at.x >= end.x || at.y >= end.y) {
+        return;
+      }
+    }
     // TOCHECK: a script loading a scene from an input callback in play mode
     // is unrun.
     Engine::scene_manager().OnEvent(event);

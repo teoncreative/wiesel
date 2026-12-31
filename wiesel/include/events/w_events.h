@@ -49,7 +49,8 @@ enum class EventType {
   NetworkDisconnectedFromServer,
   NetworkServerStarted,
   NetworkServerStopped,
-  MatchmakingUpdate
+  MatchmakingUpdate,
+  FileDropped
 };
 
 enum EventCategory {

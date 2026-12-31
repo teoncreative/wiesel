@@ -748,6 +748,8 @@ void EditorLayer::RenderGameViewportPanel() {
             }
             ImGui::Dummy(avail);
 
+            game_panel_position_ = {image_min.x, image_min.y};
+            game_panel_size_ = {draw_size.x, draw_size.y};
             // Set viewport origin and display size for UI hit testing
             // on all loaded scenes (UI may live in an additive scene)
             for (auto& s : Engine::scene_manager().GetLoadedScenes()) {

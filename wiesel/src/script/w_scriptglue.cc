@@ -11,6 +11,7 @@
 #include "script/w_scriptglue.h"
 #include "script/mono/w_mono_util.h"
 #include "util/w_build_info.h"
+#include "util/w_dialogs.h"
 #include "util/w_discord_rpc.h"
 #include "util/w_logger.h"
 #include "util/w_vfs.h"
@@ -4744,6 +4745,16 @@ bool Internals_Files_WriteBytes(MonoString* path, MonoArray* bytes) {
   return Engine::vfs()->WriteUserFile(vfs_path, content);
 }
 
+bool Internals_Files_ShowFolder(MonoString* folder) {
+  // A run without a window has nobody to show it to.
+  if (Engine::properties().headless) {
+    return false;
+  }
+  const std::optional<std::filesystem::path> path =
+      Engine::vfs()->MakeUserFolder(ReadString(folder));
+  return path && dialogs::ShowFolder(*path);
+}
+
 MonoArray* Internals_Files_List(MonoString* folder) {
   const std::vector<std::string> files =
       Engine::vfs()->ListUserFiles(ReadString(folder));
@@ -5439,6 +5450,7 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Files_ReadBytes);
   WIESEL_ADD_INTERNAL_CALL(Files_WriteBytes);
   WIESEL_ADD_INTERNAL_CALL(Files_List);
+  WIESEL_ADD_INTERNAL_CALL(Files_ShowFolder);
   WIESEL_ADD_INTERNAL_CALL(Trails_Begin);
   WIESEL_ADD_INTERNAL_CALL(Trails_Append);
   WIESEL_ADD_INTERNAL_CALL(Trails_Stop);

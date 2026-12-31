@@ -12,6 +12,7 @@
 #include <fstream>
 
 #include "game/w_game_info.h"
+#include "util/w_dialogs.h"
 #include "util/w_vfs.h"
 #include "w_test.h"
 
@@ -144,4 +145,21 @@ WIESEL_TEST(UserFilesHoldAnyBytesAndAreListed) {
   EXPECT_TRUE(files.vfs.WriteFile("app://secret.txt", "s"));
   EXPECT_TRUE(files.vfs.ListUserFiles("app://").empty());
   EXPECT_TRUE(files.vfs.ListUserFiles("user://../app").empty());
+}
+
+WIESEL_TEST(UserFolderIsMadeAndHasAnAddress) {
+  UserFiles files("folder");
+  const auto runs = files.vfs.MakeUserFolder("user://my runs/\xC5\x9F");
+  EXPECT_TRUE(runs && std::filesystem::is_directory(*runs));
+  EXPECT_TRUE(std::filesystem::equivalent(*files.vfs.MakeUserFolder("user://"),
+                                          files.root / "user"));
+  // Not a folder, and not the player's.
+  EXPECT_TRUE(files.vfs.WriteUserFile("user://save.txt", "1"));
+  EXPECT_TRUE(!files.vfs.MakeUserFolder("user://save.txt"));
+  EXPECT_TRUE(!files.vfs.MakeUserFolder("user://../app"));
+  EXPECT_TRUE(!files.vfs.MakeUserFolder("app://"));
+
+  const std::string url = dialogs::FileUrl(*runs);
+  EXPECT_TRUE(url.starts_with("file:///"));
+  EXPECT_TRUE(url.ends_with("/user/my%20runs/%C5%9F"));
 }

@@ -1318,6 +1318,8 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern string[] Files_List(string folder);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Files_ShowFolder(string folder);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Files_Delete(string virtualPath);
 
         // TextAsset

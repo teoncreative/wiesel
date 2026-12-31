@@ -9,6 +9,7 @@
 //
 
 #include "script/w_scriptmanager.h"
+#include "events/w_appevents.h"
 #include "networking/w_matchmaking.h"
 
 #include <SDL3/SDL_messagebox.h>
@@ -675,6 +676,26 @@ void ScriptInstance::OnMatchmaking(const MatchmakingEvent& update) {
   // builds the event in C# and calls OnMatchmaking with it
   InvokeSafe(Engine::script_manager().dispatch_matchmaking_method(), handle_,
              args, &errored_);
+}
+
+void ScriptInstance::OnFileDropped(FileDroppedEvent& event) {
+  if (errored_ || !script_data_->on_file_dropped_method()) {
+    return;
+  }
+  const std::string* content = event.Read();
+  if (content == nullptr) {
+    return;
+  }
+  mono_domain_set(Engine::script_manager().app_domain(), true);
+  MonoArray* bytes = mono_array_new(mono_domain_get(), mono_get_byte_class(),
+                                    content->size());
+  if (!content->empty()) {
+    std::memcpy(mono_array_addr(bytes, uint8_t, 0), content->data(),
+                content->size());
+  }
+  void* args[] = {mono_string_new(mono_domain_get(), event.GetName().c_str()),
+                  bytes};
+  InvokeSafe(script_data_->on_file_dropped_method(), handle_, args, &errored_);
 }
 
 void ScriptInstance::OnClientDisconnected(uint64_t session_id) {
@@ -1442,6 +1463,8 @@ bool ScriptManager::LoadAppDll(const std::string& dll_path) {
         mono_class_get_method_from_name(klass, "OnClientConnected", 1);
     script_data->on_matchmaking_method_ =
         mono_class_get_method_from_name(klass, "OnMatchmaking", 1);
+    script_data->on_file_dropped_method_ =
+        mono_class_get_method_from_name(klass, "OnFileDropped", 2);
     script_data->on_client_disconnected_method_ =
         mono_class_get_method_from_name(klass, "OnClientDisconnected", 1);
     script_data->on_connected_to_server_method_ =

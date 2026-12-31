@@ -74,6 +74,16 @@ namespace WieselEngine
         }
 
         /// <summary>
+        /// Opens a folder under <c>user://</c> in the file manager of the
+        /// system, and makes it before if it is missing. False when that does
+        /// not work, and always without a window.
+        /// </summary>
+        public static bool ShowFolder(string virtualFolder)
+        {
+            return Internals.Files_ShowFolder(virtualFolder);
+        }
+
+        /// <summary>
         /// Deletes a file under <c>user://</c>. False when there was none.
         /// </summary>
         public static bool Delete(string virtualPath)

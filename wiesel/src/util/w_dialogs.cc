@@ -10,6 +10,9 @@
 //
 
 #include "util/w_dialogs.h"
+
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_misc.h>
 #include "util/w_logger.h"
 
 #include "nfd.h"
@@ -85,6 +88,35 @@ void SelectFolderDialog(std::function<void(const std::string&)> fn) {
   } else {
     fn("");
   }
+}
+
+std::string FileUrl(const std::filesystem::path& path) {
+  const std::u8string text = std::filesystem::absolute(path).generic_u8string();
+  std::string url = text.starts_with(u8"/") ? "file://" : "file:///";
+  for (char8_t byte : text) {
+    const char c = static_cast<char>(byte);
+    const bool plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                       (c >= '0' && c <= '9') ||
+                       std::string_view("/-_.~:").contains(c);
+    url += plain ? std::string(1, c)
+                 : std::format("%{:02X}", static_cast<unsigned>(byte));
+  }
+  return url;
+}
+
+bool ShowFolder(const std::filesystem::path& folder) {
+#ifdef _WIN32
+  // Windows takes the path itself, and may get letters of an address wrong.
+  const std::u8string text = std::filesystem::absolute(folder).u8string();
+  const std::string address(text.begin(), text.end());
+#else
+  const std::string address = FileUrl(folder);
+#endif
+  if (!SDL_OpenURL(address.c_str())) {
+    LOG_WARN("Could not open {}: {}", folder.string(), SDL_GetError());
+    return false;
+  }
+  return true;
 }
 
 void Destroy() {

@@ -269,6 +269,9 @@ class EditorLayer : public Layer {
                                  -1};  // NDC coords for fallback sprite picking
   bool game_panel_focused_ = false;
   bool game_panel_hovered_ = false;
+  // The picture in it, in the pixels of mouse events.
+  glm::vec2 game_panel_position_{0.0f};
+  glm::vec2 game_panel_size_{0.0f};
   bool scene_panel_visible_ = true;
   bool game_panel_visible_ = true;
   int resolution_preset_index_ = 0;  // index into kResolutionPresets

@@ -192,6 +192,16 @@ namespace WieselEngine
         {
         }
 
+        /// <summary>Called on all scripts for each file the player drops on the window.</summary>
+        /// <remarks>
+        /// With the name of the file, without its folder, and what is in it.
+        /// Folders and files over 32 MB are left out. In the editor only while
+        /// the game plays, for files dropped on the game panel.
+        /// </remarks>
+        public virtual void OnFileDropped(string name, byte[] data)
+        {
+        }
+
         /// <summary>Called on all scripts when something happens in <see cref="Matchmaking"/>.</summary>
         public virtual void OnMatchmaking(MatchmakingEvent e)
         {

@@ -331,6 +331,16 @@ void SdlAppWindow::OnUpdate() {
           break;
         }
 
+        case SDL_EVENT_DROP_FILE: {
+          if (e.drop.data != nullptr) {
+            const std::string_view path = e.drop.data;
+            FileDroppedEvent event(std::u8string(path.begin(), path.end()),
+                                   glm::vec2(e.drop.x, e.drop.y) * scale_);
+            GetEventHandler()(event);
+          }
+          break;
+        }
+
         case SDL_EVENT_GAMEPAD_ADDED: {
           SDL_JoystickID jid = e.gdevice.which;
           SDL_Gamepad* gp = SDL_OpenGamepad(jid);

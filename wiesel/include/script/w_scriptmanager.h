@@ -20,6 +20,8 @@
 
 namespace wiesel {
 
+class FileDroppedEvent;
+
 struct MatchmakingEvent;
 
 class MonoBehavior;
@@ -197,6 +199,7 @@ class ScriptData {
 
   // Network callback methods
   MonoMethod* on_matchmaking_method() const { return on_matchmaking_method_; }
+  MonoMethod* on_file_dropped_method() const { return on_file_dropped_method_; }
   MonoMethod* on_client_connected_method() const {
     return on_client_connected_method_;
   }
@@ -255,6 +258,7 @@ class ScriptData {
   std::unordered_map<std::string, RpcMethodInfo> rpc_methods_;
   MonoMethod* on_client_connected_method_ = nullptr;
   MonoMethod* on_matchmaking_method_ = nullptr;
+  MonoMethod* on_file_dropped_method_ = nullptr;
   MonoMethod* on_client_disconnected_method_ = nullptr;
   MonoMethod* on_connected_to_server_method_ = nullptr;
   MonoMethod* on_disconnected_from_server_method_ = nullptr;
@@ -325,6 +329,7 @@ class ScriptInstance {
 
   void OnClientConnected(uint64_t session_id);
   void OnMatchmaking(const MatchmakingEvent& update);
+  void OnFileDropped(FileDroppedEvent& event);
   void OnClientDisconnected(uint64_t session_id);
   void OnConnectedToServer();
   void OnDisconnectedFromServer();

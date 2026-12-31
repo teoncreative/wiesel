@@ -156,6 +156,10 @@ class VirtualFileSystem {
   bool DeleteUserFile(const std::string& vfs_path);
   // The paths of the files in a folder of it, or in user:// itself, by name.
   std::vector<std::string> ListUserFiles(const std::string& vfs_folder);
+  // Where such a folder is on disk. Makes it if it is missing. Null for
+  // anything that is no folder of it.
+  std::optional<std::filesystem::path> MakeUserFolder(
+      const std::string& vfs_folder);
   // Whether a path is one of those.
   static bool IsUserPath(const std::string& vfs_path);
 
@@ -201,6 +205,8 @@ class VirtualFileSystem {
   std::set<std::string> virtual_entries_;
 
   static std::string NormalizePath(const std::string& path);
+  // Whether it is user:// or a path under it. Warns if not.
+  static bool IsUserFolder(const std::string& vfs_folder);
 
   // Archive entry lookup by full VFS path. Returns nullptr if not found.
   const Wpak::ArchiveEntry* FindArchiveEntry(const MountPoint& mp,

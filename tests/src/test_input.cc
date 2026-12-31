@@ -168,6 +168,54 @@ WIESEL_TEST(ActionBoundToNoSuchButtonStaysQuiet) {
   EXPECT_TRUE(input.GetActionDown("Jump"));
 }
 
+WIESEL_TEST(DroppedFileArrivesWithItsNameOnly) {
+  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+  const std::filesystem::path folder =
+      std::filesystem::temp_directory_path() / "wiesel_dropped";
+  std::filesystem::remove_all(folder);
+  std::filesystem::create_directories(folder / "a folder");
+  const std::string name = "ko\xC5\x9Fu 1.replay";
+  const std::filesystem::path path =
+      folder / std::u8string(name.begin(), name.end());
+  std::ofstream(path, std::ios::binary) << std::string("a\0\r\n\xFF", 5);
+  std::ofstream(folder / "large") << "x";
+  std::filesystem::resize_file(folder / "large",
+                               FileDroppedEvent::kMaxBytes + 1);
+
+  SdlAppWindow window({"", {64, 64}, false});
+  std::vector<std::pair<std::string, std::optional<std::string>>> dropped;
+  window.SetEventHandler([&dropped](Event& event) {
+    EventDispatcher(event).Dispatch<FileDroppedEvent>(
+        [&dropped](FileDroppedEvent& file) {
+          const std::string* content = file.Read();
+          dropped.emplace_back(file.GetName(),
+                               content ? std::optional(*content) : std::nullopt);
+          return false;
+        });
+  });
+  auto text = [](const std::filesystem::path& p) {
+    const std::u8string utf8 = p.u8string();
+    return std::string(utf8.begin(), utf8.end());
+  };
+  const std::vector<std::string> paths = {text(path), text(folder / "a folder"),
+                                          text(folder / "large"),
+                                          text(folder / "gone")};
+  for (const std::string& p : paths) {
+    SDL_Event event{};
+    event.type = SDL_EVENT_DROP_FILE;
+    event.drop.data = p.c_str();
+    SDL_PushEvent(&event);
+  }
+  window.OnUpdate();
+  EXPECT_TRUE(dropped.size() == 4);
+  EXPECT_TRUE(dropped[0].first == name);
+  EXPECT_TRUE(dropped[0].second == std::string("a\0\r\n\xFF", 5));
+  EXPECT_TRUE(dropped[1].first == "a folder" && !dropped[1].second);
+  EXPECT_TRUE(!dropped[2].second && !dropped[3].second);
+  std::filesystem::remove_all(folder);
+  SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+}
+
 WIESEL_TEST(CapturedInputLetsGoOfEverything) {
   InputManager input;
   auto press = [&input](KeyCode key) {

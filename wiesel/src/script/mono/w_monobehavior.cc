@@ -11,6 +11,7 @@
 #include "script/mono/w_monobehavior.h"
 
 #include "debug/w_profile_scope.h"
+#include "events/w_appevents.h"
 #include "events/w_network_events.h"
 #include "input/w_input.h"
 #include "networking/w_replication_types.h"
@@ -73,6 +74,7 @@ void MonoBehavior::OnEvent(Event& event) {
       WIESEL_BIND_FN(OnNetworkClientConnected));
   dispatcher.Dispatch<MatchmakingUpdateEvent>(
       WIESEL_BIND_FN(OnMatchmakingUpdate));
+  dispatcher.Dispatch<FileDroppedEvent>(WIESEL_BIND_FN(OnFileDropped));
   dispatcher.Dispatch<NetworkClientDisconnectedEvent>(
       WIESEL_BIND_FN(OnNetworkClientDisconnected));
   dispatcher.Dispatch<NetworkConnectedToServerEvent>(
@@ -171,6 +173,14 @@ bool MonoBehavior::OnMatchmakingUpdate(MatchmakingUpdateEvent& event) {
     return false;
   }
   script_instance_->OnMatchmaking(event.update());
+  return false;
+}
+
+bool MonoBehavior::OnFileDropped(FileDroppedEvent& event) {
+  if (unset_ || !enabled_) {
+    return false;
+  }
+  script_instance_->OnFileDropped(event);
   return false;
 }
 

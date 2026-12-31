@@ -74,6 +74,32 @@ class WindowRestoredEvent : public Event {
  private:
 };
 
+// Somebody dropped a file on the window. It is only read when somebody wants
+// to have it.
+class FileDroppedEvent : public Event {
+ public:
+  static constexpr uintmax_t kMaxBytes = 32 * 1024 * 1024;
+
+  FileDroppedEvent(std::filesystem::path path, glm::vec2 position)
+      : path_(std::move(path)), position_(position) {}
+
+  // Without the folder it is in, as UTF-8.
+  std::string GetName() const;
+  // Null for a folder, a file over kMaxBytes and one that cannot be read.
+  const std::string* Read();
+
+  // Where, in the pixels of mouse events.
+  WIESEL_GETTER_FN const glm::vec2& position() const { return position_; }
+
+  EVENT_CLASS_TYPE(FileDropped)
+  EVENT_CLASS_CATEGORY(EventCategory::kEventCategoryApp)
+ private:
+  std::filesystem::path path_;
+  glm::vec2 position_;
+  bool tried_ = false;
+  std::optional<std::string> content_;
+};
+
 class WindowFocusGainedEvent : public Event {
  public:
   WindowFocusGainedEvent() {}

@@ -656,14 +656,36 @@ bool VirtualFileSystem::DeleteUserFile(const std::string& vfs_path) {
   return std::filesystem::remove(*physical, ec) && !ec;
 }
 
+// A folder of the player's files, or all of them.
+bool VirtualFileSystem::IsUserFolder(const std::string& vfs_folder) {
+  if (NormalizePath(vfs_folder) == kUserMount || IsUserPath(vfs_folder)) {
+    return true;
+  }
+  LOG_WARN("A game can only look under {}: {}", kUserMount, vfs_folder);
+  return false;
+}
+
 std::vector<std::string> VirtualFileSystem::ListUserFiles(
     const std::string& vfs_folder) {
-  if (NormalizePath(vfs_folder) != kUserMount && !IsUserPath(vfs_folder)) {
-    LOG_WARN("Not listed, a game can only look under {}: {}", kUserMount,
-             vfs_folder);
-    return {};
+  return IsUserFolder(vfs_folder) ? ListFiles(vfs_folder)
+                                  : std::vector<std::string>();
+}
+
+std::optional<std::filesystem::path> VirtualFileSystem::MakeUserFolder(
+    const std::string& vfs_folder) {
+  if (!IsUserFolder(vfs_folder)) {
+    return std::nullopt;
   }
-  return ListFiles(vfs_folder);
+  const std::optional<std::filesystem::path> path =
+      ResolvePhysicalPath(vfs_folder);
+  std::error_code error;
+  if (path) {
+    std::filesystem::create_directories(*path, error);
+  }
+  if (!path || !std::filesystem::is_directory(*path, error)) {
+    return std::nullopt;
+  }
+  return path;
 }
 
 void VirtualFileSystem::RegisterVirtualEntry(const std::string& vfs_path) {
