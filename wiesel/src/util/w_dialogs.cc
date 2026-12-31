@@ -29,8 +29,8 @@ void Init() {
   if (s_initialized) {
     return;
   }
-  NFD_Init();
-  s_initialized = true;
+  // Fails without D-Bus.
+  s_initialized = NFD_Init() == NFD_OKAY;
 }
 
 void OpenFileDialog(std::vector<FilterEntry> filters,
