@@ -40,13 +40,12 @@ enum class PrimitiveTopology {
 struct PipelineProperties {
   SamplingMode sampling_mode;
   CullMode cull_mode;
-  bool enable_wireframe;
+  bool enable_wireframe;  // needs VkPhysicalDeviceFeatures::fillModeNonSolid
   bool enable_alpha_blending;
   bool enable_depth_test = true;
   bool enable_depth_write = true;
   CompareOp depth_compare_op = CompareOpLess;
   PrimitiveTopology topology = PrimitiveTopology::TriangleList;
-  float line_width = 1.0f;
   float depth_bias_constant = 0.0f;
   float depth_bias_slope = 0.0f;
 

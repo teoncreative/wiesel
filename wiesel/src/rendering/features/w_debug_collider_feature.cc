@@ -66,7 +66,6 @@ DebugColliderFeature::DebugColliderFeature(std::shared_ptr<Renderer> renderer)
     wire_props.enable_depth_write = false;
     wire_props.depth_compare_op = CompareOpLessOrEqual;
     wire_props.topology = PrimitiveTopology::LineList;
-    wire_props.line_width = 1.0f;
     pipeline_ = std::make_shared<Pipeline>(wire_props);
   }
 
@@ -101,7 +100,6 @@ DebugColliderFeature::DebugColliderFeature(std::shared_ptr<Renderer> renderer)
     no_depth_props.enable_depth_test = false;
     no_depth_props.enable_depth_write = false;
     no_depth_props.topology = PrimitiveTopology::LineList;
-    no_depth_props.line_width = 1.0f;
     no_depth_pipeline_ = std::make_shared<Pipeline>(no_depth_props);
   }
   no_depth_pipeline_->SetVertexData(binding, attrs);

@@ -1872,9 +1872,9 @@ void Renderer::CreateLogicalDevice() {
 
   VkPhysicalDeviceFeatures2 device_features2{};
   device_features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-  device_features2.features.fillModeNonSolid = true;
+  device_features2.features.fillModeNonSolid =
+      physical_device_features_.fillModeNonSolid;
   device_features2.features.samplerAnisotropy = VK_TRUE;
-  device_features2.features.wideLines = VK_TRUE;
   device_features2.features.independentBlend = VK_TRUE;
   device_features2.features.textureCompressionBC =
       physical_device_features_.textureCompressionBC;
@@ -1887,7 +1887,7 @@ void Renderer::CreateLogicalDevice() {
   VkPhysicalDeviceVulkan12Features vulkan12_features{};
   vulkan12_features.sType =
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
-  vulkan12_features.bufferDeviceAddress = VK_TRUE;
+  vulkan12_features.bufferDeviceAddress = rt_supported_;
   vulkan11_features.pNext = &vulkan12_features;
 
   // 1.3 brings dynamic rendering + synchronization2 in core. We use dynamic
@@ -1898,14 +1898,6 @@ void Renderer::CreateLogicalDevice() {
   vulkan13_features.dynamicRendering = VK_TRUE;
   vulkan13_features.synchronization2 = VK_TRUE;
   vulkan12_features.pNext = &vulkan13_features;
-
-  // 1.4 promotes dynamic-rendering-local-read to core (lets passes sample
-  // attachments still bound as color/depth, without explicit barriers).
-  VkPhysicalDeviceVulkan14Features vulkan14_features{};
-  vulkan14_features.sType =
-      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES;
-  vulkan14_features.dynamicRenderingLocalRead = VK_TRUE;
-  vulkan13_features.pNext = &vulkan14_features;
 
   // RT feature structs (chained only when RT is supported)
   VkPhysicalDeviceAccelerationStructureFeaturesKHR as_features{};
@@ -1919,7 +1911,7 @@ void Renderer::CreateLogicalDevice() {
   rt_pipeline_features.rayTracingPipeline = VK_TRUE;
 
   if (rt_supported_) {
-    vulkan14_features.pNext = &as_features;
+    vulkan13_features.pNext = &as_features;
     as_features.pNext = &rt_pipeline_features;
 
     // Query RT properties for SBT alignment
