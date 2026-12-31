@@ -50,6 +50,8 @@ class SdlAppWindow : public AppWindow {
   void SetClipboardText(const std::string& text) override;
   std::string GetClipboardText() override;
   std::string GetKeyName(KeyCode key) override;
+  void RumbleGamepad(int jid, float low, float high, float seconds) override;
+  void StopRumble() override;
 
   void SetCustomCursor(const uint8_t* pixels, int width, int height,
                        int hotspot_x, int hotspot_y) override;
@@ -80,5 +82,6 @@ class SdlAppWindow : public AppWindow {
   };
 
   std::unordered_map<SDL_JoystickID, GamepadState> gamepads_;
+  bool focused_ = false;
 };
 }  // namespace wiesel

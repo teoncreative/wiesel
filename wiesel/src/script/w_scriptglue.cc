@@ -575,6 +575,14 @@ MonoString* Internals_Input_GetGamepadName(int gamepad_index) {
       Engine::input().GetGamepadState(gamepad_index).name.c_str());
 }
 
+void Internals_Input_Rumble(int gamepad_index, float low, float high,
+                            float seconds) {
+  const GamepadState& gamepad = Engine::input().GetGamepadState(gamepad_index);
+  if (gamepad.connected && Engine::window()) {
+    Engine::window()->RumbleGamepad(gamepad.jid, low, high, seconds);
+  }
+}
+
 // --- Application bindings ---
 
 MonoString* Internals_Application_GetGameCommit() {
@@ -4979,6 +4987,7 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_GetConnectedGamepadCount);
   WIESEL_ADD_INTERNAL_CALL(Input_IsGamepadConnected);
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadName);
+  WIESEL_ADD_INTERNAL_CALL(Input_Rumble);
   WIESEL_ADD_INTERNAL_CALL(Application_GetGameCommit);
   WIESEL_ADD_INTERNAL_CALL(Application_GetEngineCommit);
 

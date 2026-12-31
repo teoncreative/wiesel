@@ -378,12 +378,15 @@ void SdlAppWindow::OnUpdate() {
         }
 
         case SDL_EVENT_WINDOW_FOCUS_GAINED: {
+          focused_ = true;
           WindowFocusGainedEvent event;
           GetEventHandler()(event);
           break;
         }
 
         case SDL_EVENT_WINDOW_FOCUS_LOST: {
+          focused_ = false;
+          StopRumble();
           WindowFocusLostEvent event;
           GetEventHandler()(event);
           break;
@@ -534,6 +537,31 @@ std::string SdlAppWindow::GetKeyName(KeyCode key) {
     }
   }
   return "";
+}
+
+void SdlAppWindow::RumbleGamepad(int jid, float low, float high,
+                                 float seconds) {
+  auto it = gamepads_.find(static_cast<SDL_JoystickID>(jid));
+  if (it == gamepads_.end()) {
+    return;
+  }
+  // SDL takes no time at all for no end.
+  const bool runs = focused_ && seconds > 0.0f;
+  auto strength = [runs](float share) {
+    return static_cast<Uint16>(
+        runs ? glm::clamp(share, 0.0f, 1.0f) * SDL_MAX_UINT16 : 0.0f);
+  };
+  // As long as SDL lets them run at most.
+  const float milliseconds = glm::clamp(seconds * 1000.0f, 1.0f, 65535.0f);
+  // Fails for one without motors, which is fine.
+  SDL_RumbleGamepad(it->second.gamepad, strength(low), strength(high),
+                    static_cast<Uint32>(milliseconds));
+}
+
+void SdlAppWindow::StopRumble() {
+  for (auto& [id, state] : gamepads_) {
+    SDL_RumbleGamepad(state.gamepad, 0, 0, 0);
+  }
 }
 
 std::string SdlAppWindow::GetClipboardText() {

@@ -168,6 +168,83 @@ WIESEL_TEST(ActionBoundToNoSuchButtonStaysQuiet) {
   EXPECT_TRUE(input.GetActionDown("Jump"));
 }
 
+// What a made up gamepad was told last.
+struct Motors {
+  uint16_t low = 0;
+  uint16_t high = 0;
+  int calls = 0;
+};
+
+WIESEL_TEST(GamepadRumblesUntilItIsToldNotTo) {
+  SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+  SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+  SdlAppWindow window({"", {64, 64}, false});
+  window.SetEventHandler([](Event&) {});
+
+  Motors motors;
+  SDL_VirtualJoystickDesc description;
+  SDL_INIT_INTERFACE(&description);
+  description.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+  description.naxes = SDL_GAMEPAD_AXIS_COUNT;
+  description.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+  description.name = "made up";
+  description.userdata = &motors;
+  description.Rumble = [](void* data, Uint16 low, Uint16 high) {
+    auto& told = *static_cast<Motors*>(data);
+    told = {low, high, told.calls + 1};
+    return true;
+  };
+  const int jid = static_cast<int>(SDL_AttachVirtualJoystick(&description));
+  EXPECT_TRUE(jid != 0);
+  auto send = [&window](SDL_EventType type) {
+    SDL_Event event{};
+    event.type = type;
+    SDL_PushEvent(&event);
+    window.OnUpdate();
+  };
+  window.OnUpdate();
+  auto still = [&motors] { return motors.low == 0 && motors.high == 0; };
+
+  // Not while somebody uses another window.
+  window.RumbleGamepad(jid, 1.0f, 0.5f, 10.0f);
+  EXPECT_TRUE(still());
+  send(SDL_EVENT_WINDOW_FOCUS_GAINED);
+  window.RumbleGamepad(jid, 1.0f, 0.5f, 10.0f);
+  EXPECT_TRUE(motors.low == 65535 && motors.high == 32767);
+  // Too much is the most there is, and a new call replaces the old one.
+  window.RumbleGamepad(jid, -1.0f, 7.0f, 10.0f);
+  EXPECT_TRUE(motors.low == 0 && motors.high == 65535);
+  window.RumbleGamepad(jid, 1.0f, 1.0f, 0.0f);
+  EXPECT_TRUE(still());
+
+  window.RumbleGamepad(jid, 1.0f, 1.0f, 0.03f);
+  EXPECT_TRUE(!still());
+  std::this_thread::sleep_for(std::chrono::milliseconds(60));
+  window.OnUpdate();
+  EXPECT_TRUE(still());
+
+  window.RumbleGamepad(jid, 1.0f, 1.0f, 10.0f);
+  EXPECT_TRUE(!still());
+  send(SDL_EVENT_WINDOW_FOCUS_LOST);
+  EXPECT_TRUE(still());
+
+  send(SDL_EVENT_WINDOW_FOCUS_GAINED);
+  window.RumbleGamepad(jid, 1.0f, 1.0f, 10.0f);
+  EXPECT_TRUE(!still());
+  window.StopRumble();
+  EXPECT_TRUE(still());
+
+  // One that is gone, and one that never was.
+  SDL_DetachVirtualJoystick(jid);
+  window.OnUpdate();
+  const int calls = motors.calls;
+  window.RumbleGamepad(jid, 1.0f, 1.0f, 1.0f);
+  window.RumbleGamepad(jid + 100, 1.0f, 1.0f, 1.0f);
+  EXPECT_TRUE(motors.calls == calls);
+  SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
+  SDL_ResetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS);
+}
+
 // All the way through the window, with a gamepad that SDL makes up.
 WIESEL_TEST(EveryGamepadButtonArrivesUnderItsCode) {
   SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");

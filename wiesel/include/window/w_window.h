@@ -108,6 +108,13 @@ class AppWindow {
   // a key without a name.
   virtual std::string GetKeyName(KeyCode key) { return ""; }
 
+  // Runs the two motors of a gamepad with strengths from 0 to 1, instead of
+  // what they still did. `jid` is the number its events have. They stop when
+  // the time is over, the window loses the focus or the gamepad is gone.
+  virtual void RumbleGamepad(int jid, float low, float high, float seconds) {}
+
+  virtual void StopRumble() {}
+
   virtual void GetCursorDelta(double& dx, double& dy) {
     dx = 0;
     dy = 0;

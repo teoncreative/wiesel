@@ -1143,6 +1143,8 @@ namespace WieselEngine
         public static extern bool Input_IsGamepadConnected(int gamepadIndex);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern string Input_GetGamepadName(int gamepadIndex);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Input_Rumble(int gamepadIndex, float low, float high, float seconds);
 
         // Application
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

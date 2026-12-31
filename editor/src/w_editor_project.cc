@@ -303,6 +303,7 @@ void EditorLayer::StopPlayingAndRestore() {
   RestoreSnapshot();
   // After the scripts have ended, which may start a last sound.
   Engine::audio().StopAll();
+  Engine::window()->StopRumble();
 }
 
 void EditorLayer::AutoSave() {

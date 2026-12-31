@@ -261,6 +261,15 @@ namespace WieselEngine
             return Internals.Input_GetGamepadName(gamepadIndex);
         }
 
+        // Runs the two motors of a gamepad, the low one is the strong one. Both
+        // strengths go from 0 to 1. A new call takes the place of the one before,
+        // and no strength or no time stops it. It also stops when the window
+        // loses the focus. Does nothing for a gamepad without motors.
+        public static void Rumble(int gamepadIndex, float low, float high, float seconds)
+        {
+            Internals.Input_Rumble(gamepadIndex, low, high, seconds);
+        }
+
         public static bool GetGamepadButton(int gamepadIndex, GamepadButton button)
         {
             return Internals.Input_GetGamepadButton(gamepadIndex, (int)button);
