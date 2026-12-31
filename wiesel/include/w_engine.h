@@ -72,6 +72,9 @@ struct EngineProperties {
   // next to the executable.
   bool is_exported = false;
 
+  // Runtime. Commands of the console to run before the game starts.
+  std::vector<std::string> commands;
+
   // Headless only. Quit after this many frames; zero runs until something
   // calls Application::Close(). A test harness sets this so a hang shows up
   // as a wrong result rather than as a job that never returns.

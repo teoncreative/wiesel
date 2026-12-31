@@ -40,6 +40,10 @@
 
 #define STB_IMAGE_RESIZE_IMPLEMENTATION
 #include <stb_image_resize2.h>
+
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#define STB_IMAGE_WRITE_STATIC
+#include <stb_image_write.h>
 // clang-format on
 
 #include "animation/w_animation.h"
@@ -2266,6 +2270,10 @@ void Renderer::CreateSwapChain() {
   create_info.imageArrayLayers = 1;
   create_info.imageUsage =
       VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+  // For screenshots
+  create_info.imageUsage |=
+      swap_chain_details_.capabilities.supportedUsageFlags &
+      VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 
   uint32_t graphics_queue_family_index = GetGraphicsQueueFamilyIndex();
   uint32_t present_queue_family_index = GetPresentQueueFamilyIndex();
@@ -3385,10 +3393,86 @@ bool Renderer::BeginPresent() {
   return true;
 }
 
+void Renderer::SaveScreenshot(std::filesystem::path path,
+                              uint32_t frames_later) {
+  screenshot_ = Screenshot{std::move(path), frames_later};
+}
+
+void Renderer::RecordScreenshot(VkCommandBuffer cmd) {
+  if (!screenshot_ || screenshot_->frames_left > 0) {
+    return;
+  }
+  if (!(swap_chain_details_.capabilities.supportedUsageFlags &
+        VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) {
+    LOG_ERROR("Screenshot: the pictures of this screen cannot be read");
+    screenshot_.reset();
+    return;
+  }
+  CreateBuffer(VkDeviceSize{extent_.width} * extent_.height * 4,
+               VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                   VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+               screenshot_->buffer, screenshot_->allocation);
+  const VkImage image = swap_chain_texture_->images_[image_index_];
+  TransitionImageLayout(cmd, image, swap_chain_image_format_,
+                        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, 1, 0, 1);
+  VkBufferImageCopy region{};
+  region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+  region.imageExtent = {extent_.width, extent_.height, 1};
+  vkCmdCopyImageToBuffer(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                         screenshot_->buffer, 1, &region);
+  TransitionImageLayout(cmd, image, swap_chain_image_format_,
+                        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 1, 0, 1);
+}
+
+void Renderer::WriteScreenshot() {
+  if (!screenshot_) {
+    return;
+  }
+  if (screenshot_->frames_left > 0) {
+    screenshot_->frames_left--;
+    return;
+  }
+  const Screenshot shot = *std::exchange(screenshot_, std::nullopt);
+  WaitDeviceIdle();
+  void* mapped = nullptr;
+  WIESEL_CHECK_VKRESULT(vmaMapMemory(vma_allocator_, shot.allocation, &mapped));
+  const uint8_t* source = static_cast<const uint8_t*>(mapped);
+  std::vector<uint8_t> pixels(size_t{extent_.width} * extent_.height * 3);
+  // The screen keeps blue first, see ChooseSwapSurfaceFormat.
+  const bool blue_first = swap_chain_image_format_ == VK_FORMAT_B8G8R8A8_UNORM ||
+                          swap_chain_image_format_ == VK_FORMAT_B8G8R8A8_SRGB;
+  for (size_t i = 0; i < pixels.size() / 3; i++) {
+    pixels[i * 3] = source[i * 4 + (blue_first ? 2 : 0)];
+    pixels[i * 3 + 1] = source[i * 4 + 1];
+    pixels[i * 3 + 2] = source[i * 4 + (blue_first ? 0 : 2)];
+  }
+  vmaUnmapMemory(vma_allocator_, shot.allocation);
+  vmaDestroyBuffer(vma_allocator_, shot.buffer, shot.allocation);
+
+  int size = 0;
+  unsigned char* png = stbi_write_png_to_mem(
+      pixels.data(), static_cast<int>(extent_.width) * 3,
+      static_cast<int>(extent_.width), static_cast<int>(extent_.height), 3,
+      &size);
+  std::ofstream file(shot.path, std::ios::binary);
+  file.write(reinterpret_cast<const char*>(png), size);
+  STBIW_FREE(png);
+  if (file) {
+    LOG_INFO("Screenshot: {}", shot.path.string());
+  } else {
+    LOG_ERROR("Screenshot: could not write {}", shot.path.string());
+  }
+}
+
 void Renderer::EndPresent() {
   PROFILE_ZONE_SCOPED();
   VkCommandBuffer cmd = command_buffers_[current_frame_]->handle_;
   vkCmdEndRendering(cmd);
+
+  RecordScreenshot(cmd);
 
   // Transition the swapchain image back to PRESENT_SRC_KHR for vkQueuePresent.
   TransitionImageLayout(cmd, swap_chain_texture_->images_[image_index_],
@@ -3449,6 +3533,7 @@ void Renderer::EndPresent() {
     WIESEL_CHECK_VKRESULT(vkQueueSubmit2(graphics_queue_, 1, &submitInfo,
                                          fences_[current_frame_]));
   }
+  WriteScreenshot();
 
   VkSemaphore present_wait[1] = {render_finished_semaphores_[image_index_]};
   VkPresentInfoKHR presentInfo{};

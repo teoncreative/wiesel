@@ -635,6 +635,9 @@ class Renderer {
       std::shared_ptr<AttachmentTexture> fallback_entity_id_texture = nullptr);
   bool ExecuteEntityPick(entt::entity& out_entity, uint8_t& out_scene_index);
 
+  // Saves what is on the screen after so many more frames as a PNG file.
+  void SaveScreenshot(std::filesystem::path path, uint32_t frames_later = 0);
+
   // Set the scene index used to tag entity IDs during rendering.
   // Must be called before rendering each scene.
   void SetCurrentSceneIndex(uint8_t index) { current_scene_index_ = index; }
@@ -968,6 +971,18 @@ class Renderer {
   VkBuffer pick_staging_buffer_ = VK_NULL_HANDLE;
   VmaAllocation pick_staging_alloc_ = VK_NULL_HANDLE;
   bool pick_pending_ = false;
+
+  struct Screenshot {
+    std::filesystem::path path;
+    uint32_t frames_left;
+    VkBuffer buffer = VK_NULL_HANDLE;
+    VmaAllocation allocation = VK_NULL_HANDLE;
+  };
+  std::optional<Screenshot> screenshot_;
+
+  // At the end of the commands of a frame and after they were submitted.
+  void RecordScreenshot(VkCommandBuffer cmd);
+  void WriteScreenshot();
 
   RenderStats stats_;
   std::unique_ptr<GpuTimer> gpu_timer_;

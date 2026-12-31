@@ -66,6 +66,10 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
       "Seconds per frame instead of wall clock, for reproducible runs "
       "(0 = wall clock)",
       cxxopts::value<float>()->default_value("0"))(
+      "exec",
+      "Command of the console to run before the game starts, can be given "
+      "several times",
+      cxxopts::value<std::vector<std::string>>())(
       "record-audio",
       "Write the sound to a wav file instead of playing it",
       cxxopts::value<std::string>())("h,help",
@@ -122,6 +126,10 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
     config.export_dev_tools = result["export-dev-tools"].as<bool>();
     if (result.count("export-runtime")) {
       config.export_runtime_path = result["export-runtime"].as<std::string>();
+    }
+
+    if (result.count("exec")) {
+      config.commands = result["exec"].as<std::vector<std::string>>();
     }
 
     if (result.count("record-audio")) {

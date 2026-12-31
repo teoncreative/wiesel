@@ -68,6 +68,9 @@ class RuntimeApplication : public GameApplication {
 #ifdef WIESEL_DEV_TOOLS
     // Whatever the game says about those who play it.
     Engine::developer_tools() = {.console = true, .profiler = true};
+    for (const std::string& command : props.commands) {
+      DeveloperConsole::Get().Execute(command);
+    }
     if (props.bake) {
       BakeAllAssets();
       Close();

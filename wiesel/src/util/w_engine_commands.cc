@@ -9,6 +9,9 @@
 //
 
 #include "util/w_command.h"
+
+#include <SDL3/SDL_time.h>
+
 #include "w_application.h"
 #include "w_engine.h"
 
@@ -53,6 +56,27 @@ void RegisterEngineCommands(DeveloperConsole& console) {
         const glm::vec4 insets = ctx.Vec4("left top right bottom");
         Engine::window()->SetTestInsets(
             Insets{insets.x, insets.y, insets.z, insets.w});
+      });
+
+  console.Register(
+      "screenshot", "Save the screen in the folder of the game's saves",
+      Params::Make(Params::Int("frames later", 0)),
+      [&console](const CommandContext& ctx) {
+        const std::optional<std::filesystem::path> folder =
+            Engine::vfs()->MakeUserFolder("user://screenshots");
+        if (!Engine::renderer() || !folder) {
+          console.LogError("There is no picture or no place to save it");
+          return;
+        }
+        SDL_Time now = 0;
+        SDL_DateTime time{};
+        SDL_GetCurrentTime(&now);
+        SDL_TimeToDateTime(now, &time, true);
+        Engine::renderer()->SaveScreenshot(
+            *folder / std::format("{}-{:02}-{:02} {:02}-{:02}-{:02}.png",
+                                  time.year, time.month, time.day, time.hour,
+                                  time.minute, time.second),
+            static_cast<uint32_t>(std::max(ctx.Int("frames later", 0), 0)));
       });
 }
 
