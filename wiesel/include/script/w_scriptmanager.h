@@ -373,6 +373,12 @@ class ScriptManager {
   static CompileResult BuildForExport(const std::filesystem::path& dir,
                                       bool with_core);
 
+  // The commit of the project app:// is from, see FindGitCommit. Empty when
+  // its files are not loose ones.
+  static std::string FindGameCommit();
+  // What that was when the scripts were compiled.
+  const std::string& game_commit() const { return game_commit_; }
+
   bool IsCompiling() const { return compiling_; }
 
   const CompileResult& last_compile_result() const {
@@ -494,6 +500,7 @@ class ScriptManager {
   // Async compilation
   std::atomic<bool> compiling_{false};
   CompileResult last_compile_result_;
+  std::string game_commit_;
   bool loaded_ = false;
 };
 

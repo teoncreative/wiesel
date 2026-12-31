@@ -10,6 +10,7 @@
 
 #include "script/w_scriptglue.h"
 #include "script/mono/w_mono_util.h"
+#include "util/w_build_info.h"
 #include "util/w_logger.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
@@ -19,6 +20,7 @@
 #include "asset/w_asset_manager.h"
 #include "audio/w_audio.h"
 #include "cursor/w_cursor.h"
+#include "game/w_game_info.h"
 #include "input/w_input.h"
 #include "math/w_math.h"
 #include "networking/w_network.h"
@@ -571,6 +573,23 @@ MonoString* Internals_Input_GetGamepadName(int gamepad_index) {
   return mono_string_new(
       Engine::script_manager().app_domain(),
       Engine::input().GetGamepadState(gamepad_index).name.c_str());
+}
+
+// --- Application bindings ---
+
+MonoString* Internals_Application_GetGameCommit() {
+  // An exported game brings it along.
+  const std::shared_ptr<GameInfo> info = Engine::game_info();
+  const std::string& commit = info && !info->commit.empty()
+                                  ? info->commit
+                                  : Engine::script_manager().game_commit();
+  return mono_string_new(Engine::script_manager().app_domain(), commit.c_str());
+}
+
+MonoString* Internals_Application_GetEngineCommit() {
+  return mono_string_new_len(Engine::script_manager().app_domain(),
+                             kBuildInfo.commit.data(),
+                             static_cast<uint32_t>(kBuildInfo.commit.size()));
 }
 
 // --- Entity tag bindings ---
@@ -4960,6 +4979,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_GetConnectedGamepadCount);
   WIESEL_ADD_INTERNAL_CALL(Input_IsGamepadConnected);
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadName);
+  WIESEL_ADD_INTERNAL_CALL(Application_GetGameCommit);
+  WIESEL_ADD_INTERNAL_CALL(Application_GetEngineCommit);
 
   WIESEL_ADD_INTERNAL_CALL(Entity_HasTag);
   WIESEL_ADD_INTERNAL_CALL(Entity_AddTag);

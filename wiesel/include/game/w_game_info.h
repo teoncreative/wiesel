@@ -105,6 +105,7 @@ struct GameInfo {
   InputSettings input;
   std::optional<MatchmakingSettings> matchmaking;  // online games only
   std::vector<std::string> search_paths;  // ordered pak search directories
+  std::string commit;  // of the project, only in an exported game
 
   // The game's name as one safe directory name, for its per-user data.
   std::string DataDirectoryName() const;

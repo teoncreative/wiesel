@@ -1144,6 +1144,12 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern string Input_GetGamepadName(int gamepadIndex);
 
+        // Application
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string Application_GetGameCommit();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern string Application_GetEngineCommit();
+
         // Entity tags
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Entity_HasTag(ulong scenePtr, ulong entityId, string tag);

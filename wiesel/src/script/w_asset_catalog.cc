@@ -18,6 +18,7 @@
 #include <string_view>
 
 #include "asset/w_asset_manager.h"
+#include "util/w_git.h"
 #include "util/w_logger.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
@@ -177,6 +178,7 @@ std::filesystem::path WriteAssetCatalog(const std::filesystem::path& dir) {
   }
   std::string source = GenerateAssetCatalog(std::move(entries));
 
+  CreateGeneratedFolder(dir);
   std::filesystem::path path = dir / "Assets.g.cs";
   {
     std::ifstream file(path, std::ios::binary);
@@ -186,8 +188,6 @@ std::filesystem::path WriteAssetCatalog(const std::filesystem::path& dir) {
       return path;
     }
   }
-  std::error_code ec;
-  std::filesystem::create_directories(dir, ec);
   std::ofstream file(path, std::ios::binary | std::ios::trunc);
   file << source;
   if (!file.good()) {

@@ -382,6 +382,7 @@ std::unique_ptr<GameInfo> GameInfo::Load(const std::filesystem::path& path) {
       info->search_paths.push_back(sp.get<std::string>());
     }
   }
+  info->commit = j.value("commit", "");
   return info;
 }
 
@@ -401,6 +402,9 @@ bool GameInfo::Save(const std::filesystem::path& path) const {
     for (const auto& sp : search_paths) {
       j["search_paths"].push_back(sp);
     }
+  }
+  if (!commit.empty()) {
+    j["commit"] = commit;
   }
 
   std::ofstream file(path);

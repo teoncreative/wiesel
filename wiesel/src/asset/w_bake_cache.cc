@@ -12,6 +12,7 @@
 
 #include <zstd.h>
 
+#include "util/w_git.h"
 #include "util/w_logger.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
@@ -187,18 +188,12 @@ void BakeCache::MountFor(const fs::path& assets_dir) {
   VirtualFileSystem& vfs = *Engine::vfs();
   vfs.Unmount(kMount);
   const fs::path folder = fs::absolute(assets_dir).parent_path() / "cache";
-  std::error_code error;
-  fs::create_directories(folder, error);
-  if (error) {
+  if (!CreateGeneratedFolder(folder)) {
     LOG_WARN("Assets are not baked, there is no writing to {}",
              folder.string());
     return;
   }
   vfs.Mount(kMount, folder);
-  // Keeps the cache out of a repository without anybody having to know of it.
-  if (!vfs.FileExists(std::string(kMount) + ".gitignore")) {
-    vfs.WriteFile(std::string(kMount) + ".gitignore", "*\n");
-  }
 }
 
 bool BakeCache::IsWritable() {

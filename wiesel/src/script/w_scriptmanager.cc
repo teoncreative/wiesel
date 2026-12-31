@@ -45,6 +45,7 @@
 #include "script/w_scriptglue.h"
 #include "ui/w_canvas.h"
 #include "ui/w_ui_document.h"
+#include "util/w_git.h"
 #include "util/w_logger.h"
 #include "w_engine.h"
 
@@ -1032,8 +1033,12 @@ void ScriptManager::Reload() {
   if (!core_sources.empty() && !NeedsRecompile(core_sources, kCoreDllPath)) {
     core_sources.clear();
   }
-  last_compile_result_ = BuildScripts(
-      ".", core_sources, CollectAppSources("out"), enable_debugger_);
+  const std::vector<std::string> app_sources = CollectAppSources("out");
+  if (!app_sources.empty()) {
+    game_commit_ = FindGameCommit();
+  }
+  last_compile_result_ =
+      BuildScripts(".", core_sources, app_sources, enable_debugger_);
   if (!last_compile_result_.success) {
     DeveloperConsole::Get().LogError("Script compilation failed",
                                      last_compile_result_.output);
@@ -1062,9 +1067,11 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
   compiling_ = true;
 
   std::thread([this, core_sources, app_sources, debug]() {
+    const std::string commit =
+        app_sources.empty() ? game_commit_ : FindGameCommit();
     CompileResult result = BuildScripts(".", core_sources, app_sources, debug);
 
-    Engine::app().SubmitToMainThread([this, result]() {
+    Engine::app().SubmitToMainThread([this, result, commit]() {
       last_compile_result_ = result;
       compiling_ = false;
 
@@ -1076,9 +1083,20 @@ void ScriptManager::ReloadAsync(bool force_recompile_core) {
         return;
       }
 
+      game_commit_ = commit;
       SwapDomain();
     });
   }).detach();
+}
+
+std::string ScriptManager::FindGameCommit() {
+  const std::optional<std::filesystem::path> assets =
+      Engine::vfs()->GetPhysicalPath("app://");
+  if (!assets || !std::filesystem::is_directory(*assets)) {
+    return "";
+  }
+  // The folder of the project has them in a folder of their own.
+  return FindGitCommit(std::filesystem::canonical(*assets).parent_path());
 }
 
 CompileResult ScriptManager::BuildForExport(const std::filesystem::path& dir,

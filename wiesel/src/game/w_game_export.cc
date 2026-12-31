@@ -14,6 +14,7 @@
 
 #include "game/w_script_protection.h"
 #include "script/w_scriptmanager.h"
+#include "util/w_git.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
 
@@ -128,7 +129,9 @@ std::optional<std::string> ExportScripts(const fs::path& export_dir,
     return "There is no folder behind app://";
   }
   const fs::path build_dir = fs::canonical(*assets).parent_path() / "out";
-  fs::create_directories(build_dir);
+  if (!CreateGeneratedFolder(build_dir)) {
+    return "There is no writing to " + build_dir.string();
+  }
   // One from before would pass for the result if the game has no scripts now.
   fs::remove(build_dir / kAppDll);
   if (!bundled_core.empty()) {
@@ -198,6 +201,7 @@ std::expected<AssetExportSummary, std::string> Export(
 
   GameInfo exported_info = info;
   exported_info.search_paths = {"."};
+  exported_info.commit = ScriptManager::FindGameCommit();
   if (!exported_info.Save(export_dir / "gameinfo.wgame")) {
     return std::unexpected("Could not write gameinfo.wgame");
   }
