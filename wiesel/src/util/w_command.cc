@@ -50,7 +50,7 @@ DeveloperConsole::DeveloperConsole() {
            [this](const CommandContext&) { Clear(); });
 
   Register(
-      "cheats", "Allow commands that are cheats",
+      "ws_cheats", "Allow commands that are cheats",
       Params::Make(Params::Bool("on", true)),
       [this](const CommandContext& ctx) {
         SetCheats(ctx.Bool("on", true));
@@ -110,7 +110,7 @@ void DeveloperConsole::Execute(const std::string& command_line) {
     return;
   }
   if ((entry_copy.flags & kCommandCheat) && !cheats_) {
-    LogError("'" + cmd_name + "' is a cheat, the host has to run 'cheats' " +
+    LogError("'" + cmd_name + "' is a cheat, the host has to run 'ws_cheats' " +
              "first.");
     return;
   }

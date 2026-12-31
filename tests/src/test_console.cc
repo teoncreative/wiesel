@@ -56,12 +56,12 @@ WIESEL_TEST(CheatsNeedTheSwitchOfTheHost) {
       "fly", "", {}, [&runs](const CommandContext&) { runs++; }, kCommandCheat);
   console.Execute("fly");
   EXPECT_TRUE(runs == 0 && !console.cheats_used());
-  console.Execute("cheats");
+  console.Execute("ws_cheats");
   console.Execute("fly");
   EXPECT_TRUE(runs == 1 && console.cheats());
 
   // Off again, but it was on.
-  console.Execute("cheats 0");
+  console.Execute("ws_cheats 0");
   console.Execute("fly");
   EXPECT_TRUE(runs == 1 && !console.cheats() && console.cheats_used());
   console.ResetCheats();
@@ -69,7 +69,7 @@ WIESEL_TEST(CheatsNeedTheSwitchOfTheHost) {
 
   // A guest cannot turn them on, but use them while the host has them on.
   guest = true;
-  console.Execute("cheats");
+  console.Execute("ws_cheats");
   console.Execute("fly");
   EXPECT_TRUE(runs == 1 && !console.cheats());
   console.SetCheats(true);

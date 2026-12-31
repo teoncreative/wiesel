@@ -16,18 +16,18 @@ namespace wiesel {
 
 void RegisterEngineCommands(DeveloperConsole& console) {
   console.Register(
-      "host_timescale", "Set game time scale (e.g. host_timescale 0.5)",
+      "ws_timescale", "Set game time scale (e.g. ws_timescale 0.5)",
       Params::Make(Params::Float("scale", 1.0f)),
       [&console](const CommandContext& ctx) {
         Application& app = Engine::app();
         if (!ctx.Has("scale")) {
-          console.LogInfo("host_timescale = " +
+          console.LogInfo("ws_timescale = " +
                           std::to_string(app.GetTimeScale()));
           return;
         }
         float scale = ctx.Float("scale");
         app.SetTimeScale(scale);
-        console.LogInfo("host_timescale set to " + std::to_string(scale));
+        console.LogInfo("ws_timescale set to " + std::to_string(scale));
       },
       kCommandHostOnly);
 

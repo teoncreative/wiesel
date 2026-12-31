@@ -84,7 +84,9 @@ namespace WieselEngine
         public bool Has(string name) => Internals.CommandContext_Has(native_, name);
     }
 
-    // Rules a command has in a game with others, to be combined with |.
+    // Rules a command has in a game with others, to be combined with |. Commands
+    // of the engine that only the host may set start with ws_, for wiesel
+    // server.
     [Flags]
     public enum CommandFlags
     {
@@ -99,8 +101,8 @@ namespace WieselEngine
 
     public static class ConsoleManager
     {
-        // The switch for commands that are cheats. The host sets it with the
-        // command "cheats". Clients of a server get it from there, a game that
+        // The switch for commands that are cheats, which the host sets with
+        // "ws_cheats". Clients of a server get it from there, a game that
         // connects its players in another way has to pass it on.
         public static bool CheatsEnabled
         {

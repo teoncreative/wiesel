@@ -27,7 +27,8 @@ struct ConsoleLine {
 
 using CommandCallback = std::function<void(const CommandContext&)>;
 
-// Rules a command has in a game with others, to be combined with |.
+// Rules a command has in a game with others, to be combined with |. Commands of
+// the engine that only the host may set start with ws_, for wiesel server.
 enum CommandFlags : uint8_t {
   kCommandNoFlags = 0,
   // Changes the game for everybody, so whoever plays along on somebody
@@ -68,8 +69,8 @@ class DeveloperConsole {
     is_guest_ = std::move(is_guest);
   }
 
-  // The switch for commands with kCommandCheat. The host sets it with the
-  // command "cheats", and clients of a server get it from there.
+  // The switch for commands with kCommandCheat. The host sets it with
+  // "ws_cheats", and clients of a server get it from there.
   void SetCheats(bool enabled) {
     cheats_ = enabled;
     cheats_used_ = cheats_used_ || enabled;
