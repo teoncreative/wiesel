@@ -388,10 +388,9 @@ void Scene::OnEvent(Event& event) {
       ui_event_system_.ProcessKeyUp(*this, key.GetKeyCode(), 0);
       // Never consume releases so held keys get properly released
     }
-    if (event.GetEventType() == KeyTypedEvent::GetStaticType()) {
-      auto& typed = static_cast<KeyTypedEvent&>(event);
-      std::string text(1, static_cast<char>(typed.GetKeyCode()));
-      ui_event_system_.ProcessTextInput(*this, text);
+    if (event.GetEventType() == TextTypedEvent::GetStaticType()) {
+      ui_event_system_.ProcessTextInput(
+          *this, static_cast<TextTypedEvent&>(event).text());
       if (consume) {
         event.handled_ = true;
         return;

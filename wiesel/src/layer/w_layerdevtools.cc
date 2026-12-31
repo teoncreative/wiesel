@@ -149,8 +149,8 @@ void DeveloperToolsLayer::OnEvent(Event& event) {
     }
     return false;
   });
-  dispatcher.Dispatch<KeyTypedEvent>(
-      [this](KeyTypedEvent&) { return ignore_text_; });
+  dispatcher.Dispatch<TextTypedEvent>(
+      [this](TextTypedEvent&) { return ignore_text_; });
   // The game must not play along with what is typed.
   if (console_open_ && (event.IsInCategory(kEventCategoryKeyboard) ||
                         event.IsInCategory(kEventCategoryMouse))) {

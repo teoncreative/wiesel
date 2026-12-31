@@ -21,6 +21,12 @@
 
 namespace wiesel {
 
+#if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_ANDROID)
+static constexpr bool kIsPhone = true;
+#else
+static constexpr bool kIsPhone = false;
+#endif
+
 // SDL counts from one and has the middle button before the right one.
 static MouseCode ToMouseCode(uint8_t sdl_button) {
   switch (sdl_button) {
@@ -208,8 +214,10 @@ SdlAppWindow::SdlAppWindow(const WindowProperties&& properties)
   scale_.x = framebuffer_size_.width / static_cast<float>(window_size_.width);
   scale_.y = framebuffer_size_.height / static_cast<float>(window_size_.height);
 
-  // Enable text input events (SDL3 doesn't enable by default)
-  SDL_StartTextInput(handle_);
+  // Typed text comes only after this, which opens the keyboard of a phone.
+  if (!kIsPhone) {
+    SDL_StartTextInput(handle_);
+  }
   SDL_AddEventWatch(WatchEvents, this);
 }
 
@@ -319,7 +327,7 @@ void SdlAppWindow::HandleEvent(const SDL_Event& e) {
     case SDL_EVENT_TEXT_INPUT: {
       const char* text = e.text.text;
       if (text && text[0]) {
-        KeyTypedEvent event(static_cast<unsigned int>(text[0]));
+        TextTypedEvent event(text);
         GetEventHandler()(event);
       }
       break;
@@ -538,6 +546,17 @@ void SdlAppWindow::GetWindowFramebufferSize(WindowSize& size) {
   int w, h;
   SDL_GetWindowSizeInPixels(handle_, &w, &h);
   size = {w, h};
+}
+
+void SdlAppWindow::ShowKeyboard(bool shown) {
+  if (!kIsPhone) {
+    return;
+  }
+  if (shown) {
+    SDL_StartTextInput(handle_);
+  } else {
+    SDL_StopTextInput(handle_);
+  }
 }
 
 bool SdlAppWindow::HasTouchscreen() const {

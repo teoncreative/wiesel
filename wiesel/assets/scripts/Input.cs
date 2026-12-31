@@ -300,6 +300,16 @@ namespace WieselEngine
             get { return Internals.Input_HasTouchscreen(); }
         }
 
+        /// <summary>
+        /// Opens or closes the keyboard of a phone. What is typed goes to the text
+        /// field with the focus and to OnKeyPressed. The player can close it as
+        /// well. Does nothing on a desktop.
+        /// </summary>
+        public static void ShowKeyboard(bool shown)
+        {
+            Internals.Input_ShowKeyboard(shown);
+        }
+
         // A gamepad gets the first free index from 0 to 15 and keeps it until it
         // is unplugged. Indices may have holes, ConnectedGamepadCount is no limit.
         public static bool IsGamepadConnected(int gamepadIndex)

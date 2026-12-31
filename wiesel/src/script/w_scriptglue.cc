@@ -583,6 +583,12 @@ bool Internals_Input_HasTouchscreen() {
   return window && window->HasTouchscreen();
 }
 
+void Internals_Input_ShowKeyboard(bool shown) {
+  if (const std::shared_ptr<AppWindow> window = Engine::window()) {
+    window->ShowKeyboard(shown);
+  }
+}
+
 void Internals_Screen_GetSafeInsets(float* left, float* top, float* right,
                                     float* bottom) {
   const std::shared_ptr<AppWindow> window = Engine::window();
@@ -5144,6 +5150,7 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_GetTouchCount);
   WIESEL_ADD_INTERNAL_CALL(Input_GetTouch);
   WIESEL_ADD_INTERNAL_CALL(Input_HasTouchscreen);
+  WIESEL_ADD_INTERNAL_CALL(Input_ShowKeyboard);
   WIESEL_ADD_INTERNAL_CALL(Screen_GetSafeInsets);
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadButton);
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadAxis);

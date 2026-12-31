@@ -46,10 +46,16 @@ class KeyReleasedEvent : public KeyEvent {
   EVENT_CLASS_TYPE(KeyReleased)
 };
 
-class KeyTypedEvent : public KeyEvent {
+// What the keyboard writes, in UTF-8. The one of a phone may send whole words.
+class TextTypedEvent : public Event {
  public:
-  KeyTypedEvent(const KeyCode keycode) : KeyEvent(keycode) {}
+  explicit TextTypedEvent(std::string text) : text_(std::move(text)) {}
 
-  EVENT_CLASS_TYPE(KeyTyped)
+  WIESEL_GETTER_FN const std::string& text() const { return text_; }
+
+  EVENT_CLASS_TYPE(TextTyped)
+  EVENT_CLASS_CATEGORY(kEventCategoryKeyboard | kEventCategoryInput)
+ private:
+  std::string text_;
 };
 }  // namespace wiesel

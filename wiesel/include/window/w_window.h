@@ -83,6 +83,10 @@ class AppWindow {
 
   virtual bool HasTouchscreen() const { return false; }
 
+  // Opens or closes the keyboard of a phone. Nothing happens on a desktop,
+  // where typed text always arrives.
+  virtual void ShowKeyboard(bool shown) {}
+
   // What a notch, round corners or a bar of the system cover at the sides.
   Insets GetSafeInsets() const {
     return test_insets_.value_or(FindSafeInsets());

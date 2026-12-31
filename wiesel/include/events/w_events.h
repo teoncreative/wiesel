@@ -27,7 +27,7 @@ enum class EventType {
   WindowRestored,
   KeyPressed,
   KeyReleased,
-  KeyTyped,
+  TextTyped,
   MouseButtonPressed,
   MouseButtonReleased,
   MouseMoved,
