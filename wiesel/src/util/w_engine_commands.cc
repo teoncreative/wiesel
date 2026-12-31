@@ -44,6 +44,16 @@ void RegisterEngineCommands(DeveloperConsole& console) {
         app.SetMaxFPS(fps);
         console.LogInfo("max_fps set to " + std::to_string(fps));
       });
+
+  console.Register(
+      "safe_insets",
+      "Pretend that so many pixels at the sides are covered, as by a notch",
+      Params::Make(Params::Vec4("left top right bottom")),
+      [](const CommandContext& ctx) {
+        const glm::vec4 insets = ctx.Vec4("left top right bottom");
+        Engine::window()->SetTestInsets(
+            Insets{insets.x, insets.y, insets.z, insets.w});
+      });
 }
 
 }  // namespace wiesel

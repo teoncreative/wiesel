@@ -26,6 +26,14 @@ struct WindowSize {
   int32_t height;
 };
 
+// Pixels at each side of something.
+struct Insets {
+  float left = 0.0f;
+  float top = 0.0f;
+  float right = 0.0f;
+  float bottom = 0.0f;
+};
+
 enum CursorMode : uint8_t {
   CursorModeNormal = 0,    // Cursor visible, absolute position
   CursorModeHidden = 1,    // Cursor hidden but constrained, absolute position
@@ -74,6 +82,14 @@ class AppWindow {
   virtual bool IsFullscreen() const { return false; }
 
   virtual bool HasTouchscreen() const { return false; }
+
+  // What a notch, round corners or a bar of the system cover at the sides.
+  Insets GetSafeInsets() const {
+    return test_insets_.value_or(FindSafeInsets());
+  }
+
+  // Pretends to have others, to try a layout for phones on a desktop.
+  void SetTestInsets(std::optional<Insets> insets) { test_insets_ = insets; }
 
   virtual void SetCursorMode(CursorMode mouse_mode);
   WIESEL_GETTER_FN virtual CursorMode GetCursorMode();
@@ -133,9 +149,12 @@ class AppWindow {
  protected:
   friend class Input;
 
+  virtual Insets FindSafeInsets() const { return {}; }
+
   WindowProperties properties_;
   WindowEventFn event_handler_;
   CursorMode cursor_mode_;
   CursorCaptureSource cursor_capture_source_ = CursorCaptureSource::None;
+  std::optional<Insets> test_insets_;
 };
 }  // namespace wiesel

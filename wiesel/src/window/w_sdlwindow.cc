@@ -531,6 +531,17 @@ bool SdlAppWindow::HasTouchscreen() const {
   return found;
 }
 
+Insets SdlAppWindow::FindSafeInsets() const {
+  SDL_Rect safe;
+  if (!SDL_GetWindowSafeArea(handle_, &safe)) {
+    return {};
+  }
+  return {.left = safe.x * scale_.x,
+          .top = safe.y * scale_.y,
+          .right = (window_size_.width - safe.x - safe.w) * scale_.x,
+          .bottom = (window_size_.height - safe.y - safe.h) * scale_.y};
+}
+
 void SdlAppWindow::SetTitle(const std::string& title) {
   AppWindow::SetTitle(title);
   SDL_SetWindowTitle(handle_, title.c_str());

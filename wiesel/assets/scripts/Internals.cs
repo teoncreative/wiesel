@@ -1139,6 +1139,8 @@ namespace WieselEngine
         public static extern bool Input_GetTouch(int index, out int id, out float x, out float y);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern bool Input_HasTouchscreen();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Screen_GetSafeInsets(out float left, out float top, out float right, out float bottom);
 
         // Gamepad
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

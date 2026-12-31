@@ -59,6 +59,9 @@ class SdlAppWindow : public AppWindow {
                        int hotspot_x, int hotspot_y) override;
   void ResetCustomCursor() override;
 
+ protected:
+  Insets FindSafeInsets() const override;
+
  private:
   void HandleEvent(const SDL_Event& event);
   void HandleFinger(const SDL_TouchFingerEvent& finger, TouchPhase phase);
