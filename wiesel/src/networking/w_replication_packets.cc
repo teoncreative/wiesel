@@ -268,6 +268,24 @@ std::shared_ptr<SceneLoadPacket> SceneLoadPacketSerializer::DeserializeTyped(
   return packet;
 }
 
+// GameRulesPacketSerializer
+
+std::shared_ptr<znet::Buffer> GameRulesPacketSerializer::SerializeTyped(
+    std::shared_ptr<GameRulesPacket> packet,
+    std::shared_ptr<znet::Buffer> buffer) {
+  buffer->WriteFloat(packet->rules.time_scale);
+  buffer->WriteInt<uint8_t>(packet->rules.cheats ? 1 : 0);
+  return buffer;
+}
+
+std::shared_ptr<GameRulesPacket> GameRulesPacketSerializer::DeserializeTyped(
+    std::shared_ptr<znet::Buffer> buffer) {
+  GameRules rules;
+  rules.time_scale = std::max(buffer->ReadFloat(), 0.0f);
+  rules.cheats = buffer->ReadInt<uint8_t>() != 0;
+  return std::make_shared<GameRulesPacket>(rules);
+}
+
 // Registration
 
 void RegisterReplicationPackets(NetworkManager& network) {
@@ -285,6 +303,8 @@ void RegisterReplicationPackets(NetworkManager& network) {
                          std::make_unique<SyncVarUpdatePacketSerializer>());
   network.RegisterPacket(kSceneLoadPacket,
                          std::make_unique<SceneLoadPacketSerializer>());
+  network.RegisterPacket(kGameRulesPacket,
+                         std::make_unique<GameRulesPacketSerializer>());
 }
 
 }  // namespace wiesel

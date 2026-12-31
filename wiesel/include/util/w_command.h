@@ -27,11 +27,22 @@ struct ConsoleLine {
 
 using CommandCallback = std::function<void(const CommandContext&)>;
 
+// Rules a command has in a game with others, to be combined with |.
+enum CommandFlags : uint8_t {
+  kCommandNoFlags = 0,
+  // Changes the game for everybody, so whoever plays along on somebody
+  // else's machine cannot run it.
+  kCommandHostOnly = 1,
+  // Only works while cheats are on, which is up to the host.
+  kCommandCheat = 2,
+};
+
 struct CommandEntry {
   std::string name;
   std::string description;
   std::vector<Param> params;
   CommandCallback callback;
+  uint8_t flags = kCommandNoFlags;  // CommandFlags
 };
 
 class DeveloperConsole {
@@ -43,13 +54,34 @@ class DeveloperConsole {
   static DeveloperConsole& Get();
 
   void Register(const std::string& name, const std::string& description,
-                std::vector<Param> params, CommandCallback callback);
+                std::vector<Param> params, CommandCallback callback,
+                uint8_t flags = kCommandNoFlags);
   void Register(const std::string& name, const std::string& description,
                 CommandCallback callback) {
     Register(name, description, {}, std::move(callback));
   }
   void Unregister(const std::string& name);
   void Execute(const std::string& command_line);
+
+  // Tells whether somebody else hosts the game that is played right now.
+  void SetGuestCheck(std::function<bool()> is_guest) {
+    is_guest_ = std::move(is_guest);
+  }
+
+  // The switch for commands with kCommandCheat. The host sets it with the
+  // command "cheats", and clients of a server get it from there.
+  void SetCheats(bool enabled) {
+    cheats_ = enabled;
+    cheats_used_ = cheats_used_ || enabled;
+  }
+  bool cheats() const { return cheats_; }
+  // Whether they were on at any time since the last ResetCheats.
+  bool cheats_used() const { return cheats_used_; }
+  // For the start of a new game.
+  void ResetCheats() {
+    cheats_ = false;
+    cheats_used_ = false;
+  }
 
   // Lookup for autocomplete / help UIs.
   const CommandEntry* Find(const std::string& name) const;
@@ -93,6 +125,9 @@ class DeveloperConsole {
  private:
   std::map<std::string, CommandEntry> commands_;
   std::vector<ConsoleLine> log_;
+  std::function<bool()> is_guest_;
+  bool cheats_ = false;
+  bool cheats_used_ = false;
   std::mutex mutex_;
 };
 

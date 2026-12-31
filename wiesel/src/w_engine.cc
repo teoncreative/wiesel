@@ -28,6 +28,7 @@
 #include "core/w_reflect_init.h"
 #include "cursor/w_cursor.h"
 #include "game/w_game_info.h"
+#include "util/w_command.h"
 #include "input/w_input.h"
 #include "physics/w_mesh_collider_asset.h"
 #include "rendering/w_primitives.h"
@@ -132,6 +133,7 @@ void Engine::InitEngine(const EngineProperties& props) {
   network_manager_ = std::make_unique<NetworkManager>();
   network_manager_->Init();
   matchmaking_manager_ = std::make_unique<MatchmakingManager>();
+  DeveloperConsole::Get().SetGuestCheck(&Engine::IsGuest);
   network_scene_manager_ = std::make_unique<NetworkSceneManager>();
   replication_manager_ = std::make_unique<ReplicationManager>();
   InitializeScriptFieldTypes();
@@ -366,6 +368,15 @@ void Engine::InitGameConfig(const std::string& game_name) {
   game_config_ = std::make_unique<UserConfig>(urkern::GetUserDataDirectory(game_name),
                                               "game_config.json");
   game_config_->Load();
+}
+
+bool Engine::IsGuest() {
+  if (network_manager_ && network_manager_->role() == NetworkRole::kClient) {
+    return true;
+  }
+  const MatchInfo* match =
+      matchmaking_manager_ ? matchmaking_manager_->match() : nullptr;
+  return match != nullptr && match->host != matchmaking_manager_->player();
 }
 
 void Engine::SetGameInfo(std::shared_ptr<GameInfo> info) {

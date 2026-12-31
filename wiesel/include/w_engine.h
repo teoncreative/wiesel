@@ -217,6 +217,10 @@ class Engine {
 
   static void BroadcastEvent(Event& event);
 
+  // Whether somebody else hosts the game that is played right now: a server
+  // this one is connected to, or another player of the match.
+  static bool IsGuest();
+
  private:
 
   static void InitializeVfs();

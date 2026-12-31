@@ -35,21 +35,38 @@ DeveloperConsole::DeveloperConsole() {
            [this](const CommandContext&) {
              LogInfo("Available commands:");
              for (const auto& [name, entry] : commands_) {
-               LogInfo("  " + name + " - " + entry.description);
+               std::string line = "  " + name + " - " + entry.description;
+               if (entry.flags & kCommandHostOnly) {
+                 line += " (host only)";
+               }
+               if (entry.flags & kCommandCheat) {
+                 line += " (cheat)";
+               }
+               LogInfo(line);
              }
            });
 
   Register("clear", "Clear console output",
            [this](const CommandContext&) { Clear(); });
+
+  Register(
+      "cheats", "Allow commands that are cheats",
+      Params::Make(Params::Bool("on", true)),
+      [this](const CommandContext& ctx) {
+        SetCheats(ctx.Bool("on", true));
+        LogInfo(cheats_ ? "Cheats are on" : "Cheats are off");
+      },
+      kCommandHostOnly);
 }
 
 void DeveloperConsole::Register(const std::string& name,
                                 const std::string& description,
                                 std::vector<Param> params,
-                                CommandCallback callback) {
+                                CommandCallback callback,
+                                uint8_t flags) {
   std::lock_guard lock(mutex_);
   commands_[name] = CommandEntry{name, description, std::move(params),
-                                 std::move(callback)};
+                                 std::move(callback), flags};
 }
 
 void DeveloperConsole::Unregister(const std::string& name) {
@@ -85,6 +102,16 @@ void DeveloperConsole::Execute(const std::string& command_line) {
   // otherwise deadlock on std::mutex (non-recursive).
   if (!found) {
     LogError("Unknown command: " + cmd_name);
+    return;
+  }
+
+  if ((entry_copy.flags & kCommandHostOnly) && is_guest_ && is_guest_()) {
+    LogError("Only the host can use '" + cmd_name + "'.");
+    return;
+  }
+  if ((entry_copy.flags & kCommandCheat) && !cheats_) {
+    LogError("'" + cmd_name + "' is a cheat, the host has to run 'cheats' " +
+             "first.");
     return;
   }
 

@@ -32,6 +32,7 @@ enum ReplicationPacketId : znet::PacketId {
   kRpcPacket = 104,
   kSyncVarUpdatePacket = 105,
   kSceneLoadPacket = 106,
+  kGameRulesPacket = 107,
 };
 
 class EntitySpawnPacket : public znet::Packet {
@@ -197,6 +198,33 @@ class SceneLoadPacketSerializer
       std::shared_ptr<znet::Buffer> buffer) override;
 
   std::shared_ptr<SceneLoadPacket> DeserializeTyped(
+      std::shared_ptr<znet::Buffer> buffer) override;
+};
+
+// What the server decides about the game as a whole.
+struct GameRules {
+  float time_scale = 1.0f;
+  bool cheats = false;
+
+  bool operator==(const GameRules&) const = default;
+};
+
+class GameRulesPacket : public znet::Packet {
+ public:
+  explicit GameRulesPacket(const GameRules& rules = {})
+      : Packet(kGameRulesPacket), rules(rules) {}
+
+  GameRules rules;
+};
+
+class GameRulesPacketSerializer
+    : public znet::PacketSerializer<GameRulesPacket> {
+ public:
+  std::shared_ptr<znet::Buffer> SerializeTyped(
+      std::shared_ptr<GameRulesPacket> packet,
+      std::shared_ptr<znet::Buffer> buffer) override;
+
+  std::shared_ptr<GameRulesPacket> DeserializeTyped(
       std::shared_ptr<znet::Buffer> buffer) override;
 };
 

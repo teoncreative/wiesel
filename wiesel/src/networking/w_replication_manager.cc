@@ -17,6 +17,7 @@
 #include "networking/w_network_scene_manager.h"
 #include "scene/w_scene.h"
 #include "scene/w_scene_manager.h"
+#include "util/w_command.h"
 #include "util/w_logger.h"
 #include "w_engine.h"
 #include "znet/buffer.h"
@@ -28,6 +29,11 @@ namespace wiesel {
 
 void ReplicationManager::Update(float delta_time) {
   auto& network = Engine::network();
+  if (has_server_rules_ && network.role() != NetworkRole::kClient) {
+    has_server_rules_ = false;
+    Engine::app().SetTimeScale(1.0f);
+    DeveloperConsole::Get().ResetCheats();
+  }
   if (network.role() == NetworkRole::kNone) {
     return;
   }
@@ -40,12 +46,28 @@ void ReplicationManager::Update(float delta_time) {
   ProcessIncomingCommands();
 
   if (network.is_server()) {
+    ShareGameRules();
     ServerHandleSpawnsAndDestroys();
   }
 
   SendOwnedEntityState(delta_time);
   InterpolateRemoteEntities(delta_time);
   ApplyPredictionCorrections(delta_time);
+}
+
+// Of this machine, as they are now.
+static GameRules CurrentRules() {
+  return {.time_scale = Engine::app().GetTimeScale(),
+          .cheats = DeveloperConsole::Get().cheats()};
+}
+
+void ReplicationManager::ShareGameRules() {
+  const GameRules rules = CurrentRules();
+  if (rules != shared_rules_) {
+    shared_rules_ = rules;
+    Engine::network().Broadcast(std::make_shared<GameRulesPacket>(rules),
+                                kNetworkSendControl);
+  }
 }
 
 void ReplicationManager::ProcessIncomingCommands() {
@@ -95,6 +117,18 @@ void ReplicationManager::ProcessIncomingCommands() {
                                    ? LoadSceneMode::Additive
                                    : LoadSceneMode::Single;
           Engine::scene_manager().LoadSceneAsync(packet->scene, mode);
+        }
+        break;
+      }
+
+      case ReplicationCommand::kGameRules: {
+        // A server does not take it from a client.
+        if (Engine::network().role() == NetworkRole::kClient) {
+          const GameRules& rules =
+              std::static_pointer_cast<GameRulesPacket>(cmd.packet)->rules;
+          has_server_rules_ = true;
+          Engine::app().SetTimeScale(rules.time_scale);
+          DeveloperConsole::Get().SetCheats(rules.cheats);
         }
         break;
       }
@@ -763,12 +797,20 @@ void ReplicationManager::RegisterPacketHandlers() {
               PushCommand({ReplicationCommand::kSceneLoad, packet});
             });
 
+        handler->AddShared<GameRulesPacket>(
+            [this](std::shared_ptr<GameRulesPacket> packet) {
+              PushCommand({ReplicationCommand::kGameRules, packet});
+            });
+
         session->SetHandler(handler);
 
         if (Engine::network().is_server()) {
           uint64_t sid = session->id();
           Engine::app().SubmitToMainThread([this, sid]() {
             Engine::network_scene_manager().SyncToSession(sid);
+            Engine::network().SendTo(
+                sid, std::make_shared<GameRulesPacket>(CurrentRules()),
+                kNetworkSendControl);
             QueueFullSyncForSession(sid);
           });
         }

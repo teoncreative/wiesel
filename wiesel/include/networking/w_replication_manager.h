@@ -20,7 +20,16 @@
 namespace wiesel {
 
 struct ReplicationCommand {
-  enum Type { kSpawn, kDestroy, kState, kOwnership, kRpc, kSyncVar, kSceneLoad };
+  enum Type {
+    kSpawn,
+    kDestroy,
+    kState,
+    kOwnership,
+    kRpc,
+    kSyncVar,
+    kSceneLoad,
+    kGameRules
+  };
   Type type;
   std::shared_ptr<znet::Packet> packet;
 };
@@ -56,7 +65,9 @@ class ReplicationManager {
   // Owning client: walk a predicted entity toward the authoritative pose.
   void ApplyPredictionCorrections(float delta_time);
 
-
+  // Server-only: tell the clients when the time scale or the switch for cheats
+  // changes. Those who come later are told when they join.
+  void ShareGameRules();
 
   // Send all networked entities to a late joiner
   void SendFullStateToSession(uint64_t session_id);
@@ -69,6 +80,10 @@ class ReplicationManager {
       Entity& entity, const NetworkIdentityComponent& net_id);
 
   uint32_t AllocateNetId();
+
+  GameRules shared_rules_;
+  // Client-only: the rules are those of a server, and end with it.
+  bool has_server_rules_ = false;
 
   // Maps net_id -> EntityRef
   std::unordered_map<uint32_t, EntityRef> net_id_to_entity_;

@@ -1121,6 +1121,7 @@ CompileResult ScriptManager::BuildForExport(const std::filesystem::path& dir,
 void ScriptManager::SwapDomain() {
   PROFILE_ZONE_SCOPED_N("ScriptManager::SwapDomain");
   loaded_ = false;
+  UnregisterScriptCommands();
 
   // Unregister old assets
   AssetManager& mgr = Engine::asset_manager();

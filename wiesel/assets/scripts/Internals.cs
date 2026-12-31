@@ -1215,8 +1215,16 @@ namespace WieselEngine
         public static extern void ConsoleManager_RegisterCommand(
             string name, string description,
             string[] paramNames, int[] paramTypes,
-            bool[] paramOptionals, string[] paramDefaults,
+            bool[] paramOptionals, string[] paramDefaults, int flags,
             System.Action<System.IntPtr> callback);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool ConsoleManager_GetCheats();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ConsoleManager_SetCheats(bool enabled);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool ConsoleManager_GetCheatsUsed();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void ConsoleManager_ResetCheats();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void ConsoleManager_UnregisterCommand(string name);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]

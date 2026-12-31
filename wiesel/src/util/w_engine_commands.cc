@@ -28,7 +28,8 @@ void RegisterEngineCommands(DeveloperConsole& console) {
         float scale = ctx.Float("scale");
         app.SetTimeScale(scale);
         console.LogInfo("host_timescale set to " + std::to_string(scale));
-      });
+      },
+      kCommandHostOnly);
 
   console.Register(
       "max_fps", "Set max FPS limit (0 = unlimited)",

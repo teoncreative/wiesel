@@ -13,6 +13,8 @@
 namespace wiesel {
 
 void RegisterScriptGlue();
+// Commands that scripts gave the developer console, before their code goes.
+void UnregisterScriptCommands();
 // The part for Matchmaking.cs. RegisterScriptGlue calls it.
 void RegisterMatchmakingInternalCalls();
 

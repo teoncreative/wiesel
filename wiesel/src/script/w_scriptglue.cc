@@ -3811,6 +3811,16 @@ MonoObject* Internals_SceneManager_MoveEntityToScene(uint64_t scene_ptr,
                                                      new_entity.handle());
 }
 
+// Commands whose callback is in the domain of the scripts.
+static std::set<std::string> script_commands;
+
+void UnregisterScriptCommands() {
+  for (const std::string& name : script_commands) {
+    DeveloperConsole::Get().Unregister(name);
+  }
+  script_commands.clear();
+}
+
 // Console. C# passes each parameter as parallel arrays:
 // (name, type [ParamType enum as int], optional, default_tokens).
 void Internals_ConsoleManager_RegisterCommand(MonoString* name,
@@ -3819,6 +3829,7 @@ void Internals_ConsoleManager_RegisterCommand(MonoString* name,
                                               MonoArray* param_types,
                                               MonoArray* param_optionals,
                                               MonoArray* param_defaults,
+                                              int flags,
                                               MonoObject* callback) {
   char* name_cstr = mono_string_to_utf8(name);
   char* desc_cstr = mono_string_to_utf8(description);
@@ -3847,7 +3858,7 @@ void Internals_ConsoleManager_RegisterCommand(MonoString* name,
 
   uint32_t gc_handle = mono_gchandle_new(callback, true);
 
-  // Todo we need an handle so we can delete this command when the script dies
+  script_commands.insert(name_str);
   DeveloperConsole::Get().Register(
       name_str, desc_str, std::move(params),
       [gc_handle](const CommandContext& ctx) {
@@ -3861,7 +3872,24 @@ void Internals_ConsoleManager_RegisterCommand(MonoString* name,
         MonoMethod* invoke_method =
             mono_get_delegate_invoke(mono_object_get_class(delegate));
         InvokeSafe(invoke_method, delegate, invoke_args, nullptr);
-      });
+      },
+      static_cast<uint8_t>(flags));
+}
+
+bool Internals_ConsoleManager_GetCheats() {
+  return DeveloperConsole::Get().cheats();
+}
+
+void Internals_ConsoleManager_SetCheats(bool enabled) {
+  DeveloperConsole::Get().SetCheats(enabled);
+}
+
+bool Internals_ConsoleManager_GetCheatsUsed() {
+  return DeveloperConsole::Get().cheats_used();
+}
+
+void Internals_ConsoleManager_ResetCheats() {
+  DeveloperConsole::Get().ResetCheats();
 }
 
 // CommandContext bindings. The `ctx` pointer is only valid for the
@@ -5265,6 +5293,10 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Audio_GetMusicVolume);
 
   WIESEL_ADD_INTERNAL_CALL(ConsoleManager_RegisterCommand);
+  WIESEL_ADD_INTERNAL_CALL(ConsoleManager_GetCheats);
+  WIESEL_ADD_INTERNAL_CALL(ConsoleManager_SetCheats);
+  WIESEL_ADD_INTERNAL_CALL(ConsoleManager_GetCheatsUsed);
+  WIESEL_ADD_INTERNAL_CALL(ConsoleManager_ResetCheats);
   WIESEL_ADD_INTERNAL_CALL(ConsoleManager_UnregisterCommand);
   WIESEL_ADD_INTERNAL_CALL(ConsoleManager_Execute);
   WIESEL_ADD_INTERNAL_CALL(CommandContext_Int);

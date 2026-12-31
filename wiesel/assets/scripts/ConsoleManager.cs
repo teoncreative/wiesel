@@ -84,11 +84,48 @@ namespace WieselEngine
         public bool Has(string name) => Internals.CommandContext_Has(native_, name);
     }
 
+    // Rules a command has in a game with others, to be combined with |.
+    [Flags]
+    public enum CommandFlags
+    {
+        None = 0,
+        // Changes the game for everybody, so it is refused on the machine of
+        // somebody who is connected to a server, or in a match that somebody
+        // else hosts.
+        HostOnly = 1,
+        // Refused while cheats are off.
+        Cheat = 2,
+    }
+
     public static class ConsoleManager
     {
+        // The switch for commands that are cheats. The host sets it with the
+        // command "cheats". Clients of a server get it from there, a game that
+        // connects its players in another way has to pass it on.
+        public static bool CheatsEnabled
+        {
+            get { return Internals.ConsoleManager_GetCheats(); }
+            set { Internals.ConsoleManager_SetCheats(value); }
+        }
+
+        // Whether cheats were on at any time since ResetCheats, to leave such
+        // a game out of what counts.
+        public static bool CheatsUsed
+        {
+            get { return Internals.ConsoleManager_GetCheatsUsed(); }
+        }
+
+        // For the start of a new game.
+        public static void ResetCheats()
+        {
+            Internals.ConsoleManager_ResetCheats();
+        }
+
+        // Commands of scripts are gone when the scripts are loaded again.
         public static void Register(string name, string description,
                                     Param[] parameters,
-                                    Action<CommandContext> callback)
+                                    Action<CommandContext> callback,
+                                    CommandFlags flags = CommandFlags.None)
         {
             int count = parameters != null ? parameters.Length : 0;
             var names = new string[count];
@@ -105,13 +142,14 @@ namespace WieselEngine
             // Wrap the native pointer into a typed CommandContext so user
             // code never sees the raw IntPtr.
             Action<IntPtr> wrapped = ptr => callback(new CommandContext(ptr));
-            Internals.ConsoleManager_RegisterCommand(name, description, names, types, optionals, defaults, wrapped);
+            Internals.ConsoleManager_RegisterCommand(name, description, names, types, optionals, defaults, (int)flags, wrapped);
         }
 
         public static void Register(string name, string description,
-                                    Action<CommandContext> callback)
+                                    Action<CommandContext> callback,
+                                    CommandFlags flags = CommandFlags.None)
         {
-            Register(name, description, Array.Empty<Param>(), callback);
+            Register(name, description, Array.Empty<Param>(), callback, flags);
         }
 
         public static void Unregister(string name)

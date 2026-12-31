@@ -1,0 +1,91 @@
+
+//
+//   Copyright 2026 Metehan Gezer
+//
+//    Licensed under the Apache License, Version 2.0 (the "License");
+//    you may not use this file except in compliance with the License.
+//    You may obtain a copy of the License at
+//
+//        http://www.apache.org/licenses/LICENSE-2.0
+//
+
+#include "util/w_command.h"
+
+#include "w_test.h"
+
+using namespace wiesel;
+
+WIESEL_TEST(HostCommandsAreRefusedForGuests) {
+  DeveloperConsole console;
+  int host_runs = 0;
+  int own_runs = 0;
+  console.Register(
+      "speed", "", {}, [&](const CommandContext&) { host_runs++; },
+      kCommandHostOnly);
+  console.Register("max_fps", "", [&](const CommandContext&) { own_runs++; });
+  auto last = [&console] {
+    ConsoleLine line;
+    console.ReadLog([&line](const auto& log) { line = log.back(); });
+    return line;
+  };
+
+  // Alone, before anybody told the console about others.
+  console.Execute("speed");
+  EXPECT_TRUE(host_runs == 1);
+
+  bool guest = true;
+  console.SetGuestCheck([&guest] { return guest; });
+  console.Execute("speed");
+  EXPECT_TRUE(host_runs == 1);
+  EXPECT_TRUE(last().level == ConsoleLogLevel::Error);
+  EXPECT_TRUE(last().text.contains("host"));
+  console.Execute("max_fps");
+  EXPECT_TRUE(own_runs == 1);
+
+  guest = false;
+  console.Execute("speed");
+  EXPECT_TRUE(host_runs == 2);
+}
+
+WIESEL_TEST(CheatsNeedTheSwitchOfTheHost) {
+  DeveloperConsole console;
+  int runs = 0;
+  bool guest = false;
+  console.SetGuestCheck([&guest] { return guest; });
+  console.Register(
+      "fly", "", {}, [&runs](const CommandContext&) { runs++; }, kCommandCheat);
+  console.Execute("fly");
+  EXPECT_TRUE(runs == 0 && !console.cheats_used());
+  console.Execute("cheats");
+  console.Execute("fly");
+  EXPECT_TRUE(runs == 1 && console.cheats());
+
+  // Off again, but it was on.
+  console.Execute("cheats 0");
+  console.Execute("fly");
+  EXPECT_TRUE(runs == 1 && !console.cheats() && console.cheats_used());
+  console.ResetCheats();
+  EXPECT_TRUE(!console.cheats_used());
+
+  // A guest cannot turn them on, but use them while the host has them on.
+  guest = true;
+  console.Execute("cheats");
+  console.Execute("fly");
+  EXPECT_TRUE(runs == 1 && !console.cheats());
+  console.SetCheats(true);
+  console.Execute("fly");
+  EXPECT_TRUE(runs == 2);
+}
+
+WIESEL_TEST(ConsoleForgetsOldLines) {
+  DeveloperConsole console;
+  for (size_t i = 0; i < DeveloperConsole::kMaxLines + 1; i++) {
+    console.LogInfo(std::to_string(i));
+  }
+  console.ReadLog([](const std::vector<ConsoleLine>& log) {
+    EXPECT_TRUE(log.size() <= DeveloperConsole::kMaxLines);
+    EXPECT_TRUE(log.size() > DeveloperConsole::kMaxLines / 2);
+    EXPECT_TRUE(log.back().text ==
+                std::to_string(DeveloperConsole::kMaxLines));
+  });
+}
