@@ -184,7 +184,8 @@ else()
         target_compile_options(wiesel PRIVATE -gline-tables-only)
     endif ()
     target_compile_options(wiesel PRIVATE
-            $<$<CONFIG:Release>:-O2 ${ARCH_OPTION} -DNDEBUG -ffast-math>
+            # Infinity and NaN still count: some values are "never" or broken
+            $<$<CONFIG:Release>:-O2 ${ARCH_OPTION} -DNDEBUG -ffast-math -fno-finite-math-only>
             $<$<CONFIG:Debug>:-g -O0 -DDEBUG>
     )
     if (WIESEL_ENABLE_SANITIZE_ADDRESS)
