@@ -22,11 +22,9 @@ VmaBuffer::~VmaBuffer() {
 }
 
 void VmaBuffer::SetDebugName(const std::string& name) {
-#ifndef NDEBUG
   if (!name.empty() && allocation_) {
     vmaSetAllocationName(allocator_, allocation_, name.c_str());
   }
-#endif
 }
 
 VmaImage::~VmaImage() {
@@ -34,11 +32,9 @@ VmaImage::~VmaImage() {
 }
 
 void VmaImage::SetDebugName(const std::string& name) {
-#ifndef NDEBUG
   if (!name.empty() && allocation_) {
     vmaSetAllocationName(allocator_, allocation_, name.c_str());
   }
-#endif
 }
 
 }  // namespace wiesel

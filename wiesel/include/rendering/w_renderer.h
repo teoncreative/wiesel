@@ -638,6 +638,9 @@ class Renderer {
   // Saves what is on the screen after so many more frames as a PNG file.
   void SaveScreenshot(std::filesystem::path path, uint32_t frames_later = 0);
 
+  // Every allocation on the GPU with its size, use and name, as JSON.
+  std::string DescribeMemory() const;
+
   // Set the scene index used to tag entity IDs during rendering.
   // Must be called before rendering each scene.
   void SetCurrentSceneIndex(uint8_t index) { current_scene_index_ = index; }

@@ -3414,6 +3414,14 @@ void Renderer::SaveScreenshot(std::filesystem::path path,
   screenshot_ = Screenshot{std::move(path), frames_later};
 }
 
+std::string Renderer::DescribeMemory() const {
+  char* text = nullptr;
+  vmaBuildStatsString(vma_allocator_, &text, VK_TRUE);
+  std::string result = text;
+  vmaFreeStatsString(vma_allocator_, text);
+  return result;
+}
+
 void Renderer::RecordScreenshot(VkCommandBuffer cmd) {
   if (!screenshot_ || screenshot_->frames_left > 0) {
     return;

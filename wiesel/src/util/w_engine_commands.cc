@@ -80,6 +80,18 @@ void RegisterEngineCommands(DeveloperConsole& console) {
       });
 
   console.Register(
+      "gpu_memory", "Write what the graphics memory holds to user://",
+      [&console](const CommandContext&) {
+        if (!Engine::renderer()) {
+          console.LogError("There is no graphics memory in use");
+          return;
+        }
+        Engine::vfs()->WriteUserFile("user://gpu_memory.json",
+                                     Engine::renderer()->DescribeMemory());
+        console.LogInfo("Wrote user://gpu_memory.json");
+      });
+
+  console.Register(
       "mobile", "Pretend that the game runs on a phone",
       Params::Make(Params::Bool("on", true)), [](const CommandContext& ctx) {
         Engine::app().SetMobile(ctx.Bool("on", true));
