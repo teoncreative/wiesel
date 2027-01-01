@@ -17,6 +17,7 @@
 
 #include <array>
 #include "asset/w_asset_handle.h"
+#include "rendering/w_sky_light.h"
 #include "rendering/w_texture.h"
 #include "util/w_utils.h"
 #include "w_pch.h"
@@ -40,14 +41,27 @@ inline constexpr const char* kDefaultSkyboxFile =
 // otherwise the one source. Empty, with an error, when a texture is missing.
 std::vector<std::string> FindSkyboxFiles(const SkyboxAssetData& skybox);
 
+// Whether the light of a sky asset is baked and nothing it was made from
+// changed since.
+bool IsSkyLightBaked(const AssetHandle& handle);
+
+// Bakes the light of a sky asset. False when its pictures cannot be read.
+bool BakeSkyLight(const AssetHandle& handle);
+
+// A sky on the GPU, with the light it gives, see SkyLight.
 class Skybox {
  public:
-  Skybox(std::shared_ptr<Texture> texture);
-  ~Skybox();
+  Skybox(const SkyPicture& picture, const SkyLight& light);
 
   std::shared_ptr<Texture> texture_;
+  std::shared_ptr<Texture> diffuse_light_;
+  std::shared_ptr<Texture> mirrored_light_;
   std::shared_ptr<DescriptorSet> descriptors_;
 };
+
+// Null, with an error, when something of it is missing.
+std::shared_ptr<Skybox> LoadSkybox(const AssetHandle& handle);
+std::shared_ptr<Skybox> LoadDefaultSkybox();
 
 }  // namespace wiesel
 

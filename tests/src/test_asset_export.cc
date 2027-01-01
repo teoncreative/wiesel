@@ -14,6 +14,7 @@
 #include "asset/w_texture_loader.h"
 #include "game/w_game_export.h"
 #include "game/w_script_protection.h"
+#include "rendering/w_skybox.h"
 #include "w_import_folder.h"
 #include "w_test.h"
 
@@ -22,14 +23,16 @@ using namespace wiesel;
 namespace {
 
 // An uncompressed .tga of one color, stored as blue, green, red, alpha.
-std::string Picture(uint8_t size, const std::string& bgra) {
+std::string Picture(uint8_t width, const std::string& bgra,
+                    uint8_t height = 0) {
+  height = height == 0 ? width : height;
   std::string file(18, '\0');
   file[2] = 2;
-  file[12] = static_cast<char>(size);
-  file[14] = static_cast<char>(size);
+  file[12] = static_cast<char>(width);
+  file[14] = static_cast<char>(height);
   file[16] = 32;
   file[17] = 8;
-  for (int i = 0; i < size * size; i++) {
+  for (int i = 0; i < width * height; i++) {
     file += bgra;
   }
   return file;
@@ -127,19 +130,24 @@ WIESEL_TEST(ExportedGameHasBakedTexturesWithoutTheirFiles) {
 
 WIESEL_TEST(ExportedSkyKeepsItsPicture) {
   SmallGame game("sky_export");
+  // A strip of six sides.
   game.folder.Write("sky.tga",
-                    Picture(100, std::string("\x20\x80\xf0\xff", 4)));
+                    Picture(120, std::string("\x20\x80\xf0\xff", 4), 20));
   const AssetHandle picture =
       game.folder.Import("sky.tga", AssetType::Texture);
   game.folder.Write("sky.wskybox", R"({"type": "panorama", "source": ")" +
                                        picture.ToString() + "\"}");
-  game.folder.Import("sky.wskybox", AssetType::Skybox);
+  const AssetHandle sky =
+      game.folder.Import("sky.wskybox", AssetType::Skybox);
   // Even when somebody looked at it as a texture before.
   EXPECT_TRUE(LoadTextureImage(picture).has_value());
 
   auto summary = ExportAssets(game.exported);
-  EXPECT_TRUE(summary && summary->bake.baked == 0 && summary->left_out == 0);
+  // What is baked is the light of the sky.
+  EXPECT_TRUE(summary && summary->bake.baked == 1 && summary->left_out == 0);
+  EXPECT_TRUE(ExportAssets(game.exported)->bake.fresh == 1);
   game.Play();
+  EXPECT_TRUE(IsSkyLightBaked(sky));
   EXPECT_TRUE(Engine::vfs()->FileExists("app://sky.tga"));
   EXPECT_TRUE(!BakeCache::Has(picture));
 }

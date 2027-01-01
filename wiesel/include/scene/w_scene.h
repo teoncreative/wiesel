@@ -116,8 +116,8 @@ class Scene {
 
   AssetHandle GetSkyboxAsset() const { return skybox_asset_; }
 
+  // Its own, or the default one, which is loaded when somebody asks.
   std::shared_ptr<Skybox> GetSkybox();
-  void EnsureDefaultSkybox();
 
   // The fog in its air. Volumes of it are components.
   SceneFog& GetFog() { return fog_; }
@@ -286,6 +286,8 @@ class Scene {
   }
 
  private:
+  void EnsureDefaultSkybox();
+
   friend class SceneManager;
   SceneHandle handle_;
   std::string name_;
@@ -306,6 +308,7 @@ class Scene {
   glm::vec2 saved_view_size_{1280.0f, 720.0f};
   std::shared_ptr<Skybox> skybox_;
   std::shared_ptr<Skybox> default_skybox_;
+  bool default_skybox_missing_ = false;  // so nobody looks again
   AssetHandle skybox_asset_;
   SceneFog fog_;
   AssetHandle cursor_set_asset_;

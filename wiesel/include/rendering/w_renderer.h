@@ -326,12 +326,11 @@ class Renderer {
   std::shared_ptr<Texture> CreateTexture(const TextureImage& image, bool srgb,
                                          uint32_t first_level,
                                          const SamplerProps& sampler_props);
-  std::shared_ptr<Texture> CreateCubemapTexture(
-      const std::array<std::string, 6>& paths,
-      const TextureProps& texture_props, const SamplerProps& sampler_props);
-  std::shared_ptr<Texture> CreateCubemapTextureFromSingle(
-      const std::string& virtual_path, const TextureProps& texture_props,
-      const SamplerProps& sampler_props);
+  // `pixels` has the levels from the largest on, each with its six sides in
+  // the order of SkyPicture.
+  std::shared_ptr<Texture> CreateCubemapTexture(std::span<const uint8_t> pixels,
+                                                VkFormat format, uint32_t size,
+                                                uint32_t levels);
   VkSampler CreateTextureSampler(uint32_t mip_levels,
                                  const SamplerProps& props);
 

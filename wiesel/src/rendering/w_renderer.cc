@@ -764,309 +764,78 @@ std::shared_ptr<Texture> Renderer::CreateTexture(
 }
 
 std::shared_ptr<Texture> Renderer::CreateCubemapTexture(
-    const std::array<std::string, 6>& paths, const TextureProps& texture_props,
-    const SamplerProps& sampler_props) {
+    std::span<const uint8_t> pixels, VkFormat format, uint32_t size,
+    uint32_t levels) {
   PROFILE_ZONE_SCOPED();
-  std::shared_ptr<Texture> texture =
-      std::make_shared<Texture>(texture_props.type, "");
-  VkDeviceSize total_size = 0;
-  stbi_uc* all_pixels = nullptr;
+  auto texture = std::make_shared<Texture>(TextureTypeDiffuse, "");
+  texture->width_ = size;
+  texture->height_ = size;
+  texture->channels_ = STBI_rgb_alpha;
+  texture->format_ = format;
+  texture->mip_levels_ = levels;
+  texture->size_ = pixels.size();
 
-  // Load all 6 faces
-  for (size_t i = 0; i < 6; ++i) {
-    const DecodedTextureData face = ReadImageFile(paths[i]);
-    if (!face) {
-      LOG_ERROR("Failed to load cubemap face: {}", paths[i]);
-      delete[] all_pixels;
-      return nullptr;
-    }
-    const int w = face.width;
-    const int h = face.height;
-
-    if (i == 0) {
-      texture->width_ = w;
-      texture->height_ = h;
-      texture->size_ = texture->width_ * texture->height_ * STBI_rgb_alpha;
-      texture->mip_levels_ = 1;
-      total_size = texture->size_ * 6;
-      all_pixels = new stbi_uc[total_size];
-    }
-
-    if (w != static_cast<int>(texture->width_) ||
-        h != static_cast<int>(texture->height_)) {
-      LOG_ERROR("Cubemap face size mismatch: {} (expected {}x{}, got {}x{})",
-                paths[i], texture->width_, texture->height_, w, h);
-      delete[] all_pixels;
-      return nullptr;
-    }
-
-    memcpy(all_pixels + i * texture->size_, face.pixels, texture->size_);
+  uint64_t pixel_count = 0;
+  for (uint32_t level = 0; level < levels; level++) {
+    pixel_count += uint64_t{6} * (size >> level) * (size >> level);
   }
+  const uint64_t pixel_bytes = pixels.size() / pixel_count;
+  std::vector<VkBufferImageCopy> regions;
+  uint64_t offset = 0;
+  for (uint32_t level = 0; level < levels; level++) {
+    const uint32_t level_size = size >> level;
+    VkBufferImageCopy region{};
+    region.bufferOffset = offset;
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.mipLevel = level;
+    region.imageSubresource.layerCount = 6;
+    region.imageExtent = {level_size, level_size, 1};
+    regions.push_back(region);
+    offset += uint64_t{6} * level_size * level_size * pixel_bytes;
+  }
+
   VkBuffer staging_buffer;
   VmaAllocation staging_alloc;
-  CreateBuffer(total_size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+  CreateBuffer(pixels.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                    VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                staging_buffer, staging_alloc);
-
-  void* data;
-  WIESEL_CHECK_VKRESULT(vmaMapMemory(vma_allocator_, staging_alloc, &data));
-  memcpy(data, all_pixels, static_cast<size_t>(total_size));
+  void* mapped;
+  WIESEL_CHECK_VKRESULT(vmaMapMemory(vma_allocator_, staging_alloc, &mapped));
+  memcpy(mapped, pixels.data(), pixels.size());
   vmaUnmapMemory(vma_allocator_, staging_alloc);
 
   VkImage image;
   VmaAllocation image_alloc;
-  CreateImage(texture->width_, texture->height_, texture->mip_levels_,
-              SamplingMode::DISABLED, texture_props.image_format,
+  CreateImage(size, size, levels, SamplingMode::DISABLED, format,
               VK_IMAGE_TILING_OPTIMAL,
-              VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
-                  VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-              VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, image, image_alloc,
-              VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT, 6);
-  texture->image_ = image;
-  texture->vma_image_ =
-      std::make_unique<VmaImage>(vma_allocator_, image, image_alloc, "Image");
-
-  {
-    VkCommandBuffer cmd = BeginSingleTimeCommands();
-    for (uint32_t layer = 0; layer < 6; layer++) {
-      TransitionImageLayout(cmd, texture->image_, texture_props.image_format,
-                            VK_IMAGE_LAYOUT_UNDEFINED,
-                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                            texture->mip_levels_, layer, 1);
-      CopyBufferToImage(cmd, staging_buffer, texture->image_,
-                        static_cast<uint32_t>(texture->width_),
-                        static_cast<uint32_t>(texture->height_),
-                        texture->size_ * layer, layer);
-    }
-    for (uint32_t layer = 0; layer < 6; layer++) {
-      TransitionImageLayout(cmd, texture->image_, texture_props.image_format,
-                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                            texture->mip_levels_, layer, 1);
-    }
-    EndSingleTimeCommands(cmd);
-  }
-
-  vmaDestroyBuffer(vma_allocator_, staging_buffer, staging_alloc);
-  delete[] all_pixels;
-
-  texture->sampler_ =
-      std::make_shared<Sampler>(texture->mip_levels_, sampler_props);
-  texture->image_view_ = CreateImageView(
-      texture->image_, texture_props.image_format, VK_IMAGE_ASPECT_COLOR_BIT,
-      texture->mip_levels_, VK_IMAGE_VIEW_TYPE_CUBE, 0, 6);
-  texture->MarkAllocated();
-  return texture;
-}
-
-std::shared_ptr<Texture> Renderer::CreateCubemapTextureFromSingle(
-    const std::string& virtual_path, const TextureProps& texture_props,
-    const SamplerProps& sampler_props) {
-  PROFILE_ZONE_SCOPED();
-  std::shared_ptr<Texture> texture =
-      std::make_shared<Texture>(texture_props.type, "");
-
-  const DecodedTextureData cubemap = ReadImageFile(virtual_path);
-  if (!cubemap) {
-    LOG_ERROR("Failed to load cubemap image: {}", virtual_path);
-    return nullptr;
-  }
-  const stbi_uc* pixels = cubemap.pixels;
-  const int w = cubemap.width;
-  const int h = cubemap.height;
-  const bool is_horizontal_strip = (w % 6 == 0) && (h > 0) && (h == w / 6);
-  const bool is_vertical_cross =
-      (w % 4 == 0) && (h % 3 == 0) && (w / 4 == h / 3);
-  // Equirectangular: 2:1 aspect ratio (e.g. 2048x1024, 4096x2048)
-  const bool is_equirectangular = (w == h * 2) && !is_horizontal_strip;
-
-  if (!is_horizontal_strip && !is_vertical_cross && !is_equirectangular) {
-    throw std::runtime_error("Unsupported cubemap layout: " + virtual_path);
-  }
-
-  uint32_t faceSize = 0;
-
-  if (is_horizontal_strip) {
-    faceSize = w / 6;
-  } else if (is_vertical_cross) {
-    faceSize = w / 4;
-  } else {
-    faceSize = h;  // equirectangular: full height for better quality
-  }
-
-  texture->width_ = faceSize;
-  texture->height_ = faceSize;
-  texture->size_ = faceSize * faceSize * 4;
-  texture->mip_levels_ = 1;
-
-  VkDeviceSize total_size = texture->size_ * 6;
-
-  std::vector<stbi_uc> cube_pixels(total_size);
-
-  auto copy_face = [&](uint32_t faceIndex, uint32_t gridX, uint32_t gridY) {
-    for (uint32_t row = 0; row < faceSize; row++) {
-      memcpy(
-          cube_pixels.data() + faceIndex * texture->size_ + row * faceSize * 4,
-          pixels + ((gridY * faceSize + row) * w + gridX * faceSize) * 4,
-          faceSize * 4);
-    }
-  };
-
-  if (is_equirectangular) {
-    // Project equirectangular panorama onto 6 cubemap faces
-    // Face order: +X, -X, +Y, -Y, +Z, -Z
-    auto sampleEquirect = [&](float x, float y, float z, stbi_uc* out) {
-      float theta = std::atan2(z, x);
-      float phi = std::asin(std::clamp(y, -1.0f, 1.0f));
-      float u = (theta / (2.0f * PI)) + 0.5f;
-      float v = 0.5f - (phi / PI);
-      // Bilinear interpolation
-      float fx = u * w - 0.5f;
-      float fy = v * h - 0.5f;
-      int x0 = static_cast<int>(std::floor(fx));
-      int y0 = static_cast<int>(std::floor(fy));
-      float sx = fx - x0;
-      float sy = fy - y0;
-      // Wrap X for seamless panorama, clamp Y
-      auto sample = [&](int px, int py) -> const stbi_uc* {
-        px = ((px % w) + w) % w;
-        py = std::clamp(py, 0, h - 1);
-        return pixels + (py * w + px) * 4;
-      };
-      const stbi_uc* p00 = sample(x0, y0);
-      const stbi_uc* p10 = sample(x0 + 1, y0);
-      const stbi_uc* p01 = sample(x0, y0 + 1);
-      const stbi_uc* p11 = sample(x0 + 1, y0 + 1);
-      for (int c = 0; c < 4; c++) {
-        float top = p00[c] * (1.0f - sx) + p10[c] * sx;
-        float bot = p01[c] * (1.0f - sx) + p11[c] * sx;
-        out[c] = static_cast<stbi_uc>(
-            std::clamp(top * (1.0f - sy) + bot * sy, 0.0f, 255.0f));
-      }
-    };
-
-    for (uint32_t face = 0; face < 6; face++) {
-      for (uint32_t py = 0; py < faceSize; py++) {
-        for (uint32_t px = 0; px < faceSize; px++) {
-          // Map pixel to [-1, 1] on the face
-          float s = (2.0f * (px + 0.5f) / faceSize) - 1.0f;
-          float t = (2.0f * (py + 0.5f) / faceSize) - 1.0f;
-          float x = 0, y = 0, z = 0;
-          switch (face) {
-            case 0:
-              x = 1;
-              y = -t;
-              z = -s;
-              break;  // +X
-            case 1:
-              x = -1;
-              y = -t;
-              z = s;
-              break;  // -X
-            case 2:
-              x = s;
-              y = 1;
-              z = t;
-              break;  // +Y
-            case 3:
-              x = s;
-              y = -1;
-              z = -t;
-              break;  // -Y
-            case 4:
-              x = s;
-              y = -t;
-              z = 1;
-              break;  // +Z
-            case 5:
-              x = -s;
-              y = -t;
-              z = -1;
-              break;  // -Z
-            default:
-              break;
-          }
-          float len = std::sqrt(x * x + y * y + z * z);
-          x /= len;
-          y /= len;
-          z /= len;
-
-          uint32_t outIdx =
-              face * faceSize * faceSize * 4 + (py * faceSize + px) * 4;
-          sampleEquirect(x, y, z, cube_pixels.data() + outIdx);
-        }
-      }
-    }
-  } else if (is_horizontal_strip) {
-    for (uint32_t face = 0; face < 6; face++) {
-      copy_face(face, face, 0);
-    }
-  } else {
-    // Vertical cross (4x3 fold layout)
-    // Grid layout:
-    //       +Y        (1,0)
-    // -X +Z +X -Z     (0,1)(1,1)(2,1)(3,1)
-    //       -Y        (1,2)
-
-    copy_face(0, 2, 1);  // +X
-    copy_face(1, 0, 1);  // -X
-    copy_face(2, 1, 0);  // +Y
-    copy_face(3, 1, 2);  // -Y
-    copy_face(4, 1, 1);  // +Z
-    copy_face(5, 3, 1);  // -Z
-  }
-
-
-  // Create staging buffer
-  VkBuffer staging_buffer;
-  VmaAllocation staging_alloc;
-
-  CreateBuffer(total_size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                   VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-               staging_buffer, staging_alloc);
-
-  void* data;
-  WIESEL_CHECK_VKRESULT(vmaMapMemory(vma_allocator_, staging_alloc, &data));
-  memcpy(data, cube_pixels.data(), total_size);
-  vmaUnmapMemory(vma_allocator_, staging_alloc);
-
-  // Create cube image
-  VkImage image;
-  VmaAllocation image_alloc;
-  CreateImage(faceSize, faceSize, texture->mip_levels_, SamplingMode::DISABLED,
-              texture_props.image_format, VK_IMAGE_TILING_OPTIMAL,
               VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
               VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, image, image_alloc,
               VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT, 6);
   texture->image_ = image;
   texture->vma_image_ =
-      std::make_unique<VmaImage>(vma_allocator_, image, image_alloc, "Image");
+      std::make_unique<VmaImage>(vma_allocator_, image, image_alloc, "Cubemap");
 
-  // Transition entire cube
-  TransitionImageLayout(
-      texture->image_, texture_props.image_format, VK_IMAGE_LAYOUT_UNDEFINED,
-      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, texture->mip_levels_, 0, 6);
-
-  // Copy all 6 faces at once
-  CopyBufferToImage(staging_buffer, texture->image_, faceSize, faceSize, 0, 0,
-                    6);
-
-  TransitionImageLayout(texture->image_, texture_props.image_format,
+  VkCommandBuffer cmd = BeginSingleTimeCommands();
+  TransitionImageLayout(cmd, image, format, VK_IMAGE_LAYOUT_UNDEFINED,
+                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, levels, 0, 6);
+  vkCmdCopyBufferToImage(cmd, staging_buffer, image,
+                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                         static_cast<uint32_t>(regions.size()), regions.data());
+  TransitionImageLayout(cmd, image, format,
                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                        texture->mip_levels_, 0, 6);
+                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, levels, 0, 6);
+  EndSingleTimeCommands(cmd);
+  if (tl_batch_active_) {
+    DeferStagingCleanup(staging_buffer, staging_alloc);
+  } else {
+    vmaDestroyBuffer(vma_allocator_, staging_buffer, staging_alloc);
+  }
 
-  vmaDestroyBuffer(vma_allocator_, staging_buffer, staging_alloc);
-
-  texture->sampler_ =
-      std::make_shared<Sampler>(texture->mip_levels_, sampler_props);
-
-  texture->image_view_ = CreateImageView(
-      texture->image_, texture_props.image_format, VK_IMAGE_ASPECT_COLOR_BIT,
-      texture->mip_levels_, VK_IMAGE_VIEW_TYPE_CUBE, 0, 6);
-
+  texture->sampler_ = std::make_shared<Sampler>(levels, SamplerProps{});
+  texture->image_view_ =
+      CreateImageView(image, format, VK_IMAGE_ASPECT_COLOR_BIT, levels,
+                      VK_IMAGE_VIEW_TYPE_CUBE, 0, 6);
   texture->MarkAllocated();
   return texture;
 }

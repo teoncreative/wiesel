@@ -379,7 +379,6 @@ void SceneManager::EnsureDefaultResources() {
   if (!active_scene_) {
     return;
   }
-  active_scene_->EnsureDefaultSkybox();
   auto renderer = Engine::renderer();
   if (!default_pipeline_) {
     CreateDefaultPipeline();

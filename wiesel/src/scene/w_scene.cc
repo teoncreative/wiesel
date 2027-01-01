@@ -99,10 +99,8 @@ Scene::~Scene() {
 }
 
 std::shared_ptr<Skybox> Scene::GetSkybox() {
-  if (skybox_) {
-    return skybox_;
-  }
-  return default_skybox_;
+  EnsureDefaultSkybox();
+  return skybox_ ? skybox_ : default_skybox_;
 }
 
 void Scene::SetCursorSetAsset(AssetHandle handle) {
@@ -132,48 +130,22 @@ void Scene::SetSkyboxAsset(AssetHandle handle) {
     return;
   }
 
-  std::shared_ptr<SkyboxAssetData> data =
-      mgr.LoadAndGet<SkyboxAssetData>(handle);
-  if (!data) {
+  skybox_ = LoadSkybox(handle);
+  if (skybox_) {
+    default_skybox_ = nullptr;
+    LOG_INFO("Loaded skybox asset: {}", meta->name);
+  } else {
     LOG_ERROR("Failed to load skybox asset: {}", meta->name);
-    return;
-  }
-  std::vector<std::string> files = FindSkyboxFiles(*data);
-  if (files.empty()) {
-    return;
-  }
-
-  try {
-    std::shared_ptr<Texture> texture;
-    if (data->type == SkyboxType::Cubemap) {
-      std::array<std::string, 6> faces;
-      std::ranges::copy(files, faces.begin());
-      texture = renderer->CreateCubemapTexture(faces, {}, {});
-    } else {
-      texture = renderer->CreateCubemapTextureFromSingle(files[0], {}, {});
-    }
-    if (texture) {
-      skybox_ = std::make_shared<Skybox>(texture);
-      LOG_INFO("Loaded skybox asset: {}", meta->name);
-    }
-  } catch (const std::exception& e) {
-    LOG_ERROR("Failed to load skybox asset: {}", e.what());
   }
 }
 
 void Scene::EnsureDefaultSkybox() {
-  if (default_skybox_) {
+  if (skybox_ || default_skybox_ || !Engine::renderer() ||
+      default_skybox_missing_) {
     return;
   }
-  auto renderer = Engine::renderer();
-  if (!renderer) {
-    return;
-  }
-  auto tex =
-      renderer->CreateCubemapTextureFromSingle(kDefaultSkyboxFile, {}, {});
-  if (tex) {
-    default_skybox_ = std::make_shared<Skybox>(tex);
-  }
+  default_skybox_ = LoadDefaultSkybox();
+  default_skybox_missing_ = !default_skybox_;
 }
 
 Entity Scene::CreateEntity(const std::string& name) {

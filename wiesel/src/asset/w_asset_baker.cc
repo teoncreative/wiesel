@@ -113,6 +113,19 @@ void BakeTextures(BakeSummary& summary) {
   summary.baked += all.size() - fresh - failed;
 }
 
+void BakeSkies(BakeSummary& summary) {
+  std::vector<AssetHandle> stale =
+      Engine::asset_manager().GetAllOfType(AssetType::Skybox);
+  summary.fresh += std::erase_if(stale, IsSkyLightBaked);
+  for (const AssetHandle& handle : stale) {
+    if (BakeSkyLight(handle)) {
+      summary.baked++;
+    } else {
+      summary.failed++;
+    }
+  }
+}
+
 }  // namespace
 
 std::set<std::string> FindSkyPictures() {
@@ -139,6 +152,7 @@ BakeSummary BakeAllAssets() {
   // Models first: the textures inside them become known by it.
   BakeModels(summary);
   BakeTextures(summary);
+  BakeSkies(summary);
   LOG_INFO("Baked {} assets in {:.1f} s, {} were up to date, {} failed",
            summary.baked, Time::GetTime() - start, summary.fresh,
            summary.failed);

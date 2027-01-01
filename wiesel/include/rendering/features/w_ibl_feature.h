@@ -27,10 +27,7 @@ class IBLFeature : public RenderFeature {
                  RenderContext& ctx) override;
   bool IsEnabled(const RenderContext& ctx) const override;
 
-  bool HasIBLMaps() const { return maps_generated_; }
-
  private:
-  void GenerateIBLMaps(std::shared_ptr<Texture> env_cubemap);
   void GenerateBRDFLUT();
   void Cleanup();
 
@@ -41,23 +38,11 @@ class IBLFeature : public RenderFeature {
   std::shared_ptr<AttachmentTexture> brdf_lut_;
   bool brdf_generated_ = false;
 
-  // Irradiance cubemap
-  std::shared_ptr<AttachmentTexture> irradiance_map_;
-
-  // Prefiltered environment cubemap
-  std::shared_ptr<AttachmentTexture> prefilter_map_;
-
-  // IBL descriptor
+  // IBL descriptor, and the sky whose textures are in it
   std::shared_ptr<DescriptorSet> ibl_descriptor_;
-
-  // Track which skybox we generated for
-  Texture* last_env_texture_ = nullptr;
-  bool maps_generated_ = false;
+  std::shared_ptr<Skybox> skybox_;
 
   static constexpr uint32_t kBRDFLUTSize = 512;
-  static constexpr uint32_t kIrradianceSize = 32;
-  static constexpr uint32_t kPrefilterSize = 128;
-  static constexpr uint32_t kPrefilterMipLevels = 5;
 };
 
 }  // namespace wiesel

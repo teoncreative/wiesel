@@ -15,6 +15,7 @@
 #include "asset/w_asset_manager.h"
 #include "asset/w_model_loader.h"
 #include "asset/w_texture_loader.h"
+#include "rendering/w_skybox.h"
 #include "util/w_vfs.h"
 #include "w_engine.h"
 
@@ -60,6 +61,16 @@ BakedAssets CollectBaked(bool with_engine) {
       if (meta->virtual_source_path.find('#') == std::string::npos) {
         baked.sources.insert(sources->begin(), sources->end());
       }
+    }
+  }
+  // The light of a sky. Its pictures are still needed for the sky itself.
+  for (const AssetHandle& handle : manager.GetAllOfType(AssetType::Skybox)) {
+    const std::optional<fs::path> file = BakeCache::PhysicalPathOf(handle);
+    if (file && IsSkyLightBaked(handle) &&
+        (with_engine || !manager.GetMetadata(handle)
+                             ->virtual_source_path.starts_with(kEngineMount))) {
+      baked.files.push_back({file->filename().string(), *file,
+                             static_cast<uint64_t>(fs::file_size(*file))});
     }
   }
   return baked;
