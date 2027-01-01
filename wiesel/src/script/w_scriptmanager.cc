@@ -906,7 +906,7 @@ void ScriptManager::Init(const ScriptManagerProperties&& props) {
 
   if (enable_debugger_) {
     const char* opt[] = {
-        "--debugger-agent=transport=dt_socket,address=0.0.0.0:50000,server=y,"
+        "--debugger-agent=transport=dt_socket,address=127.0.0.1:50000,server=y,"
         "suspend=n"};
     mono_jit_parse_options(1, reinterpret_cast<char**>(&opt));
     mono_debug_init(MONO_DEBUG_FORMAT_MONO);
