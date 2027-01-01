@@ -12,9 +12,21 @@
 #include "util/w_utils.h"
 
 #include <openssl/sha.h>
+
+#include "util/w_logger.h"
 #include "w_engine.h"
 
 namespace wiesel {
+
+void ReportVulkanError(VkResult result, const char* file, int line) {
+  // Once the GPU is lost, every call of every frame fails.
+  static std::atomic<int> reports = 0;
+  constexpr int kMostReports = 100;
+  if (reports++ < kMostReports) {
+    LOG_ERROR("Vulkan: {} in {}:{}", GetNameFromVulkanResult(result), file,
+              line);
+  }
+}
 
 std::string GetNameFromVulkanResult(VkResult error_code) {
   switch (error_code) {

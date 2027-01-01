@@ -29,6 +29,9 @@ namespace wiesel {
 
 std::string GetNameFromVulkanResult(VkResult error_code);
 
+// Writes a failed call of Vulkan into the log.
+void ReportVulkanError(VkResult result, const char* file, int line);
+
 struct QueueFamilyIndices {
   std::optional<uint32_t> graphics_family;
   std::optional<uint32_t> present_family;
@@ -357,15 +360,13 @@ inline void TrimLeft(std::string& s) {
 
 #define WIESEL_UNIQUE_NAME(base) WIESEL_CONCAT(base, __LINE__)
 
-#define WIESEL_CHECK_VKRESULT_NAMED(f, name)                         \
-  do {                                                               \
-    VkResult name = (f);                                             \
-    if (name != VK_SUCCESS) {                                        \
-      std::cout << "Fatal : VkResult is \""                          \
-                << wiesel::GetNameFromVulkanResult(name) << "\" in " \
-                << __FILE__ << " at line " << __LINE__ << "\n";      \
-      assert(name == VK_SUCCESS);                                    \
-    }                                                                \
+#define WIESEL_CHECK_VKRESULT_NAMED(f, name)                  \
+  do {                                                        \
+    VkResult name = (f);                                      \
+    if (name != VK_SUCCESS) {                                 \
+      wiesel::ReportVulkanError(name, __FILE__, __LINE__);    \
+      assert(name == VK_SUCCESS);                             \
+    }                                                         \
   } while (0)
 
 #define WIESEL_CHECK_VKRESULT(f) \

@@ -810,6 +810,8 @@ class Renderer {
 
  private:
   void CreateVulkanInstance();
+  // Ends the program, with the reason in the log and on the screen of a phone.
+  [[noreturn]] void FailToPresent(const char* what, VkResult result);
   void LoadInstanceExtensions();
   void CreateSurface();
   void PickPhysicalDevice();

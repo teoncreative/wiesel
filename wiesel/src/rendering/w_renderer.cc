@@ -25,6 +25,7 @@
 #include "rendering/w_transient_resource_pool.h"
 #include "rendering/w_ui_document_renderer.h"
 #include "rendering/w_texture_image.h"
+#include "util/w_platform.h"
 #include "util/w_spirv.h"
 #include "w_engine.h"
 
@@ -49,6 +50,8 @@
 #include "animation/w_animation.h"
 #include "asset/w_asset_manager.h"
 #include "events/w_engineevents.h"
+
+#include <SDL3/SDL_messagebox.h>
 
 #include "ui/w_rmlui_renderer.h"
 
@@ -3048,6 +3051,18 @@ uint64_t Renderer::GetDeviceMemorySize() const {
   return largest;
 }
 
+void Renderer::FailToPresent(const char* what, VkResult result) {
+  const std::string reason = std::format("failed to {} swap chain image: {}",
+                                         what, GetNameFromVulkanResult(result));
+  LOG_ERROR("{}", reason);
+#ifdef WIESEL_PHONE
+  // Nobody sees an output there.
+  SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "The graphics stopped",
+                           reason.c_str(), nullptr);
+#endif
+  throw std::runtime_error(reason);
+}
+
 bool Renderer::BeginPresent() {
   PROFILE_ZONE_SCOPED();
   VkResult result;
@@ -3090,7 +3105,7 @@ bool Renderer::BeginPresent() {
     current_frame_ = (current_frame_ + 1) % kMaxFramesInFlight;
     return false;
   } else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
-    throw std::runtime_error("failed to acquire swap chain image!");
+    FailToPresent("acquire", result);
   }
 
   /*TransitionImageLayout(GeometryColorResolveImage->m_Images[0],
@@ -3350,7 +3365,7 @@ void Renderer::EndPresent() {
   if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
     RecreateSwapChain();
   } else if (result != VK_SUCCESS) {
-    throw std::runtime_error("failed to present swap chain image!");
+    FailToPresent("present", result);
   }
 
   deletion_queue_.Flush();
