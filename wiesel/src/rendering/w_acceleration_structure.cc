@@ -71,9 +71,7 @@ VkAccelerationStructureGeometryKHR TriangleGeometry(const Mesh& mesh,
   triangles.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
   triangles.vertexData.deviceAddress = vertices;
   triangles.vertexStride = stride;
-  triangles.maxVertex = mesh.vertices.size() > 0
-                            ? static_cast<uint32_t>(mesh.vertices.size() - 1)
-                            : 0;
+  triangles.maxVertex = mesh.VertexCount() > 0 ? mesh.VertexCount() - 1 : 0;
   triangles.indexType = VK_INDEX_TYPE_UINT32;
   triangles.indexData.deviceAddress = mesh.index_buffer->device_address_;
   return geometry;
@@ -92,7 +90,7 @@ VkAccelerationStructureBuildGeometryInfoKHR BlasBuildInfo(
 }
 
 uint32_t TriangleCount(const Mesh& mesh) {
-  return static_cast<uint32_t>(mesh.indices.size()) / 3;
+  return mesh.IndexCount() / 3;
 }
 
 VkAccelerationStructureInstanceKHR MakeInstance(const glm::mat4& world,
@@ -359,14 +357,14 @@ AccelerationStructureManager::GetSkinnedBlas(
 
 bool AccelerationStructureManager::CreateSkinnedBlas(
     const std::shared_ptr<Mesh>& mesh, SkinnedBlas& out) {
-  if (!mesh->vertex_buffer || !mesh->index_buffer || mesh->vertices.empty() ||
-      mesh->indices.empty()) {
+  if (!mesh->vertex_buffer || !mesh->index_buffer ||
+      mesh->VertexCount() == 0 || mesh->IndexCount() == 0) {
     return false;
   }
   VkDevice device = renderer_->GetLogicalDevice();
 
   renderer_->CreateBuffer(
-      mesh->vertices.size() * kSkinnedPositionStride,
+      VkDeviceSize{mesh->VertexCount()} * kSkinnedPositionStride,
       VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
           VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
           VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR,
@@ -454,7 +452,7 @@ void AccelerationStructureManager::PoseSkinnedMeshes(
     SkinPushConstant push{};
     push.vertices = mesh.vertex_buffer->device_address_;
     push.positions = pose.blas->positions_address;
-    push.vertex_count = static_cast<uint32_t>(mesh.vertices.size());
+    push.vertex_count = mesh.VertexCount();
     push.stride_words = sizeof(Vertex3D) / 4;
     push.position_word = offsetof(Vertex3D, ppos) / 4;
     push.bone_indices_word = offsetof(Vertex3D, bone_indices) / 4;

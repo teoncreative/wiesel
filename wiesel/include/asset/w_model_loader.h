@@ -24,9 +24,15 @@ struct aiScene;
 namespace wiesel {
 
 struct AssetMetadata;
+struct Model;
 
 // Load a model asset (Assimp import, mesh GPU upload, child texture loading).
 bool LoadModelAsset(AssetHandle handle);
+
+// A model with the vertices and indices of its meshes, for colliders and the
+// like. A loaded one gives them up when the GPU has them, so this may read the
+// file again. Null when there is no such model.
+std::shared_ptr<const Model> LoadModelGeometry(const AssetHandle& handle);
 
 // What the baked form of a model depends on besides its files. Nothing for one
 // that is not to be baked.

@@ -188,21 +188,8 @@ void SkeletalAnimRuntime::BuildRestPose(const Model& model) {
   ToModelSpace(model.node_hierarchy, rest, node_transforms);
   SkinPose(model, node_transforms, bone_matrices);
 
-  // A vertex stays as far from its bones as it is, however they move.
-  bone_reach.assign(bone_matrices.size(), -1.0f);
-  for (const auto& mesh : model.meshes) {
-    for (const auto& v : mesh->vertices) {
-      for (int w = 0; w < WIESEL_MAX_BONE_INFLUENCE; w++) {
-        int bone = v.bone_indices[w];
-        if (bone >= 0 && static_cast<size_t>(bone) < bone_reach.size() &&
-            v.bone_weights[w] > 0.0f) {
-          glm::vec3 inside(model.skeleton.bones[bone].inverse_bind_matrix *
-                           glm::vec4(v.ppos, 1.0f));
-          bone_reach[bone] = std::max(bone_reach[bone], glm::length(inside));
-        }
-      }
-    }
-  }
+  bone_reach =
+      model.bone_reach.empty() ? model.FindBoneReach() : model.bone_reach;
   FinishPose(model, nullptr, glm::mat4(1.0f));
 }
 

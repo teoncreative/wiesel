@@ -687,6 +687,13 @@ bool LoadModelAsset(AssetHandle handle) {
     vertices += mesh->vertices.size();
   }
   upload.Submit();
+  model->bone_reach = model->FindBoneReach();
+  // Only what LoadModelGeometry can read again.
+  if (key && BakeCache::FreshSources(handle, *key)) {
+    for (const std::shared_ptr<Mesh>& mesh : model->meshes) {
+      mesh->ReleaseGeometry();
+    }
+  }
   meta->load_progress.store(0.95f);
   LOG_INFO(
       "{} {} in {:.0f} ms: {} meshes, {} vertices, {} bones, {} clips",
@@ -706,6 +713,30 @@ bool LoadModelAsset(AssetHandle handle) {
     mgr.Store(handle, model);
   });
   return true;
+}
+
+std::shared_ptr<const Model> LoadModelGeometry(const AssetHandle& handle) {
+  AssetManager& manager = Engine::asset_manager();
+  std::shared_ptr<Model> loaded = manager.Get<Model>(handle);
+  if (!loaded) {
+    manager.LoadSync(handle);
+    loaded = manager.Get<Model>(handle);
+  }
+  if (!loaded || std::ranges::all_of(loaded->meshes, [](const auto& mesh) {
+        return mesh->VertexCount() == mesh->vertices.size();
+      })) {
+    return loaded;
+  }
+  const AssetMetadata* meta = manager.GetMetadata(handle);
+  const std::optional<BakeKey> key =
+      meta ? ModelBakeKey(*meta) : std::nullopt;
+  const std::optional<std::vector<uint8_t>> data =
+      key ? BakeCache::Load(handle, *key) : std::nullopt;
+  std::shared_ptr<Model> model = data ? ParseModel(*data) : nullptr;
+  if (!model) {
+    LOG_ERROR("The geometry of {} cannot be read again", loaded->model_path);
+  }
+  return model;
 }
 
 static void PreDecodeTextures(Model& model, const aiScene& scene) {

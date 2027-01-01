@@ -15,6 +15,7 @@
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 
 #include "asset/w_asset_manager.h"
+#include "asset/w_model_loader.h"
 #include "rendering/w_mesh.h"
 #include "w_engine.h"
 
@@ -28,11 +29,7 @@ std::shared_ptr<MeshColliderAssetData> BakeMeshColliderFromModel(
     return nullptr;
   }
 
-  auto model = Engine::asset_manager().Get<Model>(model_handle);
-  if (!model) {
-    Engine::asset_manager().LoadSync(model_handle);
-    model = Engine::asset_manager().Get<Model>(model_handle);
-  }
+  const std::shared_ptr<const Model> model = LoadModelGeometry(model_handle);
   if (!model) {
     LOG_ERROR("BakeMeshCollider: failed to load model {}",
               model_handle.ToString());

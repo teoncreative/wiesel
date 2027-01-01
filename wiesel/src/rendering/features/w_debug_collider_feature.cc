@@ -15,6 +15,7 @@
 #include <vk_mem_alloc.h>
 
 #include "asset/w_asset_manager.h"
+#include "asset/w_model_loader.h"
 #include "audio/w_audio.h"
 #include "physics/w_collider.h"
 #include "physics/w_rigidbody.h"
@@ -517,8 +518,8 @@ void DebugColliderFeature::AddPasses(RenderGraph& graph,
       if (!mr.model_handle.IsValid()) {
         return;
       }
-      const std::shared_ptr<Model>& model_data =
-          Engine::asset_manager().GetOrStartLoad<Model>(mr.model_handle);
+      const std::shared_ptr<const Model> model_data =
+          LoadModelGeometry(mr.model_handle);
       if (!model_data) {
         return;
       }

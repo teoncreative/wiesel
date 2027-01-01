@@ -3940,8 +3940,7 @@ void Renderer::UpdateDrawStats(const Mesh& mesh, uint32_t instance_count,
   }
   stats_.total_instances += instance_count;
   stats_.meshes += instance_count;
-  stats_.vertices +=
-      static_cast<uint32_t>(mesh.vertices.size()) * instance_count;
+  stats_.vertices += mesh.VertexCount() * instance_count;
   stats_.triangles += mesh.GetLod(lod).index_count / 3 * instance_count;
 }
 
@@ -3962,8 +3961,7 @@ void Renderer::DrawMeshSimple(VkCommandBuffer cmd, std::shared_ptr<Mesh> mesh,
   // current pipeline layout.
   auto bone = bone_descriptor ? bone_descriptor : identity_bone_descriptor_;
   bound_pipeline_->BindDescriptorSets(cmd, {bone});
-  uint32_t index_count = static_cast<uint32_t>(mesh->indices.size());
-  vkCmdDrawIndexed(cmd, index_count, 1, 0, 0, 0);
+  vkCmdDrawIndexed(cmd, mesh->IndexCount(), 1, 0, 0, 0);
 }
 
 void Renderer::DrawMeshCmd(VkCommandBuffer cmd, std::shared_ptr<Mesh> mesh,

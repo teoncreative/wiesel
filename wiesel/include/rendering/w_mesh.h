@@ -40,13 +40,23 @@ struct Mesh {
   void Deallocate();
   void ComputeBounds();
 
-  // The triangles to draw for a level, see SelectLod.
-  MeshLod GetLod(uint32_t level) const {
-    return level == 0
-               ? MeshLod{0, static_cast<uint32_t>(indices.size()), 0.0f}
-               : lods[level - 1];
+  // Gives up the vertices and indices here once the GPU has them, which halves
+  // the memory of a mesh. LoadModelGeometry reads them again.
+  void ReleaseGeometry();
+
+  uint32_t VertexCount() const {
+    return released_ ? vertex_count_ : static_cast<uint32_t>(vertices.size());
+  }
+  uint32_t IndexCount() const {
+    return released_ ? index_count_ : static_cast<uint32_t>(indices.size());
   }
 
+  // The triangles to draw for a level, see SelectLod.
+  MeshLod GetLod(uint32_t level) const {
+    return level == 0 ? MeshLod{0, IndexCount(), 0.0f} : lods[level - 1];
+  }
+
+  // Empty after ReleaseGeometry.
   std::vector<Vertex3D> vertices;
   std::vector<Index> indices;
   // The simplified versions, from fine to coarse, and their indices, which
@@ -65,6 +75,11 @@ struct Mesh {
   std::shared_ptr<IndexBuffer> index_buffer;
 
   bool allocated_;
+
+ private:
+  bool released_ = false;
+  uint32_t vertex_count_ = 0;
+  uint32_t index_count_ = 0;
 };
 
 // A texture the file of a model asks for.
@@ -93,6 +108,8 @@ struct Model {
   Skeleton skeleton;
   NodeHierarchy node_hierarchy;
   std::vector<AnimationClip> animation_clips;
+  // How far from each bone its vertices are, -1 for one without any.
+  std::vector<float> bone_reach;
   bool has_skeleton = false;
   bool has_animations = false;
 
@@ -140,7 +157,10 @@ struct Model {
     }
   }
 
-  // Extract collision geometry with per-mesh node transforms applied.
+  std::vector<float> FindBoneReach() const;
+
+  // Extract collision geometry with per-mesh node transforms applied. Needs a
+  // model with its geometry, see LoadModelGeometry.
   // Outputs positions and triangle indices suitable for physics or debug wireframe.
   void GetCollisionGeometry(std::vector<glm::vec3>& out_vertices,
                             std::vector<Index>& out_indices) const {
