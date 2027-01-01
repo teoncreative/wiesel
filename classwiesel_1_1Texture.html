@@ -100,6 +100,7 @@ $(function(){initNavTree('classwiesel_1_1Texture.html','','classwiesel_1_1Textur
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a687a65663a3a3785c85b20e97079e7d1" id="r_a687a65663a3a3785c85b20e97079e7d1"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a687a65663a3a3785c85b20e97079e7d1">Texture</a> (<a class="el" href="namespacewiesel.html#ab2ce07567b986bed8a15b6bc5ecfccbe">TextureType</a> texture_type, const std::string &amp;path)</td></tr>
 <tr class="memitem:a600efdf576384a0acf91cffb35944bf6" id="r_a600efdf576384a0acf91cffb35944bf6"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a600efdf576384a0acf91cffb35944bf6">~Texture</a> ()</td></tr>
+<tr class="memitem:aba5d8c67201737d4b2a55dca481efae8" id="r_aba5d8c67201737d4b2a55dca481efae8"><td class="memItemLeft" align="right" valign="top">glm::uvec2&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aba5d8c67201737d4b2a55dca481efae8">PictureSize</a> () const</td></tr>
 <tr class="memitem:ab0290e603d520868ffdc9f43ea258c86" id="r_ab0290e603d520868ffdc9f43ea258c86"><td class="memItemLeft" align="right" valign="top">glm::vec4&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab0290e603d520868ffdc9f43ea258c86">GetSliceBorder</a> () const</td></tr>
 <tr class="memitem:a40a3094d4ba3a98c91e87311d7c573da" id="r_a40a3094d4ba3a98c91e87311d7c573da"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a40a3094d4ba3a98c91e87311d7c573da">MarkAllocated</a> ()</td></tr>
 <tr class="memitem:a80a5dad7f84836c57500c78cbec6d195" id="r_a80a5dad7f84836c57500c78cbec6d195"><td class="memItemLeft" align="right" valign="top">VkDescriptorSet&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a80a5dad7f84836c57500c78cbec6d195">GetImGuiDescriptor</a> ()</td></tr>
@@ -120,6 +121,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ae8edfad907a00c7fafa123b0f1165d4a" id="r_ae8edfad907a00c7fafa123b0f1165d4a"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae8edfad907a00c7fafa123b0f1165d4a">mip_levels_</a></td></tr>
 <tr class="memitem:afdf63c160e944e9418b1d145797ddfb3" id="r_afdf63c160e944e9418b1d145797ddfb3"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afdf63c160e944e9418b1d145797ddfb3">width_</a></td></tr>
 <tr class="memitem:ae4f95f664481b63f5a97ee5769d33c62" id="r_ae4f95f664481b63f5a97ee5769d33c62"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae4f95f664481b63f5a97ee5769d33c62">height_</a></td></tr>
+<tr class="memitem:ae1153153eabca378fc098a78c2a0d1d0" id="r_ae1153153eabca378fc098a78c2a0d1d0"><td class="memItemLeft" align="right" valign="top">glm::uvec2&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae1153153eabca378fc098a78c2a0d1d0">picture_size_</a> {0}</td></tr>
 <tr class="memitem:a89e5078de5037d7f2a4b904884193700" id="r_a89e5078de5037d7f2a4b904884193700"><td class="memItemLeft" align="right" valign="top">int32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a89e5078de5037d7f2a4b904884193700">channels_</a></td></tr>
 <tr class="memitem:a9d0d807f4c6525c9eb4dcf764d1b691f" id="r_a9d0d807f4c6525c9eb4dcf764d1b691f"><td class="memItemLeft" align="right" valign="top">VkDeviceSize&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9d0d807f4c6525c9eb4dcf764d1b691f">size_</a></td></tr>
 <tr class="memitem:a25b9f27fb398b8bc828bd79e1c7f359a" id="r_a25b9f27fb398b8bc828bd79e1c7f359a"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a25b9f27fb398b8bc828bd79e1c7f359a">is_allocated_</a></td></tr>
@@ -263,6 +265,23 @@ Public Attributes</h2></td></tr>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aba5d8c67201737d4b2a55dca481efae8" name="aba5d8c67201737d4b2a55dca481efae8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aba5d8c67201737d4b2a55dca481efae8">&#9670;&#160;</a></span>PictureSize()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">glm::uvec2 wiesel::Texture::PictureSize </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -418,6 +437,20 @@ Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::string wiesel::Texture::path_</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae1153153eabca378fc098a78c2a0d1d0" name="ae1153153eabca378fc098a78c2a0d1d0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae1153153eabca378fc098a78c2a0d1d0">&#9670;&#160;</a></span>picture_size_</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">glm::uvec2 wiesel::Texture::picture_size_ {0}</td>
         </tr>
       </table>
 </div><div class="memdoc">

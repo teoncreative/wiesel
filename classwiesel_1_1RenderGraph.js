@@ -10,7 +10,6 @@ var classwiesel_1_1RenderGraph =
     [ "Execute", "classwiesel_1_1RenderGraph.html#a6489bd92f1fa2a63b3f4fc377231d47e", null ],
     [ "GetPass", "classwiesel_1_1RenderGraph.html#a7aa534255a26222480b7e0e2497f9e75", null ],
     [ "GetPass", "classwiesel_1_1RenderGraph.html#a29d4329030e9cd48d28dc72c8d370a1e", null ],
-    [ "GetPassTimings", "classwiesel_1_1RenderGraph.html#a3e1cdc5f139643bf2812a13fb76c4791", null ],
     [ "GetTexture", "classwiesel_1_1RenderGraph.html#a865acb8963f687e219cae80189056b96", null ],
     [ "ImportColor", "classwiesel_1_1RenderGraph.html#af17adfa48d0c370a1020903da7ce167b", null ],
     [ "ImportTexture", "classwiesel_1_1RenderGraph.html#a4b085a65d08b1010ad793271de990a52", null ],

@@ -1,5 +1,6 @@
 var Input_8cs =
 [
+    [ "WieselEngine.Touch", "structWieselEngine_1_1Touch.html", "structWieselEngine_1_1Touch" ],
     [ "WieselEngine.Input", "classWieselEngine_1_1Input.html", null ],
     [ "WieselEngine.CursorMode", "namespaceWieselEngine.html#afcb39fbae314e1f32b0aa5b8b6675e55", [
       [ "WieselEngine.CursorMode.Normal", "namespaceWieselEngine.html#afcb39fbae314e1f32b0aa5b8b6675e55a960b44c579bc2f6818d2daaf9e4c16f0", null ],

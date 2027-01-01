@@ -17,6 +17,7 @@ var classwiesel_1_1InputManager =
     [ "GetMouseX", "classwiesel_1_1InputManager.html#a9f843f4598b3cb5798f646d8f603bcbf", null ],
     [ "GetMouseY", "classwiesel_1_1InputManager.html#ab4900e4e1cd6a80b71cc90db65200cff", null ],
     [ "GetPlayerSlot", "classwiesel_1_1InputManager.html#a6dbd595e989b04c0f74f0daa6bba4f6b", null ],
+    [ "HasPointer", "classwiesel_1_1InputManager.html#a7136cd2b146ca3578a91e2037db6902d", null ],
     [ "IsEnabled", "classwiesel_1_1InputManager.html#a3f1f6e438824e933547adeb58d9522ce", null ],
     [ "IsGamepadButtonPressed", "classwiesel_1_1InputManager.html#a393b92cbff15ce536a77beeca139a3df", null ],
     [ "IsKeyPressed", "classwiesel_1_1InputManager.html#affe59ba35f920fd1a3613a9dfd1ca879", null ],
@@ -25,7 +26,11 @@ var classwiesel_1_1InputManager =
     [ "IsMouseButtonUp", "classwiesel_1_1InputManager.html#a216d8d75b4ab3f00b1a8f750eb7313bc", null ],
     [ "LoadFromSettings", "classwiesel_1_1InputManager.html#a5b0d293a5d0a947420b595f68debb7ff", null ],
     [ "OnEvent", "classwiesel_1_1InputManager.html#a6eb9aaeb1348b2d6d7bf91a426aab0d1", null ],
+    [ "SetCaptured", "classwiesel_1_1InputManager.html#ab9830c2c7bbd8ec21d295183248e9e16", null ],
     [ "SetEnabled", "classwiesel_1_1InputManager.html#a96292583339b882b661ce724940370ca", null ],
+    [ "touches", "classwiesel_1_1InputManager.html#a0f1db0a2cffec9c3e28ca4313366e0e5", null ],
+    [ "Track", "classwiesel_1_1InputManager.html#a8c6b8de24931007808b731baf33dd591", null ],
     [ "UnassignPlayer", "classwiesel_1_1InputManager.html#a194e253fcbba353791a2fc3d95694cd0", null ],
-    [ "Update", "classwiesel_1_1InputManager.html#af266b33d2320d46ca1e938d18bd60749", null ]
+    [ "Update", "classwiesel_1_1InputManager.html#af266b33d2320d46ca1e938d18bd60749", null ],
+    [ "WasMouseButtonPressedAgain", "classwiesel_1_1InputManager.html#ae3cfff5b1672d1c219566b8b24a2babd", null ]
 ];

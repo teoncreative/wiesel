@@ -104,6 +104,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:aef5f407c3a527e513c8ba73bf26646b1" id="r_aef5f407c3a527e513c8ba73bf26646b1"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aef5f407c3a527e513c8ba73bf26646b1">Destroy</a> ()</td></tr>
 <tr class="memitem:a07f1c1fea123b1dbecc4645d136b2f62" id="r_a07f1c1fea123b1dbecc4645d136b2f62"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a07f1c1fea123b1dbecc4645d136b2f62">Reload</a> ()</td></tr>
 <tr class="memitem:afe4eb9e036fa29392adf58a2682d3495" id="r_afe4eb9e036fa29392adf58a2682d3495"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afe4eb9e036fa29392adf58a2682d3495">ReloadAsync</a> (bool force_recompile_core=false)</td></tr>
+<tr class="memitem:aa738ff8192cf894eca0151c9ef82ce9d" id="r_aa738ff8192cf894eca0151c9ef82ce9d"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structwiesel_1_1GameSource.html">GameSource</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa738ff8192cf894eca0151c9ef82ce9d">game_source</a> () const</td></tr>
+<tr class="memitem:aded56515b15e61de9610d40354e1c4d5" id="r_aded56515b15e61de9610d40354e1c4d5"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aded56515b15e61de9610d40354e1c4d5">CountGarbageCollections</a> () const</td></tr>
 <tr class="memitem:ade1e9a59cd0c593761ee57c3d4b594c7" id="r_ade1e9a59cd0c593761ee57c3d4b594c7"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ade1e9a59cd0c593761ee57c3d4b594c7">IsCompiling</a> () const</td></tr>
 <tr class="memitem:a62c5fe8c1f491a510a4bb836b6a8dc57" id="r_a62c5fe8c1f491a510a4bb836b6a8dc57"><td class="memItemLeft" align="right" valign="top">const CompileResult &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a62c5fe8c1f491a510a4bb836b6a8dc57">last_compile_result</a> () const</td></tr>
 <tr class="memitem:a3bd1cb823303983b8957ea1d297202d6" id="r_a3bd1cb823303983b8957ea1d297202d6"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3bd1cb823303983b8957ea1d297202d6">loaded</a> () const</td></tr>
@@ -128,6 +130,11 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ab784944da4ca86cfc023ddfce1f0cdc6" id="r_ab784944da4ca86cfc023ddfce1f0cdc6"><td class="memItemLeft" align="right" valign="top">std::unique_ptr&lt; <a class="el" href="classwiesel_1_1ScriptInstance.html">ScriptInstance</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab784944da4ca86cfc023ddfce1f0cdc6">CreateScriptInstance</a> (<a class="el" href="classwiesel_1_1MonoBehavior.html">MonoBehavior</a> *behavior)</td></tr>
 <tr class="memitem:a87d5981c2462c12eeb6b05252bb95d5a" id="r_a87d5981c2462c12eeb6b05252bb95d5a"><td class="memTemplParams" colspan="2">template&lt;class T&gt; </td></tr>
 <tr class="memitem:a87d5981c2462c12eeb6b05252bb95d5a template"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a87d5981c2462c12eeb6b05252bb95d5a">RegisterComponent</a> (std::string name, MonoClass *ScriptManager::*wrapper_class)</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
+Static Public Member Functions</h2></td></tr>
+<tr class="memitem:a37b210a86b876a14be68de6d0ef5acbf" id="r_a37b210a86b876a14be68de6d0ef5acbf"><td class="memItemLeft" align="right" valign="top">static CompileResult&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a37b210a86b876a14be68de6d0ef5acbf">BuildForExport</a> (const std::filesystem::path &amp;dir, bool with_core)</td></tr>
+<tr class="memitem:a294a97111cb3560ccb081ea090a52b3c" id="r_a294a97111cb3560ccb081ea090a52b3c"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="structwiesel_1_1GameSource.html">GameSource</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a294a97111cb3560ccb081ea090a52b3c">FindGameSource</a> (std::span&lt; const std::string &gt; compatibility)</td></tr>
 </table>
 <a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a4aa4c0371f8eb0a2f9c0d197f3ddbf0f" name="a4aa4c0371f8eb0a2f9c0d197f3ddbf0f"></a>
@@ -250,6 +257,52 @@ Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a37b210a86b876a14be68de6d0ef5acbf" name="a37b210a86b876a14be68de6d0ef5acbf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a37b210a86b876a14be68de6d0ef5acbf">&#9670;&#160;</a></span>BuildForExport()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">CompileResult wiesel::ScriptManager::BuildForExport </td>
+          <td>(</td>
+          <td class="paramtype">const std::filesystem::path &amp;</td>          <td class="paramname"><span class="paramname"><em>dir</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>with_core</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aded56515b15e61de9610d40354e1c4d5" name="aded56515b15e61de9610d40354e1c4d5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aded56515b15e61de9610d40354e1c4d5">&#9670;&#160;</a></span>CountGarbageCollections()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int wiesel::ScriptManager::CountGarbageCollections </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a644f7719d9ac53ffac7292f22d32c68e" name="a644f7719d9ac53ffac7292f22d32c68e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a644f7719d9ac53ffac7292f22d32c68e">&#9670;&#160;</a></span>CreateCSharpEntity()</h2>
 
@@ -339,6 +392,31 @@ Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a294a97111cb3560ccb081ea090a52b3c" name="a294a97111cb3560ccb081ea090a52b3c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a294a97111cb3560ccb081ea090a52b3c">&#9670;&#160;</a></span>FindGameSource()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structwiesel_1_1GameSource.html">GameSource</a> wiesel::ScriptManager::FindGameSource </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; const std::string &gt;</td>          <td class="paramname"><span class="paramname"><em>compatibility</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="afcb2cb312f63345f7304ba9e385dbeba" name="afcb2cb312f63345f7304ba9e385dbeba"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afcb2cb312f63345f7304ba9e385dbeba">&#9670;&#160;</a></span>font_class()</h2>
 
@@ -350,6 +428,23 @@ Public Member Functions</h2></td></tr>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa738ff8192cf894eca0151c9ef82ce9d" name="aa738ff8192cf894eca0151c9ef82ce9d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa738ff8192cf894eca0151c9ef82ce9d">&#9670;&#160;</a></span>game_source()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const <a class="el" href="structwiesel_1_1GameSource.html">GameSource</a> &amp; wiesel::ScriptManager::game_source </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
         </tr>
       </table>
 </div><div class="memdoc">

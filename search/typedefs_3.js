@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['deletefn_0',['DeleteFn',['../classwiesel_1_1DeletionQueue.html#a82c1c429f293eb58b5aa5cbaa77b8d15',1,'wiesel::DeletionQueue']]]
+  ['deletefn_0',['DeleteFn',['../classwiesel_1_1DeletionQueue.html#a4d94988b2fb3c90616e2685ced3598d2',1,'wiesel::DeletionQueue']]]
 ];

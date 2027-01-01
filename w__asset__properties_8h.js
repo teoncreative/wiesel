@@ -28,6 +28,10 @@ var w__asset__properties_8h =
       [ "wiesel::TextureFilterMode::Nearest", "namespacewiesel.html#add562829a57120c124b6a11784b601d4a60494f02d440f316319dd0fad40ad007", null ],
       [ "wiesel::TextureFilterMode::Linear", "namespacewiesel.html#add562829a57120c124b6a11784b601d4a32a843da6ea40ab3b17a3421ccdf671b", null ]
     ] ],
+    [ "wiesel::TextureGroup", "namespacewiesel.html#a6d00582c7dd22db78ee23a143eaccea1", [
+      [ "wiesel::TextureGroup::Environment", "namespacewiesel.html#a6d00582c7dd22db78ee23a143eaccea1a0ba29c6a1afacf586b03a26162c72274", null ],
+      [ "wiesel::TextureGroup::Character", "namespacewiesel.html#a6d00582c7dd22db78ee23a143eaccea1a76a40e4f974fd895a0a2598c1cee28b4", null ]
+    ] ],
     [ "wiesel::TextureWrapMode", "namespacewiesel.html#a21087f08bd24ba0a36d9a387fca716e2", [
       [ "wiesel::TextureWrapMode::Repeat", "namespacewiesel.html#a21087f08bd24ba0a36d9a387fca716e2a7020426cfb0a204051be4b3053d2acc8", null ],
       [ "wiesel::TextureWrapMode::Clamp", "namespacewiesel.html#a21087f08bd24ba0a36d9a387fca716e2a08825280e3f8137556325061ba67ff8c", null ],

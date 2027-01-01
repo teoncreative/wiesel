@@ -99,25 +99,35 @@ $(function(){initNavTree('classwiesel_1_1DeveloperConsole.html','','classwiesel_
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a617d925da4259fb9be495dd1f960e9bd" id="r_a617d925da4259fb9be495dd1f960e9bd"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a617d925da4259fb9be495dd1f960e9bd">DeveloperConsole</a> ()</td></tr>
-<tr class="memitem:a488abf90b5d79c403c978dcfb3d0af32" id="r_a488abf90b5d79c403c978dcfb3d0af32"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a488abf90b5d79c403c978dcfb3d0af32">Register</a> (const std::string &amp;name, const std::string &amp;description, std::vector&lt; <a class="el" href="structwiesel_1_1Param.html">Param</a> &gt; params, <a class="el" href="namespacewiesel.html#a4c2962dd18fa1ed3498961a8867faaf0">CommandCallback</a> callback)</td></tr>
+<tr class="memitem:ab02a4078548e60d2e50cc35b089e6fe4" id="r_ab02a4078548e60d2e50cc35b089e6fe4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab02a4078548e60d2e50cc35b089e6fe4">Register</a> (const std::string &amp;name, const std::string &amp;description, std::vector&lt; <a class="el" href="structwiesel_1_1Param.html">Param</a> &gt; params, <a class="el" href="namespacewiesel.html#a4c2962dd18fa1ed3498961a8867faaf0">CommandCallback</a> callback, uint8_t flags=<a class="el" href="namespacewiesel.html#ac9f2f05ff711da7eec671ab39d80ebc4a6708531846c7326cc1d90182387f9a26">kCommandNoFlags</a>)</td></tr>
 <tr class="memitem:a9bef951a0f4c0928e6201b7289afde42" id="r_a9bef951a0f4c0928e6201b7289afde42"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9bef951a0f4c0928e6201b7289afde42">Register</a> (const std::string &amp;name, const std::string &amp;description, <a class="el" href="namespacewiesel.html#a4c2962dd18fa1ed3498961a8867faaf0">CommandCallback</a> callback)</td></tr>
 <tr class="memitem:aa3aa06b0b77004a29df2bb7733237e8e" id="r_aa3aa06b0b77004a29df2bb7733237e8e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa3aa06b0b77004a29df2bb7733237e8e">Unregister</a> (const std::string &amp;name)</td></tr>
 <tr class="memitem:a05a23ffde1050f904c700703535c9ab3" id="r_a05a23ffde1050f904c700703535c9ab3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a05a23ffde1050f904c700703535c9ab3">Execute</a> (const std::string &amp;command_line)</td></tr>
+<tr class="memitem:aafa227b2db1842f0b0e3c18a05094e76" id="r_aafa227b2db1842f0b0e3c18a05094e76"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aafa227b2db1842f0b0e3c18a05094e76">SetGuestCheck</a> (std::function&lt; bool()&gt; is_guest)</td></tr>
+<tr class="memitem:aa6450be0a2989dd8b2a3a741b0ce1783" id="r_aa6450be0a2989dd8b2a3a741b0ce1783"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa6450be0a2989dd8b2a3a741b0ce1783">SetCheats</a> (bool enabled)</td></tr>
+<tr class="memitem:ad9cac2d9135450080d5d213fca1f03a2" id="r_ad9cac2d9135450080d5d213fca1f03a2"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad9cac2d9135450080d5d213fca1f03a2">cheats</a> () const</td></tr>
+<tr class="memitem:aa33bba9f66508650d9fe25a0649f4dc5" id="r_aa33bba9f66508650d9fe25a0649f4dc5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa33bba9f66508650d9fe25a0649f4dc5">cheats_used</a> () const</td></tr>
+<tr class="memitem:a38c4c037f61616a4500bf629c2bede2e" id="r_a38c4c037f61616a4500bf629c2bede2e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a38c4c037f61616a4500bf629c2bede2e">ResetCheats</a> ()</td></tr>
 <tr class="memitem:a3521104f06c349647b3141a6d49818e0" id="r_a3521104f06c349647b3141a6d49818e0"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structwiesel_1_1CommandEntry.html">CommandEntry</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3521104f06c349647b3141a6d49818e0">Find</a> (const std::string &amp;name) const</td></tr>
 <tr class="memitem:a778d77006b2959d641d21cead524d60a" id="r_a778d77006b2959d641d21cead524d60a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a778d77006b2959d641d21cead524d60a">Log</a> (<a class="el" href="namespacewiesel.html#aed2161b00e444d97da9533ce2cc883bc">ConsoleLogLevel</a> level, const std::string &amp;message, std::string stack_trace=&quot;&quot;)</td></tr>
 <tr class="memitem:a4698776c09d985eb19f790583b18ea75" id="r_a4698776c09d985eb19f790583b18ea75"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4698776c09d985eb19f790583b18ea75">LogInfo</a> (const std::string &amp;message, std::string stack_trace=&quot;&quot;)</td></tr>
 <tr class="memitem:adce222bce1d3a50485f2df3b8abe224a" id="r_adce222bce1d3a50485f2df3b8abe224a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adce222bce1d3a50485f2df3b8abe224a">LogWarning</a> (const std::string &amp;message, std::string stack_trace=&quot;&quot;)</td></tr>
 <tr class="memitem:a63f5bf9640ab39e7cfb5e818084aff4d" id="r_a63f5bf9640ab39e7cfb5e818084aff4d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a63f5bf9640ab39e7cfb5e818084aff4d">LogError</a> (const std::string &amp;message, std::string stack_trace=&quot;&quot;)</td></tr>
 <tr class="memitem:a671b7f517e7d7a3a26584570259407ca" id="r_a671b7f517e7d7a3a26584570259407ca"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a671b7f517e7d7a3a26584570259407ca">Clear</a> ()</td></tr>
-<tr class="memitem:abc54ef89284cae83366629c722315903" id="r_abc54ef89284cae83366629c722315903"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; <a class="el" href="structwiesel_1_1ConsoleLine.html">ConsoleLine</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abc54ef89284cae83366629c722315903">GetLog</a> () const</td></tr>
+<tr class="memitem:aef7f035d7e4728dfc73a2479450add07" id="r_aef7f035d7e4728dfc73a2479450add07"><td class="memTemplParams" colspan="2">template&lt;typename Fn&gt; </td></tr>
+<tr class="memitem:aef7f035d7e4728dfc73a2479450add07 template"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aef7f035d7e4728dfc73a2479450add07">ReadLog</a> (Fn &amp;&amp;fn)</td></tr>
 <tr class="memitem:acf23505dca8acff07d96d70f23717b37" id="r_acf23505dca8acff07d96d70f23717b37"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structwiesel_1_1ConsoleLine.html">ConsoleLine</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acf23505dca8acff07d96d70f23717b37">SnapshotLog</a> ()</td></tr>
-<tr class="memitem:a7140d9a915c9da4695b22e32bfe9bbd5" id="r_a7140d9a915c9da4695b22e32bfe9bbd5"><td class="memItemLeft" align="right" valign="top">const std::map&lt; std::string, <a class="el" href="structwiesel_1_1CommandEntry.html">CommandEntry</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7140d9a915c9da4695b22e32bfe9bbd5">GetCommands</a> () const</td></tr>
+<tr class="memitem:a92d8ddd4f9add6553d0d45a42dbdafa7" id="r_a92d8ddd4f9add6553d0d45a42dbdafa7"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="namespacewiesel.html#ac1e551805b8c1b18cb3b63b965800627">CommandMap</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a92d8ddd4f9add6553d0d45a42dbdafa7">GetCommands</a> () const</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
 Static Public Member Functions</h2></td></tr>
 <tr class="memitem:afa6cdb224373f20eaec1ac0504a209b0" id="r_afa6cdb224373f20eaec1ac0504a209b0"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afa6cdb224373f20eaec1ac0504a209b0">Init</a> ()</td></tr>
 <tr class="memitem:a6946ac15db57431c8304a37c64b8e7ee" id="r_a6946ac15db57431c8304a37c64b8e7ee"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6946ac15db57431c8304a37c64b8e7ee">Cleanup</a> ()</td></tr>
 <tr class="memitem:a3b0cbbe209fd34c151033cd238f17825" id="r_a3b0cbbe209fd34c151033cd238f17825"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="#a617d925da4259fb9be495dd1f960e9bd">DeveloperConsole</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3b0cbbe209fd34c151033cd238f17825">Get</a> ()</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-attribs" class="groupheader"><a id="pub-static-attribs" name="pub-static-attribs"></a>
+Static Public Attributes</h2></td></tr>
+<tr class="memitem:a84a61f839366f22777458c430b200824" id="r_a84a61f839366f22777458c430b200824"><td class="memItemLeft" align="right" valign="top">static constexpr size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84a61f839366f22777458c430b200824">kMaxLines</a> = 5000</td></tr>
 </table>
 <a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a617d925da4259fb9be495dd1f960e9bd" name="a617d925da4259fb9be495dd1f960e9bd"></a>
@@ -138,6 +148,40 @@ Static Public Member Functions</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="ad9cac2d9135450080d5d213fca1f03a2" name="ad9cac2d9135450080d5d213fca1f03a2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad9cac2d9135450080d5d213fca1f03a2">&#9670;&#160;</a></span>cheats()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::DeveloperConsole::cheats </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa33bba9f66508650d9fe25a0649f4dc5" name="aa33bba9f66508650d9fe25a0649f4dc5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa33bba9f66508650d9fe25a0649f4dc5">&#9670;&#160;</a></span>cheats_used()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::DeveloperConsole::cheats_used </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a6946ac15db57431c8304a37c64b8e7ee" name="a6946ac15db57431c8304a37c64b8e7ee"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6946ac15db57431c8304a37c64b8e7ee">&#9670;&#160;</a></span>Cleanup()</h2>
 
@@ -239,31 +283,14 @@ Static Public Member Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a7140d9a915c9da4695b22e32bfe9bbd5" name="a7140d9a915c9da4695b22e32bfe9bbd5"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7140d9a915c9da4695b22e32bfe9bbd5">&#9670;&#160;</a></span>GetCommands()</h2>
+<a id="a92d8ddd4f9add6553d0d45a42dbdafa7" name="a92d8ddd4f9add6553d0d45a42dbdafa7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a92d8ddd4f9add6553d0d45a42dbdafa7">&#9670;&#160;</a></span>GetCommands()</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">const std::map&lt; std::string, <a class="el" href="structwiesel_1_1CommandEntry.html">CommandEntry</a> &gt; &amp; wiesel::DeveloperConsole::GetCommands </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td> const</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-</div>
-</div>
-<a id="abc54ef89284cae83366629c722315903" name="abc54ef89284cae83366629c722315903"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#abc54ef89284cae83366629c722315903">&#9670;&#160;</a></span>GetLog()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">const std::vector&lt; <a class="el" href="structwiesel_1_1ConsoleLine.html">ConsoleLine</a> &gt; &amp; wiesel::DeveloperConsole::GetLog </td>
+          <td class="memname">const <a class="el" href="namespacewiesel.html#ac1e551805b8c1b18cb3b63b965800627">CommandMap</a> &amp; wiesel::DeveloperConsole::GetCommands </td>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td> const</td>
@@ -387,6 +414,25 @@ Static Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="aef7f035d7e4728dfc73a2479450add07" name="aef7f035d7e4728dfc73a2479450add07"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aef7f035d7e4728dfc73a2479450add07">&#9670;&#160;</a></span>ReadLog()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Fn&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::DeveloperConsole::ReadLog </td>
+          <td>(</td>
+          <td class="paramtype">Fn &amp;&amp;</td>          <td class="paramname"><span class="paramname"><em>fn</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a9bef951a0f4c0928e6201b7289afde42" name="a9bef951a0f4c0928e6201b7289afde42"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9bef951a0f4c0928e6201b7289afde42">&#9670;&#160;</a></span>Register() <span class="overload">[1/2]</span></h2>
 
@@ -413,8 +459,8 @@ Static Public Member Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a488abf90b5d79c403c978dcfb3d0af32" name="a488abf90b5d79c403c978dcfb3d0af32"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a488abf90b5d79c403c978dcfb3d0af32">&#9670;&#160;</a></span>Register() <span class="overload">[2/2]</span></h2>
+<a id="ab02a4078548e60d2e50cc35b089e6fe4" name="ab02a4078548e60d2e50cc35b089e6fe4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab02a4078548e60d2e50cc35b089e6fe4">&#9670;&#160;</a></span>Register() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -437,7 +483,63 @@ Static Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="namespacewiesel.html#a4c2962dd18fa1ed3498961a8867faaf0">CommandCallback</a></td>          <td class="paramname"><span class="paramname"><em>callback</em></span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="namespacewiesel.html#a4c2962dd18fa1ed3498961a8867faaf0">CommandCallback</a></td>          <td class="paramname"><span class="paramname"><em>callback</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint8_t</td>          <td class="paramname"><span class="paramname"><em>flags</em></span><span class="paramdefsep"> = </span><span class="paramdefval"><a class="el" href="namespacewiesel.html#ac9f2f05ff711da7eec671ab39d80ebc4a6708531846c7326cc1d90182387f9a26">kCommandNoFlags</a></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a38c4c037f61616a4500bf629c2bede2e" name="a38c4c037f61616a4500bf629c2bede2e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a38c4c037f61616a4500bf629c2bede2e">&#9670;&#160;</a></span>ResetCheats()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::DeveloperConsole::ResetCheats </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa6450be0a2989dd8b2a3a741b0ce1783" name="aa6450be0a2989dd8b2a3a741b0ce1783"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa6450be0a2989dd8b2a3a741b0ce1783">&#9670;&#160;</a></span>SetCheats()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::DeveloperConsole::SetCheats </td>
+          <td>(</td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>enabled</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aafa227b2db1842f0b0e3c18a05094e76" name="aafa227b2db1842f0b0e3c18a05094e76"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aafa227b2db1842f0b0e3c18a05094e76">&#9670;&#160;</a></span>SetGuestCheck()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::DeveloperConsole::SetGuestCheck </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; bool()&gt;</td>          <td class="paramname"><span class="paramname"><em>is_guest</em></span></td><td>)</td>
+          <td></td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -474,6 +576,29 @@ Static Public Member Functions</h2></td></tr>
           <td></td>
         </tr>
       </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
+<a id="a84a61f839366f22777458c430b200824" name="a84a61f839366f22777458c430b200824"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a84a61f839366f22777458c430b200824">&#9670;&#160;</a></span>kMaxLines</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">size_t wiesel::DeveloperConsole::kMaxLines = 5000</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 
 </div>

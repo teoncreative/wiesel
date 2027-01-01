@@ -3,7 +3,6 @@ var structwiesel_1_1RenderStats =
     [ "Reset", "structwiesel_1_1RenderStats.html#ad3a8d1b6d64f9fa041584d6d821a6cca", null ],
     [ "deletion_queue_pending", "structwiesel_1_1RenderStats.html#acc16ec91a0adc0f0bfbd3e98c18e7317", null ],
     [ "draw_calls", "structwiesel_1_1RenderStats.html#a540808fd960aaed8f6e69f9db4bd591b", null ],
-    [ "frame_time_ms", "structwiesel_1_1RenderStats.html#a4a4fad82d254014b0a3c5696dde91b81", null ],
     [ "frames_in_flight", "structwiesel_1_1RenderStats.html#a2ea3d41f2c46474f30d8d13c2136bc9f", null ],
     [ "gpu_allocation_count", "structwiesel_1_1RenderStats.html#aee41be1727264ed8bb4eea2f3defd241", null ],
     [ "gpu_allocations_per_second", "structwiesel_1_1RenderStats.html#a717478f3aba58bda3703a3bb18dc3c5c", null ],

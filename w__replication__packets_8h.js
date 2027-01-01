@@ -16,6 +16,9 @@ var w__replication__packets_8h =
     [ "wiesel::SyncVarUpdatePacketSerializer", "classwiesel_1_1SyncVarUpdatePacketSerializer.html", "classwiesel_1_1SyncVarUpdatePacketSerializer" ],
     [ "wiesel::SceneLoadPacket", "classwiesel_1_1SceneLoadPacket.html", "classwiesel_1_1SceneLoadPacket" ],
     [ "wiesel::SceneLoadPacketSerializer", "classwiesel_1_1SceneLoadPacketSerializer.html", "classwiesel_1_1SceneLoadPacketSerializer" ],
+    [ "wiesel::GameRules", "structwiesel_1_1GameRules.html", "structwiesel_1_1GameRules" ],
+    [ "wiesel::GameRulesPacket", "classwiesel_1_1GameRulesPacket.html", "classwiesel_1_1GameRulesPacket" ],
+    [ "wiesel::GameRulesPacketSerializer", "classwiesel_1_1GameRulesPacketSerializer.html", "classwiesel_1_1GameRulesPacketSerializer" ],
     [ "wiesel::ReplicationPacketId", "namespacewiesel.html#aeeb09d093b3ebd284e982b5008c67d6a", [
       [ "wiesel::kEntitySpawnPacket", "namespacewiesel.html#aeeb09d093b3ebd284e982b5008c67d6aa3a3ee8fb7e0370c40740468f4596847d", null ],
       [ "wiesel::kEntityDestroyPacket", "namespacewiesel.html#aeeb09d093b3ebd284e982b5008c67d6aa3690ba843c2d70c08da24a00a23e5fc6", null ],
@@ -23,7 +26,8 @@ var w__replication__packets_8h =
       [ "wiesel::kEntityOwnershipPacket", "namespacewiesel.html#aeeb09d093b3ebd284e982b5008c67d6aafc3289033e51f253142838f8d61592a8", null ],
       [ "wiesel::kRpcPacket", "namespacewiesel.html#aeeb09d093b3ebd284e982b5008c67d6aa19d8c1c59e294613b7908cfde825c23e", null ],
       [ "wiesel::kSyncVarUpdatePacket", "namespacewiesel.html#aeeb09d093b3ebd284e982b5008c67d6aaa6eadf7c2b6d992255e44c02e334d303", null ],
-      [ "wiesel::kSceneLoadPacket", "namespacewiesel.html#aeeb09d093b3ebd284e982b5008c67d6aa2eeb1ec7b645697f6f73973d8569a69c", null ]
+      [ "wiesel::kSceneLoadPacket", "namespacewiesel.html#aeeb09d093b3ebd284e982b5008c67d6aa2eeb1ec7b645697f6f73973d8569a69c", null ],
+      [ "wiesel::kGameRulesPacket", "namespacewiesel.html#aeeb09d093b3ebd284e982b5008c67d6aae2d24815e7c1db86f0f2dc6ca36aaf05", null ]
     ] ],
     [ "wiesel::RpcDirection", "namespacewiesel.html#abd2c6105b2f8c209b77bcf1212f71d3e", [
       [ "wiesel::RpcDirection::kToServer", "namespacewiesel.html#abd2c6105b2f8c209b77bcf1212f71d3eacc737a23db5be4a313491099c9a58efc", null ],

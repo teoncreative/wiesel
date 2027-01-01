@@ -99,6 +99,7 @@ $(function(){initNavTree('structwiesel_1_1EngineProperties.html','','structwiese
 <tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
 Static Public Member Functions</h2></td></tr>
 <tr class="memitem:a16bbcbfa93d09fa1d9ad4b3853536dbf" id="r_a16bbcbfa93d09fa1d9ad4b3853536dbf"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="structwiesel_1_1EngineProperties.html">EngineProperties</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a16bbcbfa93d09fa1d9ad4b3853536dbf">Parse</a> (int argc, char **argv)</td></tr>
+<tr class="memitem:ab843fcfb2f38f86b4cc4275ba4fdc50d" id="r_ab843fcfb2f38f86b4cc4275ba4fdc50d"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="structwiesel_1_1EngineProperties.html">EngineProperties</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab843fcfb2f38f86b4cc4275ba4fdc50d">OfExportedGame</a> ()</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
@@ -113,10 +114,49 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a1251fd37f5b6bf5ea66283d6b80d01ed" id="r_a1251fd37f5b6bf5ea66283d6b80d01ed"><td class="memItemLeft" align="right" valign="top">std::filesystem::path&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1251fd37f5b6bf5ea66283d6b80d01ed">game_data_path</a></td></tr>
 <tr class="memitem:a22150d529cb2ac12baec3e8568fafbe5" id="r_a22150d529cb2ac12baec3e8568fafbe5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a22150d529cb2ac12baec3e8568fafbe5">headless</a> = false</td></tr>
 <tr class="memitem:a858aee4698ea66dd9eb306d533be6a37" id="r_a858aee4698ea66dd9eb306d533be6a37"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a858aee4698ea66dd9eb306d533be6a37">bake</a> = false</td></tr>
+<tr class="memitem:a4b67230a41f19994e8dff69867fa5ff1" id="r_a4b67230a41f19994e8dff69867fa5ff1"><td class="memItemLeft" align="right" valign="top">std::filesystem::path&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4b67230a41f19994e8dff69867fa5ff1">export_path</a></td></tr>
+<tr class="memitem:a465f03abade2472afe644fe2c1dde23b" id="r_a465f03abade2472afe644fe2c1dde23b"><td class="memItemLeft" align="right" valign="top">std::filesystem::path&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a465f03abade2472afe644fe2c1dde23b">export_runtime_path</a></td></tr>
+<tr class="memitem:a2811fc1bbe163b1bd621f585e6e45e91" id="r_a2811fc1bbe163b1bd621f585e6e45e91"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2811fc1bbe163b1bd621f585e6e45e91">export_plain_scripts</a> = false</td></tr>
+<tr class="memitem:ae295367d31b5c4e8567f64e44f6a0765" id="r_ae295367d31b5c4e8567f64e44f6a0765"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae295367d31b5c4e8567f64e44f6a0765">export_dev_tools</a> = false</td></tr>
+<tr class="memitem:aa62c1f9fcb308b5f6b4d26e0b0fbc7bc" id="r_aa62c1f9fcb308b5f6b4d26e0b0fbc7bc"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa62c1f9fcb308b5f6b4d26e0b0fbc7bc">export_platform</a></td></tr>
+<tr class="memitem:ae4348b3ce04d935c3d1487bbf203002d" id="r_ae4348b3ce04d935c3d1487bbf203002d"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae4348b3ce04d935c3d1487bbf203002d">is_exported</a> = false</td></tr>
+<tr class="memitem:a16a9bdaf680e3b35407970c153986a1e" id="r_a16a9bdaf680e3b35407970c153986a1e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a16a9bdaf680e3b35407970c153986a1e">is_test_app</a> = false</td></tr>
+<tr class="memitem:a5075bc3878c35b3d4b02ae8499565bfd" id="r_a5075bc3878c35b3d4b02ae8499565bfd"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5075bc3878c35b3d4b02ae8499565bfd">commands</a></td></tr>
 <tr class="memitem:a4c84f47bf19aaf8dc2c1b919173d0f61" id="r_a4c84f47bf19aaf8dc2c1b919173d0f61"><td class="memItemLeft" align="right" valign="top">uint64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4c84f47bf19aaf8dc2c1b919173d0f61">max_frames</a> = 0</td></tr>
 <tr class="memitem:adcb9a8a18140312624d243a699710fb8" id="r_adcb9a8a18140312624d243a699710fb8"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adcb9a8a18140312624d243a699710fb8">fixed_delta</a> = 0.0f</td></tr>
+<tr class="memitem:aa9608df7df53344215c3d5db8870c768" id="r_aa9608df7df53344215c3d5db8870c768"><td class="memItemLeft" align="right" valign="top">std::filesystem::path&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa9608df7df53344215c3d5db8870c768">record_audio_path</a></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-attribs" class="groupheader"><a id="pub-static-attribs" name="pub-static-attribs"></a>
+Static Public Attributes</h2></td></tr>
+<tr class="memitem:aea47301f8656c84e8a4ea21ea361e4b4" id="r_aea47301f8656c84e8a4ea21ea361e4b4"><td class="memItemLeft" align="right" valign="top">static constexpr const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aea47301f8656c84e8a4ea21ea361e4b4">kExportedGameInfo</a> = &quot;gameinfo.wgame&quot;</td></tr>
+<tr class="memitem:a96263a1c4e8962f888d914b182f834c5" id="r_a96263a1c4e8962f888d914b182f834c5"><td class="memItemLeft" align="right" valign="top">static constexpr const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a96263a1c4e8962f888d914b182f834c5">kUserDataName</a> = &quot;Wiesel&quot;</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="ab843fcfb2f38f86b4cc4275ba4fdc50d" name="ab843fcfb2f38f86b4cc4275ba4fdc50d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab843fcfb2f38f86b4cc4275ba4fdc50d">&#9670;&#160;</a></span>OfExportedGame()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structwiesel_1_1EngineProperties.html">EngineProperties</a> wiesel::EngineProperties::OfExportedGame </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a16bbcbfa93d09fa1d9ad4b3853536dbf" name="a16bbcbfa93d09fa1d9ad4b3853536dbf"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a16bbcbfa93d09fa1d9ad4b3853536dbf">&#9670;&#160;</a></span>Parse()</h2>
 
@@ -169,6 +209,20 @@ Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">bool wiesel::EngineProperties::bake = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a5075bc3878c35b3d4b02ae8499565bfd" name="a5075bc3878c35b3d4b02ae8499565bfd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5075bc3878c35b3d4b02ae8499565bfd">&#9670;&#160;</a></span>commands</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; wiesel::EngineProperties::commands</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -231,6 +285,76 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ae295367d31b5c4e8567f64e44f6a0765" name="ae295367d31b5c4e8567f64e44f6a0765"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae295367d31b5c4e8567f64e44f6a0765">&#9670;&#160;</a></span>export_dev_tools</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::EngineProperties::export_dev_tools = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a4b67230a41f19994e8dff69867fa5ff1" name="a4b67230a41f19994e8dff69867fa5ff1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4b67230a41f19994e8dff69867fa5ff1">&#9670;&#160;</a></span>export_path</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::filesystem::path wiesel::EngineProperties::export_path</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a2811fc1bbe163b1bd621f585e6e45e91" name="a2811fc1bbe163b1bd621f585e6e45e91"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2811fc1bbe163b1bd621f585e6e45e91">&#9670;&#160;</a></span>export_plain_scripts</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::EngineProperties::export_plain_scripts = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa62c1f9fcb308b5f6b4d26e0b0fbc7bc" name="aa62c1f9fcb308b5f6b4d26e0b0fbc7bc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa62c1f9fcb308b5f6b4d26e0b0fbc7bc">&#9670;&#160;</a></span>export_platform</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string wiesel::EngineProperties::export_platform</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a465f03abade2472afe644fe2c1dde23b" name="a465f03abade2472afe644fe2c1dde23b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a465f03abade2472afe644fe2c1dde23b">&#9670;&#160;</a></span>export_runtime_path</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::filesystem::path wiesel::EngineProperties::export_runtime_path</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="adcb9a8a18140312624d243a699710fb8" name="adcb9a8a18140312624d243a699710fb8"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#adcb9a8a18140312624d243a699710fb8">&#9670;&#160;</a></span>fixed_delta</h2>
 
@@ -287,6 +411,78 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ae4348b3ce04d935c3d1487bbf203002d" name="ae4348b3ce04d935c3d1487bbf203002d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae4348b3ce04d935c3d1487bbf203002d">&#9670;&#160;</a></span>is_exported</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::EngineProperties::is_exported = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a16a9bdaf680e3b35407970c153986a1e" name="a16a9bdaf680e3b35407970c153986a1e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a16a9bdaf680e3b35407970c153986a1e">&#9670;&#160;</a></span>is_test_app</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::EngineProperties::is_test_app = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aea47301f8656c84e8a4ea21ea361e4b4" name="aea47301f8656c84e8a4ea21ea361e4b4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aea47301f8656c84e8a4ea21ea361e4b4">&#9670;&#160;</a></span>kExportedGameInfo</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">const char* wiesel::EngineProperties::kExportedGameInfo = &quot;gameinfo.wgame&quot;</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a96263a1c4e8962f888d914b182f834c5" name="a96263a1c4e8962f888d914b182f834c5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a96263a1c4e8962f888d914b182f834c5">&#9670;&#160;</a></span>kUserDataName</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">const char* wiesel::EngineProperties::kUserDataName = &quot;Wiesel&quot;</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a4c84f47bf19aaf8dc2c1b919173d0f61" name="a4c84f47bf19aaf8dc2c1b919173d0f61"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4c84f47bf19aaf8dc2c1b919173d0f61">&#9670;&#160;</a></span>max_frames</h2>
 
@@ -309,6 +505,20 @@ Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::filesystem::path wiesel::EngineProperties::project_path</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa9608df7df53344215c3d5db8870c768" name="aa9608df7df53344215c3d5db8870c768"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa9608df7df53344215c3d5db8870c768">&#9670;&#160;</a></span>record_audio_path</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::filesystem::path wiesel::EngineProperties::record_audio_path</td>
         </tr>
       </table>
 </div><div class="memdoc">

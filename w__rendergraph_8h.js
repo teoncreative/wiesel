@@ -6,7 +6,6 @@ var w__rendergraph_8h =
     [ "wiesel::RGResourceData", "structwiesel_1_1RGResourceData.html", "structwiesel_1_1RGResourceData" ],
     [ "wiesel::RGResourceRef", "structwiesel_1_1RGResourceRef.html", "structwiesel_1_1RGResourceRef" ],
     [ "wiesel::RenderGraphPass", "classwiesel_1_1RenderGraphPass.html", "classwiesel_1_1RenderGraphPass" ],
-    [ "wiesel::PassTimingResult", "structwiesel_1_1PassTimingResult.html", "structwiesel_1_1PassTimingResult" ],
     [ "wiesel::RenderGraph", "classwiesel_1_1RenderGraph.html", "classwiesel_1_1RenderGraph" ],
     [ "wiesel::RGExecuteFn", "namespacewiesel.html#a8efc100ad48e87555f277d6b0faba758", null ],
     [ "wiesel::RGResolveFn", "namespacewiesel.html#aa3b90acef07e42e8365035163b5999e2", null ],

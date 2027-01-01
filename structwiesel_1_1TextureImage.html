@@ -99,6 +99,7 @@ $(function(){initNavTree('structwiesel_1_1TextureImage.html','','structwiesel_1_
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
 <tr class="memitem:Level" id="r_Level"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structwiesel_1_1TextureImage_1_1Level.html">Level</a></td></tr>
+<tr class="memitem:LeftOut" id="r_LeftOut"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structwiesel_1_1TextureImage_1_1LeftOut.html">LeftOut</a></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-types" class="groupheader"><a id="pub-types" name="pub-types"></a>
 Public Types</h2></td></tr>
@@ -110,6 +111,7 @@ Public Types</h2></td></tr>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a15745793baf8f1f1620adc93cc2d41a0" id="r_a15745793baf8f1f1620adc93cc2d41a0"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a15745793baf8f1f1620adc93cc2d41a0">Width</a> () const</td></tr>
 <tr class="memitem:a148cf300ec2ba6bd25bf902c6d9bebbc" id="r_a148cf300ec2ba6bd25bf902c6d9bebbc"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a148cf300ec2ba6bd25bf902c6d9bebbc">Height</a> () const</td></tr>
+<tr class="memitem:a6a4b5069d7ff6520d0a322d627c1c74c" id="r_a6a4b5069d7ff6520d0a322d627c1c74c"><td class="memItemLeft" align="right" valign="top">glm::uvec2&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6a4b5069d7ff6520d0a322d627c1c74c">PictureSize</a> () const</td></tr>
 <tr class="memitem:a213bd673852b11f919f8f22d613590fc" id="r_a213bd673852b11f919f8f22d613590fc"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a213bd673852b11f919f8f22d613590fc">FirstLevel</a> (int skip) const</td></tr>
 <tr class="memitem:a03784276b8ead3b13e95286f44f933cd" id="r_a03784276b8ead3b13e95286f44f933cd"><td class="memItemLeft" align="right" valign="top">VkFormat&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03784276b8ead3b13e95286f44f933cd">VulkanFormat</a> (bool srgb) const</td></tr>
 <tr class="memitem:a2e04f5064fd34759e1fd160ac834c015" id="r_a2e04f5064fd34759e1fd160ac834c015"><td class="memItemLeft" align="right" valign="top">std::vector&lt; uint8_t &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2e04f5064fd34759e1fd160ac834c015">Serialize</a> () const</td></tr>
@@ -124,6 +126,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a4b7a8d7c56aa9cd9fe3b8fe241d397db" id="r_a4b7a8d7c56aa9cd9fe3b8fe241d397db"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4b7a8d7c56aa9cd9fe3b8fe241d397db">has_semi_transparency</a> = false</td></tr>
 <tr class="memitem:a3015ac6610ed929d08639394b6a16ff2" id="r_a3015ac6610ed929d08639394b6a16ff2"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structwiesel_1_1TextureImage_1_1Level.html">Level</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3015ac6610ed929d08639394b6a16ff2">levels</a></td></tr>
 <tr class="memitem:a734ab8fd4601b3f7d285581b336ce50f" id="r_a734ab8fd4601b3f7d285581b336ce50f"><td class="memItemLeft" align="right" valign="top">std::vector&lt; uint8_t &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a734ab8fd4601b3f7d285581b336ce50f">data</a></td></tr>
+<tr class="memitem:abf478476e3c485754ec1cd657d1d5493" id="r_abf478476e3c485754ec1cd657d1d5493"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structwiesel_1_1TextureImage_1_1LeftOut.html">LeftOut</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abf478476e3c485754ec1cd657d1d5493">left_out</a></td></tr>
 </table>
 <a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Member Enumeration Documentation</h2>
 <a id="a5aad6c1609d4e440e45cbae9859031a8" name="a5aad6c1609d4e440e45cbae9859031a8"></a>
@@ -208,6 +211,23 @@ Public Attributes</h2></td></tr>
 <span class="mlabels"><span class="mlabel static">static</span></span>  </td>
   </tr>
 </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a6a4b5069d7ff6520d0a322d627c1c74c" name="a6a4b5069d7ff6520d0a322d627c1c74c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6a4b5069d7ff6520d0a322d627c1c74c">&#9670;&#160;</a></span>PictureSize()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">glm::uvec2 wiesel::TextureImage::PictureSize </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
 </div><div class="memdoc">
 
 </div>
@@ -300,6 +320,20 @@ Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">bool wiesel::TextureImage::has_semi_transparency = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="abf478476e3c485754ec1cd657d1d5493" name="abf478476e3c485754ec1cd657d1d5493"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abf478476e3c485754ec1cd657d1d5493">&#9670;&#160;</a></span>left_out</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structwiesel_1_1TextureImage_1_1LeftOut.html">LeftOut</a> wiesel::TextureImage::left_out</td>
         </tr>
       </table>
 </div><div class="memdoc">

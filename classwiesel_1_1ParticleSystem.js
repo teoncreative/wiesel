@@ -10,6 +10,7 @@ var classwiesel_1_1ParticleSystem =
     [ "GetEmitter", "classwiesel_1_1ParticleSystem.html#a202b1df9f522df7b8228d88a26025f38", null ],
     [ "GetMeshBatches", "classwiesel_1_1ParticleSystem.html#a4aa3afbcbc99707f019c7990d6ef7c60", null ],
     [ "GetName", "classwiesel_1_1ParticleSystem.html#a710e50b1638a785be09f64f71b8c8ad9", null ],
+    [ "GetParticleCount", "classwiesel_1_1ParticleSystem.html#a142bdf76b68350526f25dba5aa47c470", null ],
     [ "GetPooledParticleCount", "classwiesel_1_1ParticleSystem.html#ab6634b2b91bc05dd08d73160394c47a1", null ],
     [ "GetPriority", "classwiesel_1_1ParticleSystem.html#af9fd9cb7e31349525ef1e3f104060013", null ],
     [ "HasPooledEmitters", "classwiesel_1_1ParticleSystem.html#a48e928ced7eb834a1f37f8c46f7586ad", null ],

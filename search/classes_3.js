@@ -8,8 +8,12 @@ var searchData=
   ['descriptorset_5',['DescriptorSet',['../classwiesel_1_1DescriptorSet.html',1,'wiesel']]],
   ['descriptorsetlayout_6',['DescriptorSetLayout',['../classwiesel_1_1DescriptorSetLayout.html',1,'wiesel']]],
   ['developerconsole_7',['DeveloperConsole',['../classwiesel_1_1DeveloperConsole.html',1,'wiesel']]],
-  ['devicekey_8',['DeviceKey',['../classwiesel_1_1DeviceKey.html',1,'wiesel']]],
-  ['drawkey_9',['DrawKey',['../structwiesel_1_1DrawKey.html',1,'wiesel']]],
-  ['draworder_10',['DrawOrder',['../structwiesel_1_1DrawOrder.html',1,'wiesel']]],
-  ['drawrun_11',['DrawRun',['../structwiesel_1_1DrawRun.html',1,'wiesel']]]
+  ['developertoolslayer_8',['DeveloperToolsLayer',['../classwiesel_1_1DeveloperToolsLayer.html',1,'wiesel']]],
+  ['developertoolssettings_9',['DeveloperToolsSettings',['../structwiesel_1_1DeveloperToolsSettings.html',1,'wiesel']]],
+  ['devicekey_10',['DeviceKey',['../classwiesel_1_1DeviceKey.html',1,'wiesel']]],
+  ['discordrpc_11',['DiscordRPC',['../classwiesel_1_1DiscordRPC.html',1,'wiesel']]],
+  ['discordstatus_12',['DiscordStatus',['../structwiesel_1_1DiscordStatus.html',1,'wiesel::DiscordStatus'],['../classWieselEngine_1_1DiscordStatus.html',1,'WieselEngine.DiscordStatus']]],
+  ['drawkey_13',['DrawKey',['../structwiesel_1_1DrawKey.html',1,'wiesel']]],
+  ['draworder_14',['DrawOrder',['../structwiesel_1_1DrawOrder.html',1,'wiesel']]],
+  ['drawrun_15',['DrawRun',['../structwiesel_1_1DrawRun.html',1,'wiesel']]]
 ];

@@ -106,6 +106,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a8cea22dd6a38e7a7c33ef1bfa479227f" id="r_a8cea22dd6a38e7a7c33ef1bfa479227f"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8cea22dd6a38e7a7c33ef1bfa479227f">Model</a> ()=default</td></tr>
 <tr class="memitem:a49fe7f061e7cdc737feeae4eca2efa63" id="r_a49fe7f061e7cdc737feeae4eca2efa63"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a49fe7f061e7cdc737feeae4eca2efa63">~Model</a> ()=default</td></tr>
 <tr class="memitem:a4b12ca7e24993d9f342645e67ad3e90b" id="r_a4b12ca7e24993d9f342645e67ad3e90b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4b12ca7e24993d9f342645e67ad3e90b">ComputeBounds</a> ()</td></tr>
+<tr class="memitem:a7ca7fc2afbf225d8c251aaa973c1115f" id="r_a7ca7fc2afbf225d8c251aaa973c1115f"><td class="memItemLeft" align="right" valign="top">std::vector&lt; float &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7ca7fc2afbf225d8c251aaa973c1115f">FindBoneReach</a> () const</td></tr>
 <tr class="memitem:accbdfe9b08179929b119b366cdd13905" id="r_accbdfe9b08179929b119b366cdd13905"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#accbdfe9b08179929b119b366cdd13905">GetCollisionGeometry</a> (std::vector&lt; glm::vec3 &gt; &amp;out_vertices, std::vector&lt; <a class="el" href="namespacewiesel.html#a5a95df43563cf52972481487d88c6f1a">Index</a> &gt; &amp;out_indices) const</td></tr>
 <tr class="memitem:a8d059184c92e487548b9eeaacece589e" id="r_a8d059184c92e487548b9eeaacece589e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8d059184c92e487548b9eeaacece589e">ComputeMeshNodeTransforms</a> ()</td></tr>
 </table><table class="memberdecls">
@@ -119,6 +120,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ab191d69a8f60b18c1aa0b2e839fd5ef5" id="r_ab191d69a8f60b18c1aa0b2e839fd5ef5"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structwiesel_1_1Skeleton.html">Skeleton</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab191d69a8f60b18c1aa0b2e839fd5ef5">skeleton</a></td></tr>
 <tr class="memitem:ab5cf7cf0c75215bf83ae316401da36cc" id="r_ab5cf7cf0c75215bf83ae316401da36cc"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structwiesel_1_1NodeHierarchy.html">NodeHierarchy</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab5cf7cf0c75215bf83ae316401da36cc">node_hierarchy</a></td></tr>
 <tr class="memitem:a191682810aec195dccdef95249d9bfaf" id="r_a191682810aec195dccdef95249d9bfaf"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structwiesel_1_1AnimationClip.html">AnimationClip</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a191682810aec195dccdef95249d9bfaf">animation_clips</a></td></tr>
+<tr class="memitem:a0a16e34506f0a325d02dbc09d4d684fe" id="r_a0a16e34506f0a325d02dbc09d4d684fe"><td class="memItemLeft" align="right" valign="top">std::vector&lt; float &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0a16e34506f0a325d02dbc09d4d684fe">bone_reach</a></td></tr>
 <tr class="memitem:ac5e22d44fcc583d03225c376a3bd5450" id="r_ac5e22d44fcc583d03225c376a3bd5450"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac5e22d44fcc583d03225c376a3bd5450">has_skeleton</a> = false</td></tr>
 <tr class="memitem:a9aec281bbeeca24b4f9ddbe5660d08e7" id="r_a9aec281bbeeca24b4f9ddbe5660d08e7"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9aec281bbeeca24b4f9ddbe5660d08e7">has_animations</a> = false</td></tr>
 <tr class="memitem:af6bbbca1808317184858b2887a5b9e46" id="r_af6bbbca1808317184858b2887a5b9e46"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structwiesel_1_1Model_1_1ImportedCamera.html">ImportedCamera</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af6bbbca1808317184858b2887a5b9e46">imported_cameras</a></td></tr>
@@ -211,6 +213,23 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a7ca7fc2afbf225d8c251aaa973c1115f" name="a7ca7fc2afbf225d8c251aaa973c1115f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7ca7fc2afbf225d8c251aaa973c1115f">&#9670;&#160;</a></span>FindBoneReach()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; float &gt; wiesel::Model::FindBoneReach </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="accbdfe9b08179929b119b366cdd13905" name="accbdfe9b08179929b119b366cdd13905"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#accbdfe9b08179929b119b366cdd13905">&#9670;&#160;</a></span>GetCollisionGeometry()</h2>
 
@@ -241,6 +260,20 @@ Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::vector&lt;<a class="el" href="structwiesel_1_1AnimationClip.html">AnimationClip</a>&gt; wiesel::Model::animation_clips</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a0a16e34506f0a325d02dbc09d4d684fe" name="a0a16e34506f0a325d02dbc09d4d684fe"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0a16e34506f0a325d02dbc09d4d684fe">&#9670;&#160;</a></span>bone_reach</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;float&gt; wiesel::Model::bone_reach</td>
         </tr>
       </table>
 </div><div class="memdoc">

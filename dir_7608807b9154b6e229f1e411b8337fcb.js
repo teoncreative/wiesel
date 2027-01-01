@@ -12,6 +12,7 @@ var dir_7608807b9154b6e229f1e411b8337fcb =
     [ "w_descriptor.h", "w__descriptor_8h.html", "w__descriptor_8h" ],
     [ "w_descriptorlayout.h", "w__descriptorlayout_8h.html", "w__descriptorlayout_8h" ],
     [ "w_draw_order.h", "w__draw__order_8h.html", "w__draw__order_8h" ],
+    [ "w_gpu_timer.h", "w__gpu__timer_8h.html", "w__gpu__timer_8h" ],
     [ "w_image.h", "w__image_8h.html", null ],
     [ "w_instance_slice.h", "w__instance__slice_8h.html", "w__instance__slice_8h" ],
     [ "w_material.h", "w__material_8h.html", "w__material_8h" ],
@@ -30,7 +31,10 @@ var dir_7608807b9154b6e229f1e411b8337fcb =
     [ "w_rendergraph.h", "w__rendergraph_8h.html", "w__rendergraph_8h" ],
     [ "w_rt_pipeline.h", "w__rt__pipeline_8h.html", "w__rt__pipeline_8h" ],
     [ "w_sampler.h", "w__sampler_8h.html", "w__sampler_8h" ],
+    [ "w_screen_compositor.h", "w__screen__compositor_8h.html", "w__screen__compositor_8h" ],
     [ "w_shader.h", "w__shader_8h.html", "w__shader_8h" ],
+    [ "w_sky_light.h", "w__sky__light_8h.html", "w__sky__light_8h" ],
+    [ "w_sky_picture.h", "w__sky__picture_8h.html", "w__sky__picture_8h" ],
     [ "w_skybox.h", "w__skybox_8h.html", "w__skybox_8h" ],
     [ "w_sprite.h", "w__sprite_8h.html", "w__sprite_8h" ],
     [ "w_sprite_asset.h", "w__sprite__asset_8h.html", "w__sprite__asset_8h" ],
@@ -39,5 +43,6 @@ var dir_7608807b9154b6e229f1e411b8337fcb =
     [ "w_texture.h", "w__texture_8h.html", "w__texture_8h" ],
     [ "w_texture_image.h", "w__texture__image_8h.html", "w__texture__image_8h" ],
     [ "w_transient_resource_pool.h", "w__transient__resource__pool_8h.html", "w__transient__resource__pool_8h" ],
+    [ "w_ui_document_renderer.h", "w__ui__document__renderer_8h.html", "w__ui__document__renderer_8h" ],
     [ "w_vma.h", "w__vma_8h.html", "w__vma_8h" ]
 ];

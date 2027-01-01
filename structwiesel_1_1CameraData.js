@@ -15,6 +15,7 @@ var structwiesel_1_1CameraData =
     [ "projection", "structwiesel_1_1CameraData.html#a7c77cf3c11dcb480da9f7cbdda758642", null ],
     [ "resource_pool", "structwiesel_1_1CameraData.html#a5b66f54d6889b0f1135e1f72d41a07da", null ],
     [ "shadow_map_cascades", "structwiesel_1_1CameraData.html#a215123518b0c31db5f7d372de89d28e6", null ],
+    [ "taa_frame_count", "structwiesel_1_1CameraData.html#a2120cdf9b2f33bb93d7548181d781d12", null ],
     [ "view_matrix", "structwiesel_1_1CameraData.html#ae2e26c86e4f1bdbc16d1cf5c20890148", null ],
     [ "viewport_size", "structwiesel_1_1CameraData.html#ad84247e1b5b833e19f40f7fdffe94281", null ]
 ];

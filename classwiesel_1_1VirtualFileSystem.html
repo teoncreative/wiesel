@@ -116,6 +116,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ad662c35c7e4f600230e61caa2c933f10" id="r_ad662c35c7e4f600230e61caa2c933f10"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad662c35c7e4f600230e61caa2c933f10">WriteFileAtOnce</a> (const std::string &amp;vfs_path, const void *data, size_t size)</td></tr>
 <tr class="memitem:ae9fb08cd69fb8c1d6a7f7d4d8cb4c97d" id="r_ae9fb08cd69fb8c1d6a7f7d4d8cb4c97d"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae9fb08cd69fb8c1d6a7f7d4d8cb4c97d">WriteUserFile</a> (const std::string &amp;vfs_path, const std::string &amp;content)</td></tr>
 <tr class="memitem:a67d4fae9729bbe826cf143119829bf00" id="r_a67d4fae9729bbe826cf143119829bf00"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a67d4fae9729bbe826cf143119829bf00">DeleteUserFile</a> (const std::string &amp;vfs_path)</td></tr>
+<tr class="memitem:adfac2548fe35e8375acf67661b45a411" id="r_adfac2548fe35e8375acf67661b45a411"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adfac2548fe35e8375acf67661b45a411">ListUserFiles</a> (const std::string &amp;vfs_folder)</td></tr>
+<tr class="memitem:a3cc0d6add4f5cbebca601b457c6ee888" id="r_a3cc0d6add4f5cbebca601b457c6ee888"><td class="memItemLeft" align="right" valign="top">std::optional&lt; std::filesystem::path &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3cc0d6add4f5cbebca601b457c6ee888">MakeUserFolder</a> (const std::string &amp;vfs_folder)</td></tr>
 <tr class="memitem:ab160e046c9ac974306dffdaf3ca00aee" id="r_ab160e046c9ac974306dffdaf3ca00aee"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab160e046c9ac974306dffdaf3ca00aee">RegisterVirtualEntry</a> (const std::string &amp;vfs_path)</td></tr>
 <tr class="memitem:abd4a3830cb1fdeb249b6841068ee9ca4" id="r_abd4a3830cb1fdeb249b6841068ee9ca4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abd4a3830cb1fdeb249b6841068ee9ca4">Unmount</a> (const std::string &amp;mount_point)</td></tr>
 <tr class="memitem:af52b553ae1c43f34f20e1ce41a2b446f" id="r_af52b553ae1c43f34f20e1ce41a2b446f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af52b553ae1c43f34f20e1ce41a2b446f">Clear</a> ()</td></tr>
@@ -420,6 +422,40 @@ Static Public Attributes</h2></td></tr>
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>recursive</em></span><span class="paramdefsep"> = </span><span class="paramdefval">false</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="adfac2548fe35e8375acf67661b45a411" name="adfac2548fe35e8375acf67661b45a411"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adfac2548fe35e8375acf67661b45a411">&#9670;&#160;</a></span>ListUserFiles()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; std::string &gt; wiesel::VirtualFileSystem::ListUserFiles </td>
+          <td>(</td>
+          <td class="paramtype">const std::string &amp;</td>          <td class="paramname"><span class="paramname"><em>vfs_folder</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a3cc0d6add4f5cbebca601b457c6ee888" name="a3cc0d6add4f5cbebca601b457c6ee888"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3cc0d6add4f5cbebca601b457c6ee888">&#9670;&#160;</a></span>MakeUserFolder()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; std::filesystem::path &gt; wiesel::VirtualFileSystem::MakeUserFolder </td>
+          <td>(</td>
+          <td class="paramtype">const std::string &amp;</td>          <td class="paramname"><span class="paramname"><em>vfs_folder</em></span></td><td>)</td>
+          <td></td>
         </tr>
       </table>
 </div><div class="memdoc">

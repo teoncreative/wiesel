@@ -98,17 +98,18 @@ $(function(){initNavTree('classwiesel_1_1Skybox.html','','classwiesel_1_1Skybox-
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:ae62a5df098fb9585bfc05a1818fa8509" id="r_ae62a5df098fb9585bfc05a1818fa8509"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae62a5df098fb9585bfc05a1818fa8509">Skybox</a> (std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt; texture)</td></tr>
-<tr class="memitem:a3a85d1df70ac3361c983c4793899474b" id="r_a3a85d1df70ac3361c983c4793899474b"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3a85d1df70ac3361c983c4793899474b">~Skybox</a> ()</td></tr>
+<tr class="memitem:a66b3977dd5991f4e2ffa4e60a522c4cb" id="r_a66b3977dd5991f4e2ffa4e60a522c4cb"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a66b3977dd5991f4e2ffa4e60a522c4cb">Skybox</a> (const <a class="el" href="structwiesel_1_1SkyPicture.html">SkyPicture</a> &amp;picture, const <a class="el" href="structwiesel_1_1SkyLight.html">SkyLight</a> &amp;light)</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a1cd55ad6e178cc205928add48cd9944b" id="r_a1cd55ad6e178cc205928add48cd9944b"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1cd55ad6e178cc205928add48cd9944b">texture_</a></td></tr>
+<tr class="memitem:a4108866d16d0e00e24ad05ca4dfcd272" id="r_a4108866d16d0e00e24ad05ca4dfcd272"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4108866d16d0e00e24ad05ca4dfcd272">diffuse_light_</a></td></tr>
+<tr class="memitem:a3db4194bab23b0a7ff287a95a5afe629" id="r_a3db4194bab23b0a7ff287a95a5afe629"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3db4194bab23b0a7ff287a95a5afe629">mirrored_light_</a></td></tr>
 <tr class="memitem:af39ca82bbc9503605b23135fca0f74ce" id="r_af39ca82bbc9503605b23135fca0f74ce"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af39ca82bbc9503605b23135fca0f74ce">descriptors_</a></td></tr>
 </table>
 <a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="ae62a5df098fb9585bfc05a1818fa8509" name="ae62a5df098fb9585bfc05a1818fa8509"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ae62a5df098fb9585bfc05a1818fa8509">&#9670;&#160;</a></span>Skybox()</h2>
+<a id="a66b3977dd5991f4e2ffa4e60a522c4cb" name="a66b3977dd5991f4e2ffa4e60a522c4cb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a66b3977dd5991f4e2ffa4e60a522c4cb">&#9670;&#160;</a></span>Skybox()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -116,25 +117,12 @@ Public Attributes</h2></td></tr>
         <tr>
           <td class="memname">wiesel::Skybox::Skybox </td>
           <td>(</td>
-          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>texture</em></span></td><td>)</td>
-          <td></td>
+          <td class="paramtype">const <a class="el" href="structwiesel_1_1SkyPicture.html">SkyPicture</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>picture</em></span>, </td>
         </tr>
-      </table>
-</div><div class="memdoc">
-
-</div>
-</div>
-<a id="a3a85d1df70ac3361c983c4793899474b" name="a3a85d1df70ac3361c983c4793899474b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a3a85d1df70ac3361c983c4793899474b">&#9670;&#160;</a></span>~Skybox()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
         <tr>
-          <td class="memname">wiesel::Skybox::~Skybox </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">const <a class="el" href="structwiesel_1_1SkyLight.html">SkyLight</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>light</em></span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -150,6 +138,34 @@ Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::shared_ptr&lt;<a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a>&gt; wiesel::Skybox::descriptors_</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a4108866d16d0e00e24ad05ca4dfcd272" name="a4108866d16d0e00e24ad05ca4dfcd272"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4108866d16d0e00e24ad05ca4dfcd272">&#9670;&#160;</a></span>diffuse_light_</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;<a class="el" href="classwiesel_1_1Texture.html">Texture</a>&gt; wiesel::Skybox::diffuse_light_</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a3db4194bab23b0a7ff287a95a5afe629" name="a3db4194bab23b0a7ff287a95a5afe629"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3db4194bab23b0a7ff287a95a5afe629">&#9670;&#160;</a></span>mirrored_light_</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt;<a class="el" href="classwiesel_1_1Texture.html">Texture</a>&gt; wiesel::Skybox::mirrored_light_</td>
         </tr>
       </table>
 </div><div class="memdoc">

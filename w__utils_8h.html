@@ -173,8 +173,11 @@ Enumerations</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a8f3f3b394c04507b24418456b137cee4" id="r_a8f3f3b394c04507b24418456b137cee4"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a8f3f3b394c04507b24418456b137cee4">wiesel::GetNameFromVulkanResult</a> (VkResult error_code)</td></tr>
+<tr class="memitem:ae6c6472139733fd9318dfc4bb01b7d00" id="r_ae6c6472139733fd9318dfc4bb01b7d00"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#ae6c6472139733fd9318dfc4bb01b7d00">wiesel::ReportVulkanError</a> (VkResult result, const char *file, int line)</td></tr>
 <tr class="memitem:a42605df43c3fa4b49e6e60e1c850762f" id="r_a42605df43c3fa4b49e6e60e1c850762f"><td class="memItemLeft" align="right" valign="top">const char *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a42605df43c3fa4b49e6e60e1c850762f">wiesel::ToString</a> (<a class="el" href="namespacewiesel.html#a509fecda3e3300c74f9d398e1695040c">SamplingMode</a> sampling_mode)</td></tr>
 <tr class="memitem:a128038bd90ed4f520a212256f7b18205" id="r_a128038bd90ed4f520a212256f7b18205"><td class="memItemLeft" align="right" valign="top">VkSampleCountFlagBits&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a128038bd90ed4f520a212256f7b18205">wiesel::ToVkSampleCountFlagBits</a> (<a class="el" href="namespacewiesel.html#a509fecda3e3300c74f9d398e1695040c">SamplingMode</a> mode)</td></tr>
+<tr class="memitem:abb1dac56ff1ce1654ebe2f951860e964" id="r_abb1dac56ff1ce1654ebe2f951860e964"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#abb1dac56ff1ce1654ebe2f951860e964">wiesel::TruncateUtf8</a> (std::string_view text, size_t max_bytes)</td></tr>
+<tr class="memitem:a6db5ce3017c4d983bd5001c6e16febd2" id="r_a6db5ce3017c4d983bd5001c6e16febd2"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a6db5ce3017c4d983bd5001c6e16febd2">wiesel::Sha256Hex</a> (std::string_view bytes)</td></tr>
 <tr class="memitem:a2667821a767c67767c2ba531b26aff8e" id="r_a2667821a767c67767c2ba531b26aff8e"><td class="memItemLeft" align="right" valign="top">std::vector&lt; char &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a2667821a767c67767c2ba531b26aff8e">wiesel::ReadVirtualFile</a> (const std::string &amp;virtual_path)</td></tr>
 <tr class="memitem:aef736019bce33944b62a1439f0a04f03" id="r_aef736019bce33944b62a1439f0a04f03"><td class="memItemLeft" align="right" valign="top">std::vector&lt; uint32_t &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#aef736019bce33944b62a1439f0a04f03">wiesel::ReadVirtualFileUint32</a> (const std::string &amp;virtual_path)</td></tr>
 <tr class="memitem:a35b36a82e7b3da72041e36b1ac3862fc" id="r_a35b36a82e7b3da72041e36b1ac3862fc"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a35b36a82e7b3da72041e36b1ac3862fc">wiesel::FormatVariableName</a> (const std::string &amp;name)</td></tr>
@@ -268,8 +271,8 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">  <a class="code hl_define" href="#ae78ecff0535a7196e63b27e1de014572">WIESEL_CHECK_VKRESULT_NAMED</a>(f, <a class="code hl_define" href="#ac964bd3c4c3938e6339b968be7966248">WIESEL_UNIQUE_NAME</a>(res))</div>
-<div class="ttc" id="aw__utils_8h_html_ac964bd3c4c3938e6339b968be7966248"><div class="ttname"><a href="#ac964bd3c4c3938e6339b968be7966248">WIESEL_UNIQUE_NAME</a></div><div class="ttdeci">#define WIESEL_UNIQUE_NAME(base)</div><div class="ttdef"><b>Definition</b> w_utils.h:352</div></div>
-<div class="ttc" id="aw__utils_8h_html_ae78ecff0535a7196e63b27e1de014572"><div class="ttname"><a href="#ae78ecff0535a7196e63b27e1de014572">WIESEL_CHECK_VKRESULT_NAMED</a></div><div class="ttdeci">#define WIESEL_CHECK_VKRESULT_NAMED(f, name)</div><div class="ttdef"><b>Definition</b> w_utils.h:354</div></div>
+<div class="ttc" id="aw__utils_8h_html_ac964bd3c4c3938e6339b968be7966248"><div class="ttname"><a href="#ac964bd3c4c3938e6339b968be7966248">WIESEL_UNIQUE_NAME</a></div><div class="ttdeci">#define WIESEL_UNIQUE_NAME(base)</div><div class="ttdef"><b>Definition</b> w_utils.h:361</div></div>
+<div class="ttc" id="aw__utils_8h_html_ae78ecff0535a7196e63b27e1de014572"><div class="ttname"><a href="#ae78ecff0535a7196e63b27e1de014572">WIESEL_CHECK_VKRESULT_NAMED</a></div><div class="ttdeci">#define WIESEL_CHECK_VKRESULT_NAMED(f, name)</div><div class="ttdef"><b>Definition</b> w_utils.h:363</div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -291,16 +294,13 @@ Functions</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
-<b>Value:</b><div class="fragment"><div class="line">  <span class="keywordflow">do</span> {                                                               \</div>
-<div class="line">    VkResult name = (f);                                             \</div>
-<div class="line">    if (name != VK_SUCCESS) {                                        \</div>
-<div class="line">      std::cout &lt;&lt; <span class="stringliteral">&quot;Fatal : VkResult is \&quot;&quot;</span>                          \</div>
-<div class="line">                &lt;&lt; <a class="code hl_function" href="namespacewiesel.html#a8f3f3b394c04507b24418456b137cee4">wiesel::GetNameFromVulkanResult</a>(name) &lt;&lt; <span class="stringliteral">&quot;\&quot; in &quot;</span> \</div>
-<div class="line">                &lt;&lt; __FILE__ &lt;&lt; <span class="stringliteral">&quot; at line &quot;</span> &lt;&lt; __LINE__ &lt;&lt; <span class="stringliteral">&quot;\n&quot;</span>;      \</div>
-<div class="line">      assert(name == VK_SUCCESS);                                    \</div>
-<div class="line">    }                                                                \</div>
+<b>Value:</b><div class="fragment"><div class="line">  <span class="keywordflow">do</span> {                                                        \</div>
+<div class="line">    VkResult name = (f);                                      \</div>
+<div class="line">    if (name != VK_SUCCESS) {                                 \</div>
+<div class="line">      wiesel::ReportVulkanError(name, __FILE__, __LINE__);    \</div>
+<div class="line">      assert(name == VK_SUCCESS);                             \</div>
+<div class="line">    }                                                         \</div>
 <div class="line">  } <span class="keywordflow">while</span> (0)</div>
-<div class="ttc" id="anamespacewiesel_html_a8f3f3b394c04507b24418456b137cee4"><div class="ttname"><a href="namespacewiesel.html#a8f3f3b394c04507b24418456b137cee4">wiesel::GetNameFromVulkanResult</a></div><div class="ttdeci">std::string GetNameFromVulkanResult(VkResult error_code)</div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -323,7 +323,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line"><a class="code hl_define" href="#afe71b99b05ad79967e4550436d8bf9ca">WIESEL_CONCAT_IMPL</a>(x, y)</div>
-<div class="ttc" id="aw__utils_8h_html_afe71b99b05ad79967e4550436d8bf9ca"><div class="ttname"><a href="#afe71b99b05ad79967e4550436d8bf9ca">WIESEL_CONCAT_IMPL</a></div><div class="ttdeci">#define WIESEL_CONCAT_IMPL(x, y)</div><div class="ttdef"><b>Definition</b> w_utils.h:349</div></div>
+<div class="ttc" id="aw__utils_8h_html_afe71b99b05ad79967e4550436d8bf9ca"><div class="ttname"><a href="#afe71b99b05ad79967e4550436d8bf9ca">WIESEL_CONCAT_IMPL</a></div><div class="ttdeci">#define WIESEL_CONCAT_IMPL(x, y)</div><div class="ttdef"><b>Definition</b> w_utils.h:358</div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -420,7 +420,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line"><a class="code hl_define" href="#a9541f22ba193fd4e08fa44aff9ced42e">WIESEL_CONCAT</a>(base, __LINE__)</div>
-<div class="ttc" id="aw__utils_8h_html_a9541f22ba193fd4e08fa44aff9ced42e"><div class="ttname"><a href="#a9541f22ba193fd4e08fa44aff9ced42e">WIESEL_CONCAT</a></div><div class="ttdeci">#define WIESEL_CONCAT(x, y)</div><div class="ttdef"><b>Definition</b> w_utils.h:350</div></div>
+<div class="ttc" id="aw__utils_8h_html_a9541f22ba193fd4e08fa44aff9ced42e"><div class="ttname"><a href="#a9541f22ba193fd4e08fa44aff9ced42e">WIESEL_CONCAT</a></div><div class="ttdeci">#define WIESEL_CONCAT(x, y)</div><div class="ttdef"><b>Definition</b> w_utils.h:359</div></div>
 </div><!-- fragment -->
 </div>
 </div>

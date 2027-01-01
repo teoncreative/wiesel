@@ -57,7 +57,10 @@ var w__utils_8h =
     [ "wiesel::GetNameFromVulkanResult", "namespacewiesel.html#a8f3f3b394c04507b24418456b137cee4", null ],
     [ "wiesel::ReadVirtualFile", "namespacewiesel.html#a2667821a767c67767c2ba531b26aff8e", null ],
     [ "wiesel::ReadVirtualFileUint32", "namespacewiesel.html#aef736019bce33944b62a1439f0a04f03", null ],
+    [ "wiesel::ReportVulkanError", "namespacewiesel.html#ae6c6472139733fd9318dfc4bb01b7d00", null ],
+    [ "wiesel::Sha256Hex", "namespacewiesel.html#a6db5ce3017c4d983bd5001c6e16febd2", null ],
     [ "wiesel::ToString", "namespacewiesel.html#a42605df43c3fa4b49e6e60e1c850762f", null ],
     [ "wiesel::ToVkSampleCountFlagBits", "namespacewiesel.html#a128038bd90ed4f520a212256f7b18205", null ],
-    [ "wiesel::TrimLeft", "namespacewiesel.html#a2c376e71039297e799177cfaacf8c7b9", null ]
+    [ "wiesel::TrimLeft", "namespacewiesel.html#a2c376e71039297e799177cfaacf8c7b9", null ],
+    [ "wiesel::TruncateUtf8", "namespacewiesel.html#abb1dac56ff1ce1654ebe2f951860e964", null ]
 ];

@@ -1,6 +1,6 @@
 var structwiesel_1_1RmlCompiledGeometry =
 [
-    [ "index_buffer", "structwiesel_1_1RmlCompiledGeometry.html#af18e47c0a6104c520609ded57ca6a390", null ],
+    [ "buffer", "structwiesel_1_1RmlCompiledGeometry.html#a9344f8d7b043cb68f7cad792159cdd68", null ],
     [ "index_count", "structwiesel_1_1RmlCompiledGeometry.html#a5c6223d66d7905ddeaa3e4de9ba93bc2", null ],
-    [ "vertex_buffer", "structwiesel_1_1RmlCompiledGeometry.html#ab8ef2f92cfc8fbc9a76918deb514ed69", null ]
+    [ "index_offset", "structwiesel_1_1RmlCompiledGeometry.html#a67e645fe088fdc691f30e13f1242afc4", null ]
 ];

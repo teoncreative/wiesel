@@ -12,6 +12,8 @@ var classwiesel_1_1VirtualFileSystem =
     [ "GetPhysicalPath", "classwiesel_1_1VirtualFileSystem.html#a090decc574e2b857100baf5dabaefacd", null ],
     [ "ListDirectory", "classwiesel_1_1VirtualFileSystem.html#ae60c1068b16ea4f9c73521d4c71e717d", null ],
     [ "ListFiles", "classwiesel_1_1VirtualFileSystem.html#a0898475f5bd369e89afcf5b7a8c44b28", null ],
+    [ "ListUserFiles", "classwiesel_1_1VirtualFileSystem.html#adfac2548fe35e8375acf67661b45a411", null ],
+    [ "MakeUserFolder", "classwiesel_1_1VirtualFileSystem.html#a3cc0d6add4f5cbebca601b457c6ee888", null ],
     [ "Mount", "classwiesel_1_1VirtualFileSystem.html#a6d3d938d440d853b0ae9ada04865a06d", null ],
     [ "MountPak", "classwiesel_1_1VirtualFileSystem.html#a8776ddb32896bb428c9a447391aad4a6", null ],
     [ "Open", "classwiesel_1_1VirtualFileSystem.html#a0405549694e502f406708489508de2fb", null ],

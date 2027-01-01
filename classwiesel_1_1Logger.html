@@ -99,8 +99,10 @@ $(function(){initNavTree('classwiesel_1_1Logger.html','','classwiesel_1_1Logger-
 <tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
 Static Public Member Functions</h2></td></tr>
 <tr class="memitem:ac716c9e77b87b4949532d0ff7fbe84e6" id="r_ac716c9e77b87b4949532d0ff7fbe84e6"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac716c9e77b87b4949532d0ff7fbe84e6">OpenFile</a> (const std::filesystem::path &amp;path)</td></tr>
+<tr class="memitem:aa00cfabd2b40c8b7465dc48f4ca98250" id="r_aa00cfabd2b40c8b7465dc48f4ca98250"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa00cfabd2b40c8b7465dc48f4ca98250">KeepOldFiles</a> (const std::filesystem::path &amp;path)</td></tr>
 <tr class="memitem:a54531c5e5159eaee86e752a1c15b3200" id="r_a54531c5e5159eaee86e752a1c15b3200"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a54531c5e5159eaee86e752a1c15b3200">CloseFile</a> ()</td></tr>
 <tr class="memitem:a08adf28898aa15d4a75017bea1a57dd0" id="r_a08adf28898aa15d4a75017bea1a57dd0"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a08adf28898aa15d4a75017bea1a57dd0">Flush</a> ()</td></tr>
+<tr class="memitem:aae44418996515b3304d7252c065132c0" id="r_aae44418996515b3304d7252c065132c0"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aae44418996515b3304d7252c065132c0">SetFlushEveryLine</a> (bool enabled)</td></tr>
 <tr class="memitem:aac490e7b63d510b49857bd218fcdd7c0" id="r_aac490e7b63d510b49857bd218fcdd7c0"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aac490e7b63d510b49857bd218fcdd7c0">HasFile</a> ()</td></tr>
 <tr class="memitem:a991fec54f3bf39321e668aaff1708128" id="r_a991fec54f3bf39321e668aaff1708128"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a991fec54f3bf39321e668aaff1708128">SetConsoleEnabled</a> (bool enabled)</td></tr>
 </table>
@@ -180,6 +182,31 @@ Static Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="aa00cfabd2b40c8b7465dc48f4ca98250" name="aa00cfabd2b40c8b7465dc48f4ca98250"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa00cfabd2b40c8b7465dc48f4ca98250">&#9670;&#160;</a></span>KeepOldFiles()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::Logger::KeepOldFiles </td>
+          <td>(</td>
+          <td class="paramtype">const std::filesystem::path &amp;</td>          <td class="paramname"><span class="paramname"><em>path</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ac716c9e77b87b4949532d0ff7fbe84e6" name="ac716c9e77b87b4949532d0ff7fbe84e6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac716c9e77b87b4949532d0ff7fbe84e6">&#9670;&#160;</a></span>OpenFile()</h2>
 
@@ -216,6 +243,31 @@ Static Public Member Functions</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">void wiesel::Logger::SetConsoleEnabled </td>
+          <td>(</td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>enabled</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aae44418996515b3304d7252c065132c0" name="aae44418996515b3304d7252c065132c0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aae44418996515b3304d7252c065132c0">&#9670;&#160;</a></span>SetFlushEveryLine()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::Logger::SetFlushEveryLine </td>
           <td>(</td>
           <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>enabled</em></span></td><td>)</td>
           <td></td>

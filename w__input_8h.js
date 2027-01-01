@@ -1,6 +1,7 @@
 var w__input_8h =
 [
     [ "wiesel::KeyData", "classwiesel_1_1KeyData.html", "classwiesel_1_1KeyData" ],
+    [ "wiesel::Touch", "structwiesel_1_1Touch.html", "structwiesel_1_1Touch" ],
     [ "wiesel::GamepadState", "structwiesel_1_1GamepadState.html", "structwiesel_1_1GamepadState" ],
     [ "wiesel::PlayerSlot", "structwiesel_1_1PlayerSlot.html", "structwiesel_1_1PlayerSlot" ],
     [ "wiesel::InputManager", "classwiesel_1_1InputManager.html", "classwiesel_1_1InputManager" ],

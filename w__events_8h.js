@@ -21,7 +21,7 @@ var w__events_8h =
       [ "wiesel::EventType::WindowRestored", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4cacc7bbd52fbb70e0de22201dc41d78177", null ],
       [ "wiesel::EventType::KeyPressed", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4cac17e6984c1e5a887a49831beadee6bca", null ],
       [ "wiesel::EventType::KeyReleased", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4ca4a77f07c8ad223b71ab4ce78a63841ab", null ],
-      [ "wiesel::EventType::KeyTyped", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4ca9afbfd35b289eb4fc7f1bc148d7b422e", null ],
+      [ "wiesel::EventType::TextTyped", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4ca11e435d8cd020442e8eefeef94e40cfe", null ],
       [ "wiesel::EventType::MouseButtonPressed", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4ca7349f643d689997b7c54bf93e4095f5c", null ],
       [ "wiesel::EventType::MouseButtonReleased", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4ca7584c169de594c27f00084b93186fd7c", null ],
       [ "wiesel::EventType::MouseMoved", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4cac2770ad109c8063ce69a3608a9a16c08", null ],
@@ -43,6 +43,9 @@ var w__events_8h =
       [ "wiesel::EventType::NetworkDisconnectedFromServer", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4cac1447a8e028cf7ee0cd13fc9f114c54a", null ],
       [ "wiesel::EventType::NetworkServerStarted", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4ca19e859e246757b4dc781a9aef734e5f0", null ],
       [ "wiesel::EventType::NetworkServerStopped", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4cac391645f5d193372ee6c1f760e6ef869", null ],
-      [ "wiesel::EventType::MatchmakingUpdate", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4ca9dab6427def8fe5285ec3a4305ab9664", null ]
+      [ "wiesel::EventType::MatchmakingUpdate", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4ca9dab6427def8fe5285ec3a4305ab9664", null ],
+      [ "wiesel::EventType::FileDropped", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4ca1d8ff5084f04ee530de310fdba556395", null ],
+      [ "wiesel::EventType::Touch", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4caf0f31c9700c6b10d8a20dc487b2ae6a8", null ],
+      [ "wiesel::EventType::Background", "namespacewiesel.html#a3872c2bc58d0b4590cca93b9a73f7a4caa9ded1e5ce5d75814730bb4caaf49419", null ]
     ] ]
 ];

@@ -95,6 +95,7 @@ $(function(){initNavTree('w__skybox_8h.html','',''); });
 <div class="contents">
 <div class="textblock"><code>#include &lt;array&gt;</code><br />
 <code>#include &quot;<a class="el" href="w__asset__handle_8h.html">asset/w_asset_handle.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="w__sky__light_8h.html">rendering/w_sky_light.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="w__texture_8h.html">rendering/w_texture.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="w__utils_8h.html">util/w_utils.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="w__pch_8h.html">w_pch.h</a>&quot;</code><br />
@@ -118,6 +119,10 @@ Enumerations</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a813f91ce2461d84a0ccdb2c207a9450d" id="r_a813f91ce2461d84a0ccdb2c207a9450d"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a813f91ce2461d84a0ccdb2c207a9450d">wiesel::FindSkyboxFiles</a> (const <a class="el" href="structwiesel_1_1SkyboxAssetData.html">SkyboxAssetData</a> &amp;skybox)</td></tr>
+<tr class="memitem:ab35a0fcabfe01571f368be349806d355" id="r_ab35a0fcabfe01571f368be349806d355"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#ab35a0fcabfe01571f368be349806d355">wiesel::IsSkyLightBaked</a> (const <a class="el" href="structwiesel_1_1AssetHandle.html">AssetHandle</a> &amp;handle)</td></tr>
+<tr class="memitem:a1f978c8496923a812afc0980fb221584" id="r_a1f978c8496923a812afc0980fb221584"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a1f978c8496923a812afc0980fb221584">wiesel::BakeSkyLight</a> (const <a class="el" href="structwiesel_1_1AssetHandle.html">AssetHandle</a> &amp;handle)</td></tr>
+<tr class="memitem:ad46ec9436e1040a96893d352460190b6" id="r_ad46ec9436e1040a96893d352460190b6"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Skybox.html">Skybox</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#ad46ec9436e1040a96893d352460190b6">wiesel::LoadSkybox</a> (const <a class="el" href="structwiesel_1_1AssetHandle.html">AssetHandle</a> &amp;handle)</td></tr>
+<tr class="memitem:a1f63cfb9de4020b77a1f9f5de0754c31" id="r_a1f63cfb9de4020b77a1f9f5de0754c31"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Skybox.html">Skybox</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a1f63cfb9de4020b77a1f9f5de0754c31">wiesel::LoadDefaultSkybox</a> ()</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>

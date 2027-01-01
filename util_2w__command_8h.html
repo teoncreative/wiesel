@@ -100,6 +100,7 @@ $(function(){initNavTree('util_2w__command_8h.html','',''); });
 Classes</h2></td></tr>
 <tr class="memitem:wiesel_3A_3AConsoleLine" id="r_wiesel_3A_3AConsoleLine"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structwiesel_1_1ConsoleLine.html">wiesel::ConsoleLine</a></td></tr>
 <tr class="memitem:wiesel_3A_3ACommandEntry" id="r_wiesel_3A_3ACommandEntry"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structwiesel_1_1CommandEntry.html">wiesel::CommandEntry</a></td></tr>
+<tr class="memitem:wiesel_3A_3ACommandNameLess" id="r_wiesel_3A_3ACommandNameLess"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structwiesel_1_1CommandNameLess.html">wiesel::CommandNameLess</a></td></tr>
 <tr class="memitem:wiesel_3A_3ADeveloperConsole" id="r_wiesel_3A_3ADeveloperConsole"><td class="memItemLeft" align="right" valign="top">class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1DeveloperConsole.html">wiesel::DeveloperConsole</a></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-namespaces" class="groupheader"><a id="namespaces" name="namespaces"></a>
@@ -115,6 +116,7 @@ Macros</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
 <tr class="memitem:a4c2962dd18fa1ed3498961a8867faaf0" id="r_a4c2962dd18fa1ed3498961a8867faaf0"><td class="memItemLeft" align="right" valign="top">using&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a4c2962dd18fa1ed3498961a8867faaf0">wiesel::CommandCallback</a> = std::function&lt;void(const <a class="el" href="classwiesel_1_1CommandContext.html">CommandContext</a>&amp;)&gt;</td></tr>
+<tr class="memitem:ac1e551805b8c1b18cb3b63b965800627" id="r_ac1e551805b8c1b18cb3b63b965800627"><td class="memItemLeft" align="right" valign="top">using&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#ac1e551805b8c1b18cb3b63b965800627">wiesel::CommandMap</a> = std::map&lt;std::string, <a class="el" href="structwiesel_1_1CommandEntry.html">CommandEntry</a>, <a class="el" href="structwiesel_1_1CommandNameLess.html">CommandNameLess</a>&gt;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
@@ -123,6 +125,15 @@ Enumerations</h2></td></tr>
 , <a class="el" href="namespacewiesel.html#aed2161b00e444d97da9533ce2cc883bca0eaadb4fcb48a0a0ed7bc9868be9fbaa">wiesel::Warning</a>
 , <a class="el" href="namespacewiesel.html#aed2161b00e444d97da9533ce2cc883bca902b0d55fddef6f8d651fe1035b7d4bd">wiesel::Error</a>
  }</td></tr>
+<tr class="memitem:ac9f2f05ff711da7eec671ab39d80ebc4" id="r_ac9f2f05ff711da7eec671ab39d80ebc4"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#ac9f2f05ff711da7eec671ab39d80ebc4">wiesel::CommandFlags</a> : uint8_t { <a class="el" href="namespacewiesel.html#ac9f2f05ff711da7eec671ab39d80ebc4a6708531846c7326cc1d90182387f9a26">wiesel::kCommandNoFlags</a> = 0
+, <a class="el" href="namespacewiesel.html#ac9f2f05ff711da7eec671ab39d80ebc4ac51db25d2b1e9e48cc6d9bf4ea38c1bd">wiesel::kCommandHostOnly</a> = 1
+, <a class="el" href="namespacewiesel.html#ac9f2f05ff711da7eec671ab39d80ebc4ac62b5f10999de35852bc099c1c4d0594">wiesel::kCommandCheat</a> = 2
+ }</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
+Functions</h2></td></tr>
+<tr class="memitem:a7539df2c6911a1b107f5649a4e735891" id="r_a7539df2c6911a1b107f5649a4e735891"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a7539df2c6911a1b107f5649a4e735891">wiesel::CommandKey</a> (std::string_view name)</td></tr>
+<tr class="memitem:a178c15d2e69d05317bf5149fed43a685" id="r_a178c15d2e69d05317bf5149fed43a685"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacewiesel.html#a178c15d2e69d05317bf5149fed43a685">wiesel::RegisterEngineCommands</a> (<a class="el" href="classwiesel_1_1DeveloperConsole.html">DeveloperConsole</a> &amp;console)</td></tr>
 </table>
 <a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
 <a id="a30e4ec90c27a8ca272183c51761f8893" name="a30e4ec90c27a8ca272183c51761f8893"></a>
@@ -141,7 +152,7 @@ Enumerations</h2></td></tr>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">  <a class="code hl_function" href="classwiesel_1_1DeveloperConsole.html#a3b0cbbe209fd34c151033cd238f17825">::wiesel::DeveloperConsole::Get</a>().<a class="code hl_function" href="classwiesel_1_1DeveloperConsole.html#a63f5bf9640ab39e7cfb5e818084aff4d">LogError</a>(std::format(__VA_ARGS__))</div>
 <div class="ttc" id="aclasswiesel_1_1DeveloperConsole_html_a3b0cbbe209fd34c151033cd238f17825"><div class="ttname"><a href="classwiesel_1_1DeveloperConsole.html#a3b0cbbe209fd34c151033cd238f17825">wiesel::DeveloperConsole::Get</a></div><div class="ttdeci">static DeveloperConsole &amp; Get()</div></div>
-<div class="ttc" id="aclasswiesel_1_1DeveloperConsole_html_a63f5bf9640ab39e7cfb5e818084aff4d"><div class="ttname"><a href="classwiesel_1_1DeveloperConsole.html#a63f5bf9640ab39e7cfb5e818084aff4d">wiesel::DeveloperConsole::LogError</a></div><div class="ttdeci">void LogError(const std::string &amp;message, std::string stack_trace=&quot;&quot;)</div><div class="ttdef"><b>Definition</b> util/w_command.h:67</div></div>
+<div class="ttc" id="aclasswiesel_1_1DeveloperConsole_html_a63f5bf9640ab39e7cfb5e818084aff4d"><div class="ttname"><a href="classwiesel_1_1DeveloperConsole.html#a63f5bf9640ab39e7cfb5e818084aff4d">wiesel::DeveloperConsole::LogError</a></div><div class="ttdeci">void LogError(const std::string &amp;message, std::string stack_trace=&quot;&quot;)</div><div class="ttdef"><b>Definition</b> util/w_command.h:112</div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -160,7 +171,7 @@ Enumerations</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">  <a class="code hl_function" href="classwiesel_1_1DeveloperConsole.html#a3b0cbbe209fd34c151033cd238f17825">::wiesel::DeveloperConsole::Get</a>().<a class="code hl_function" href="classwiesel_1_1DeveloperConsole.html#a4698776c09d985eb19f790583b18ea75">LogInfo</a>(std::format(__VA_ARGS__))</div>
-<div class="ttc" id="aclasswiesel_1_1DeveloperConsole_html_a4698776c09d985eb19f790583b18ea75"><div class="ttname"><a href="classwiesel_1_1DeveloperConsole.html#a4698776c09d985eb19f790583b18ea75">wiesel::DeveloperConsole::LogInfo</a></div><div class="ttdeci">void LogInfo(const std::string &amp;message, std::string stack_trace=&quot;&quot;)</div><div class="ttdef"><b>Definition</b> util/w_command.h:60</div></div>
+<div class="ttc" id="aclasswiesel_1_1DeveloperConsole_html_a4698776c09d985eb19f790583b18ea75"><div class="ttname"><a href="classwiesel_1_1DeveloperConsole.html#a4698776c09d985eb19f790583b18ea75">wiesel::DeveloperConsole::LogInfo</a></div><div class="ttdeci">void LogInfo(const std::string &amp;message, std::string stack_trace=&quot;&quot;)</div><div class="ttdef"><b>Definition</b> util/w_command.h:105</div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -179,7 +190,7 @@ Enumerations</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <b>Value:</b><div class="fragment"><div class="line">  <a class="code hl_function" href="classwiesel_1_1DeveloperConsole.html#a3b0cbbe209fd34c151033cd238f17825">::wiesel::DeveloperConsole::Get</a>().<a class="code hl_function" href="classwiesel_1_1DeveloperConsole.html#adce222bce1d3a50485f2df3b8abe224a">LogWarning</a>(std::format(__VA_ARGS__))</div>
-<div class="ttc" id="aclasswiesel_1_1DeveloperConsole_html_adce222bce1d3a50485f2df3b8abe224a"><div class="ttname"><a href="classwiesel_1_1DeveloperConsole.html#adce222bce1d3a50485f2df3b8abe224a">wiesel::DeveloperConsole::LogWarning</a></div><div class="ttdeci">void LogWarning(const std::string &amp;message, std::string stack_trace=&quot;&quot;)</div><div class="ttdef"><b>Definition</b> util/w_command.h:63</div></div>
+<div class="ttc" id="aclasswiesel_1_1DeveloperConsole_html_adce222bce1d3a50485f2df3b8abe224a"><div class="ttname"><a href="classwiesel_1_1DeveloperConsole.html#adce222bce1d3a50485f2df3b8abe224a">wiesel::DeveloperConsole::LogWarning</a></div><div class="ttdeci">void LogWarning(const std::string &amp;message, std::string stack_trace=&quot;&quot;)</div><div class="ttdef"><b>Definition</b> util/w_command.h:108</div></div>
 </div><!-- fragment -->
 </div>
 </div>

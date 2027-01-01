@@ -100,8 +100,77 @@ $(function(){initNavTree('classwiesel_1_1CanvasSystem.html','','classwiesel_1_1C
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a74e73bdae3d824e07635059095ac7c6e" id="r_a74e73bdae3d824e07635059095ac7c6e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a74e73bdae3d824e07635059095ac7c6e">Update</a> (<a class="el" href="classwiesel_1_1Scene.html">Scene</a> &amp;scene, glm::vec2 screen_size)</td></tr>
 <tr class="memitem:a456272d8ecafc7bdccad68b3810bd1ce" id="r_a456272d8ecafc7bdccad68b3810bd1ce"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a456272d8ecafc7bdccad68b3810bd1ce">OnEvent</a> (<a class="el" href="classwiesel_1_1Event.html">Event</a> &amp;event)</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
+Static Public Member Functions</h2></td></tr>
+<tr class="memitem:a1586781c414d28087b1af716c0176ba5" id="r_a1586781c414d28087b1af716c0176ba5"><td class="memItemLeft" align="right" valign="top">static entt::entity&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1586781c414d28087b1af716c0176ba5">FindCanvas</a> (const entt::registry &amp;registry, entt::entity entity)</td></tr>
+<tr class="memitem:a8ef6d4ae0e58f477db11075c603dbf9c" id="r_a8ef6d4ae0e58f477db11075c603dbf9c"><td class="memItemLeft" align="right" valign="top">static std::optional&lt; <a class="el" href="structwiesel_1_1CanvasPlace.html">CanvasPlace</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8ef6d4ae0e58f477db11075c603dbf9c">FindPlace</a> (const entt::registry &amp;registry, entt::entity canvas, const glm::vec2 &amp;screen_size)</td></tr>
+<tr class="memitem:ae6c37a17a0d158a760314140efde33df" id="r_ae6c37a17a0d158a760314140efde33df"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="structwiesel_1_1CanvasPlace.html">CanvasPlace</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae6c37a17a0d158a760314140efde33df">PlaceIn</a> (const entt::registry &amp;registry, entt::entity canvas, const <a class="el" href="structwiesel_1_1ViewArea.html">ViewArea</a> &amp;area)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a1586781c414d28087b1af716c0176ba5" name="a1586781c414d28087b1af716c0176ba5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1586781c414d28087b1af716c0176ba5">&#9670;&#160;</a></span>FindCanvas()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">entt::entity wiesel::CanvasSystem::FindCanvas </td>
+          <td>(</td>
+          <td class="paramtype">const entt::registry &amp;</td>          <td class="paramname"><span class="paramname"><em>registry</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">entt::entity</td>          <td class="paramname"><span class="paramname"><em>entity</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a8ef6d4ae0e58f477db11075c603dbf9c" name="a8ef6d4ae0e58f477db11075c603dbf9c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8ef6d4ae0e58f477db11075c603dbf9c">&#9670;&#160;</a></span>FindPlace()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; <a class="el" href="structwiesel_1_1CanvasPlace.html">CanvasPlace</a> &gt; wiesel::CanvasSystem::FindPlace </td>
+          <td>(</td>
+          <td class="paramtype">const entt::registry &amp;</td>          <td class="paramname"><span class="paramname"><em>registry</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">entt::entity</td>          <td class="paramname"><span class="paramname"><em>canvas</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const glm::vec2 &amp;</td>          <td class="paramname"><span class="paramname"><em>screen_size</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a456272d8ecafc7bdccad68b3810bd1ce" name="a456272d8ecafc7bdccad68b3810bd1ce"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a456272d8ecafc7bdccad68b3810bd1ce">&#9670;&#160;</a></span>OnEvent()</h2>
 
@@ -115,6 +184,40 @@ Public Member Functions</h2></td></tr>
           <td></td>
         </tr>
       </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae6c37a17a0d158a760314140efde33df" name="ae6c37a17a0d158a760314140efde33df"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae6c37a17a0d158a760314140efde33df">&#9670;&#160;</a></span>PlaceIn()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structwiesel_1_1CanvasPlace.html">CanvasPlace</a> wiesel::CanvasSystem::PlaceIn </td>
+          <td>(</td>
+          <td class="paramtype">const entt::registry &amp;</td>          <td class="paramname"><span class="paramname"><em>registry</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">entt::entity</td>          <td class="paramname"><span class="paramname"><em>canvas</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structwiesel_1_1ViewArea.html">ViewArea</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>area</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 
 </div>

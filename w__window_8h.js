@@ -1,6 +1,7 @@
 var w__window_8h =
 [
     [ "wiesel::WindowSize", "structwiesel_1_1WindowSize.html", "structwiesel_1_1WindowSize" ],
+    [ "wiesel::Insets", "structwiesel_1_1Insets.html", "structwiesel_1_1Insets" ],
     [ "wiesel::WindowProperties", "structwiesel_1_1WindowProperties.html", "structwiesel_1_1WindowProperties" ],
     [ "wiesel::AppWindow", "classwiesel_1_1AppWindow.html", "classwiesel_1_1AppWindow" ],
     [ "wiesel::WindowEventFn", "namespacewiesel.html#a822db10141c25ba4be98ace44f329568", null ],

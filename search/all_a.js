@@ -18,7 +18,7 @@ var searchData=
   ['jph_15',['JPH',['../namespaceJPH.html',1,'']]],
   ['json_16',['json',['../namespacewiesel_1_1editor.html#ae853b873a49b4054123dad9ca887b9cc',1,'wiesel::editor']]],
   ['json_5fvalue_17',['json_value',['../structwiesel_1_1SyncVarUpdatePacket_1_1VarEntry.html#a70a19fa752718660e37d1d9bc9b0edf8',1,'wiesel::SyncVarUpdatePacket::VarEntry']]],
-  ['jump_18',['Jump',['../classWieselEngine_1_1CharacterControllerComponent.html#ab083f77613c0a0f9de338aab3abb44d5',1,'WieselEngine::CharacterControllerComponent']]],
+  ['jump_18',['Jump',['../classwiesel_1_1Ramp.html#a76c3de05184307622becff09f3fdcd6c',1,'wiesel::Ramp::Jump()'],['../classWieselEngine_1_1CharacterControllerComponent.html#ab083f77613c0a0f9de338aab3abb44d5',1,'WieselEngine.CharacterControllerComponent.Jump()']]],
   ['jump_5frequested_19',['jump_requested',['../structwiesel_1_1CharacterControllerComponent.html#a11ade3daec70a4368a5c8fafdaa1c4e5',1,'wiesel::CharacterControllerComponent']]],
   ['jump_5fspeed_20',['jump_speed',['../structwiesel_1_1CharacterControllerComponent.html#a1ba7bbd2636114675a07ca33c517d0be',1,'wiesel::CharacterControllerComponent']]],
   ['jumpspeed_21',['JumpSpeed',['../classWieselEngine_1_1CharacterControllerComponent.html#a685b735f3edb7ee99cd7fc33928e8719',1,'WieselEngine::CharacterControllerComponent']]],

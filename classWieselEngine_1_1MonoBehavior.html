@@ -151,6 +151,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a70abcc4e22b780a72ed92f601650ee4c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called on all scripts when this client connects to a server (client-side).  <br /></td></tr>
 <tr class="memitem:a480a4a4021f3fcea12181c9cda61e4b5" id="r_a480a4a4021f3fcea12181c9cda61e4b5"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a480a4a4021f3fcea12181c9cda61e4b5">OnDisconnectedFromServer</a> ()</td></tr>
 <tr class="memdesc:a480a4a4021f3fcea12181c9cda61e4b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called on all scripts when this client disconnects from a server (client-side).  <br /></td></tr>
+<tr class="memitem:a1ed41219d12fa42e41ca066dbda73ee9" id="r_a1ed41219d12fa42e41ca066dbda73ee9"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1ed41219d12fa42e41ca066dbda73ee9">OnFileDropped</a> (string name, byte[] data)</td></tr>
+<tr class="memdesc:a1ed41219d12fa42e41ca066dbda73ee9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called on all scripts for each file the player drops on the window.  <br /></td></tr>
+<tr class="memitem:aeb833369c5cf5ffc2a75e23e4ff56d04" id="r_aeb833369c5cf5ffc2a75e23e4ff56d04"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aeb833369c5cf5ffc2a75e23e4ff56d04">OnApplicationPause</a> (bool paused)</td></tr>
+<tr class="memdesc:aeb833369c5cf5ffc2a75e23e4ff56d04"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called on all scripts when the player of a phone goes to another app, and with false when they come back.  <br /></td></tr>
 <tr class="memitem:aa74eef8f18405bf2270a8775e7098857" id="r_aa74eef8f18405bf2270a8775e7098857"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa74eef8f18405bf2270a8775e7098857">OnMatchmaking</a> (<a class="el" href="classWieselEngine_1_1MatchmakingEvent.html">MatchmakingEvent</a> e)</td></tr>
 <tr class="memdesc:aa74eef8f18405bf2270a8775e7098857"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called on all scripts when something happens in Matchmaking.  <br /></td></tr>
 <tr class="memitem:ae9fe4bdd414d7b170c904bc3756aaf3f" id="r_ae9fe4bdd414d7b170c904bc3756aaf3f"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae9fe4bdd414d7b170c904bc3756aaf3f">OnServerRpc</a> (string rpcName)</td></tr>
@@ -368,6 +372,34 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Move this entity (and optionally its children) to another scene. This entity handle becomes invalid after the move. Returns the new <a class="el" href="classWieselEngine_1_1Entity.html">Entity</a> in the target scene. </p>
+
+</div>
+</div>
+<a id="aeb833369c5cf5ffc2a75e23e4ff56d04" name="aeb833369c5cf5ffc2a75e23e4ff56d04"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aeb833369c5cf5ffc2a75e23e4ff56d04">&#9670;&#160;</a></span>OnApplicationPause()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void WieselEngine.MonoBehavior.OnApplicationPause </td>
+          <td>(</td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>paused</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Called on all scripts when the player of a phone goes to another app, and with false when they come back. </p>
+<p>Nothing is updated, drawn or heard in between. The system may end the program without another word, so this is the place to save. Never called on a desktop. </p>
 
 </div>
 </div>
@@ -681,6 +713,38 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Called on all scripts when this client disconnects from a server (client-side). </p>
+
+</div>
+</div>
+<a id="a1ed41219d12fa42e41ca066dbda73ee9" name="a1ed41219d12fa42e41ca066dbda73ee9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1ed41219d12fa42e41ca066dbda73ee9">&#9670;&#160;</a></span>OnFileDropped()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void WieselEngine.MonoBehavior.OnFileDropped </td>
+          <td>(</td>
+          <td class="paramtype">string</td>          <td class="paramname"><span class="paramname"><em>name</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">byte[]</td>          <td class="paramname"><span class="paramname"><em>data</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Called on all scripts for each file the player drops on the window. </p>
+<p>With the name of the file, without its folder, and what is in it. Folders and files over 32 MB are left out. In the editor only while the game plays, for files dropped on the game panel. </p>
 
 </div>
 </div>

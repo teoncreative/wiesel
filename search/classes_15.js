@@ -11,7 +11,8 @@ var searchData=
   ['vfsentry_8',['VfsEntry',['../structwiesel_1_1VfsEntry.html',1,'wiesel']]],
   ['vfsfile_9',['VfsFile',['../classwiesel_1_1VfsFile.html',1,'wiesel']]],
   ['vfsfilepicker_10',['VfsFilePicker',['../classwiesel_1_1editor_1_1VfsFilePicker.html',1,'wiesel::editor']]],
-  ['virtualfilesystem_11',['VirtualFileSystem',['../classwiesel_1_1VirtualFileSystem.html',1,'wiesel']]],
-  ['vmabuffer_12',['VmaBuffer',['../classwiesel_1_1VmaBuffer.html',1,'wiesel']]],
-  ['vmaimage_13',['VmaImage',['../classwiesel_1_1VmaImage.html',1,'wiesel']]]
+  ['viewarea_11',['ViewArea',['../structwiesel_1_1ViewArea.html',1,'wiesel']]],
+  ['virtualfilesystem_12',['VirtualFileSystem',['../classwiesel_1_1VirtualFileSystem.html',1,'wiesel']]],
+  ['vmabuffer_13',['VmaBuffer',['../classwiesel_1_1VmaBuffer.html',1,'wiesel']]],
+  ['vmaimage_14',['VmaImage',['../classwiesel_1_1VmaImage.html',1,'wiesel']]]
 ];

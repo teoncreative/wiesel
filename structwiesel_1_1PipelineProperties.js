@@ -10,7 +10,6 @@ var structwiesel_1_1PipelineProperties =
     [ "enable_depth_write", "structwiesel_1_1PipelineProperties.html#acfc206d79ceea63aa47ec428fd35b5a7", null ],
     [ "enable_stencil_test", "structwiesel_1_1PipelineProperties.html#a9bd0e0c39302fd7fe5fc3c02fe06036a", null ],
     [ "enable_wireframe", "structwiesel_1_1PipelineProperties.html#a1deaa9e0138176d749aecd7d1870cb48", null ],
-    [ "line_width", "structwiesel_1_1PipelineProperties.html#a29b77006a48c041e71a0cd141478329e", null ],
     [ "sampling_mode", "structwiesel_1_1PipelineProperties.html#ad597e26b0750548b7071210afea8fba3", null ],
     [ "stencil_compare_op", "structwiesel_1_1PipelineProperties.html#a3b8b49ef7f36c34a4abcf48cb04dde6e", null ],
     [ "stencil_pass_op", "structwiesel_1_1PipelineProperties.html#abaab959b76fd039d9a9519baa4c7e384", null ],

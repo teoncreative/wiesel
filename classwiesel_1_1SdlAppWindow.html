@@ -120,6 +120,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a3c4b8711297db3aefb51229e727b4fb8" id="r_a3c4b8711297db3aefb51229e727b4fb8"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3c4b8711297db3aefb51229e727b4fb8">SetIcon</a> (const uint8_t *pixels, int width, int height) override</td></tr>
 <tr class="memitem:a3f87768e644f3371150fb04daf12758e" id="r_a3f87768e644f3371150fb04daf12758e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3f87768e644f3371150fb04daf12758e">SetFullscreen</a> (bool fullscreen) override</td></tr>
 <tr class="memitem:a14e07f783dad6cd54135216991d5a474" id="r_a14e07f783dad6cd54135216991d5a474"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a14e07f783dad6cd54135216991d5a474">IsFullscreen</a> () const override</td></tr>
+<tr class="memitem:a9e29b1b205db12ddfcdc456721e0b5ef" id="r_a9e29b1b205db12ddfcdc456721e0b5ef"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9e29b1b205db12ddfcdc456721e0b5ef">HasTouchscreen</a> () const override</td></tr>
+<tr class="memitem:ac6997ea2641c2ee2cdef88a68c60bc21" id="r_ac6997ea2641c2ee2cdef88a68c60bc21"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac6997ea2641c2ee2cdef88a68c60bc21">ShowKeyboard</a> (bool shown) override</td></tr>
+<tr class="memitem:afa1942370411d21dcbf54e6c3cc4c9c4" id="r_afa1942370411d21dcbf54e6c3cc4c9c4"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afa1942370411d21dcbf54e6c3cc4c9c4">SetScreenRate</a> (float frames_per_second) override</td></tr>
 <tr class="memitem:a9db54f951f1b3e24f627aa9397fd800e" id="r_a9db54f951f1b3e24f627aa9397fd800e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9db54f951f1b3e24f627aa9397fd800e">SetCursorMode</a> (<a class="el" href="namespacewiesel.html#a82c32dd90334ccc8e0f59f3cabe3d9a5">CursorMode</a> cursor_mode) override</td></tr>
 <tr class="memitem:ada58ef09ec30aefdea8017aa7aed4fc6" id="r_ada58ef09ec30aefdea8017aa7aed4fc6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ada58ef09ec30aefdea8017aa7aed4fc6">WarpCursor</a> (double x, double y) override</td></tr>
 <tr class="memitem:a7b15a61d33287ffd29f3cace3d713c25" id="r_a7b15a61d33287ffd29f3cace3d713c25"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7b15a61d33287ffd29f3cace3d713c25">GetCursorDelta</a> (double &amp;dx, double &amp;dy) override</td></tr>
@@ -129,6 +132,11 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a022889bf0ee49ff79fad6393643784ad" id="r_a022889bf0ee49ff79fad6393643784ad"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a022889bf0ee49ff79fad6393643784ad">IsAltDown</a> () const override</td></tr>
 <tr class="memitem:a51a1952bfbe428e8a9a020a2f2fe1a1d" id="r_a51a1952bfbe428e8a9a020a2f2fe1a1d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a51a1952bfbe428e8a9a020a2f2fe1a1d">SetClipboardText</a> (const std::string &amp;text) override</td></tr>
 <tr class="memitem:a98cb5caa87fd6ef149b5f934ee974885" id="r_a98cb5caa87fd6ef149b5f934ee974885"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a98cb5caa87fd6ef149b5f934ee974885">GetClipboardText</a> () override</td></tr>
+<tr class="memitem:afa33023eff63214a8021b861896b402c" id="r_afa33023eff63214a8021b861896b402c"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afa33023eff63214a8021b861896b402c">GetKeyName</a> (<a class="el" href="namespacewiesel.html#ae9d6fc1e48caf34076df68d473c6e755">KeyCode</a> key) override</td></tr>
+<tr class="memitem:a8ac412afffb9161d9705366765b97009" id="r_a8ac412afffb9161d9705366765b97009"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8ac412afffb9161d9705366765b97009">RumbleGamepad</a> (int jid, float low, float high, float seconds) override</td></tr>
+<tr class="memitem:a157d4443b997a6cb3a2035cd32d57278" id="r_a157d4443b997a6cb3a2035cd32d57278"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a157d4443b997a6cb3a2035cd32d57278">StopRumble</a> () override</td></tr>
+<tr class="memitem:aafdcaed6be6d08abb3c371cc610fda5c" id="r_aafdcaed6be6d08abb3c371cc610fda5c"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aafdcaed6be6d08abb3c371cc610fda5c">CanVibrate</a> () const override</td></tr>
+<tr class="memitem:a9fefbf56e5bc36b072a62a95f7868c02" id="r_a9fefbf56e5bc36b072a62a95f7868c02"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9fefbf56e5bc36b072a62a95f7868c02">Vibrate</a> (float low, float high, float seconds) override</td></tr>
 <tr class="memitem:ac7fa1664795eba87c6ff4895d0ee5de5" id="r_ac7fa1664795eba87c6ff4895d0ee5de5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac7fa1664795eba87c6ff4895d0ee5de5">SetCustomCursor</a> (const uint8_t *pixels, int width, int height, int hotspot_x, int hotspot_y) override</td></tr>
 <tr class="memitem:a3706208db17ef811e354a337f6f33777" id="r_a3706208db17ef811e354a337f6f33777"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3706208db17ef811e354a337f6f33777">ResetCustomCursor</a> () override</td></tr>
 <tr class="inherit_header pub_methods_classwiesel_1_1AppWindow"><td colspan="2" onclick="javascript:dynsection.toggleInherit('pub_methods_classwiesel_1_1AppWindow')"><span class="dynarrow"><span class="arrowhead closed"></span></span>Public Member Functions inherited from <a class="el" href="classwiesel_1_1AppWindow.html">wiesel::AppWindow</a></td></tr>
@@ -136,9 +144,15 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ac947cc8327098ac9a8abb61613339589 inherit pub_methods_classwiesel_1_1AppWindow" id="r_ac947cc8327098ac9a8abb61613339589"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#ac947cc8327098ac9a8abb61613339589">~AppWindow</a> ()</td></tr>
 <tr class="memitem:a29856e0e18e3c0a03c208c357fd0b3ab inherit pub_methods_classwiesel_1_1AppWindow" id="r_a29856e0e18e3c0a03c208c357fd0b3ab"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#a29856e0e18e3c0a03c208c357fd0b3ab">SetEventHandler</a> (const <a class="el" href="namespacewiesel.html#a822db10141c25ba4be98ace44f329568">WindowEventFn</a> &amp;callback)</td></tr>
 <tr class="memitem:a0bafe9b4088b72b824a31ea55d7b0077 inherit pub_methods_classwiesel_1_1AppWindow" id="r_a0bafe9b4088b72b824a31ea55d7b0077"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> <a class="el" href="namespacewiesel.html#a822db10141c25ba4be98ace44f329568">WindowEventFn</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#a0bafe9b4088b72b824a31ea55d7b0077">GetEventHandler</a> ()</td></tr>
+<tr class="memitem:a644309a641738b344edce8e0f1d240b2 inherit pub_methods_classwiesel_1_1AppWindow" id="r_a644309a641738b344edce8e0f1d240b2"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structwiesel_1_1Insets.html">Insets</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#a644309a641738b344edce8e0f1d240b2">GetSafeInsets</a> () const</td></tr>
+<tr class="memitem:a09113e4166f0c3622cb75918c6669555 inherit pub_methods_classwiesel_1_1AppWindow" id="r_a09113e4166f0c3622cb75918c6669555"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#a09113e4166f0c3622cb75918c6669555">SetTestInsets</a> (std::optional&lt; <a class="el" href="structwiesel_1_1Insets.html">Insets</a> &gt; insets)</td></tr>
 <tr class="memitem:aae17424a5254a8d40dfdeab6d2b0ef94 inherit pub_methods_classwiesel_1_1AppWindow" id="r_aae17424a5254a8d40dfdeab6d2b0ef94"><td class="memItemLeft" align="right" valign="top">virtual <a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> <a class="el" href="namespacewiesel.html#a82c32dd90334ccc8e0f59f3cabe3d9a5">CursorMode</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#aae17424a5254a8d40dfdeab6d2b0ef94">GetCursorMode</a> ()</td></tr>
 <tr class="memitem:a4fe76da7484febcfcc4ecc2605e95b42 inherit pub_methods_classwiesel_1_1AppWindow" id="r_a4fe76da7484febcfcc4ecc2605e95b42"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#a4fe76da7484febcfcc4ecc2605e95b42">SetCursorCaptureSource</a> (<a class="el" href="namespacewiesel.html#abe9bc34fb3b2475f2d75a3a0e5b4d897">CursorCaptureSource</a> source)</td></tr>
 <tr class="memitem:a792ae261128718f3284213b0e7150e56 inherit pub_methods_classwiesel_1_1AppWindow" id="r_a792ae261128718f3284213b0e7150e56"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> <a class="el" href="namespacewiesel.html#abe9bc34fb3b2475f2d75a3a0e5b4d897">CursorCaptureSource</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#a792ae261128718f3284213b0e7150e56">GetCursorCaptureSource</a> () const</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pro-methods" class="groupheader"><a id="pro-methods" name="pro-methods"></a>
+Protected Member Functions</h2></td></tr>
+<tr class="memitem:a4d78c1396d84843e76202b1421d078ba" id="r_a4d78c1396d84843e76202b1421d078ba"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structwiesel_1_1Insets.html">Insets</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4d78c1396d84843e76202b1421d078ba">FindSafeInsets</a> () const override</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-inherited" class="groupheader"><a id="inherited" name="inherited"></a>
 Additional Inherited Members</h2></td></tr>
@@ -147,6 +161,7 @@ Additional Inherited Members</h2></td></tr>
 <tr class="memitem:a84ab6807b589559d1e2734f6b8ab82ee inherit pro_attribs_classwiesel_1_1AppWindow" id="r_a84ab6807b589559d1e2734f6b8ab82ee"><td class="memItemLeft" align="right" valign="top"><a class="el" href="namespacewiesel.html#a822db10141c25ba4be98ace44f329568">WindowEventFn</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#a84ab6807b589559d1e2734f6b8ab82ee">event_handler_</a></td></tr>
 <tr class="memitem:aab6082a09e991bb8d96e662cdf91a373 inherit pro_attribs_classwiesel_1_1AppWindow" id="r_aab6082a09e991bb8d96e662cdf91a373"><td class="memItemLeft" align="right" valign="top"><a class="el" href="namespacewiesel.html#a82c32dd90334ccc8e0f59f3cabe3d9a5">CursorMode</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#aab6082a09e991bb8d96e662cdf91a373">cursor_mode_</a></td></tr>
 <tr class="memitem:a11858ccd073c07c371fae9513b3ae9aa inherit pro_attribs_classwiesel_1_1AppWindow" id="r_a11858ccd073c07c371fae9513b3ae9aa"><td class="memItemLeft" align="right" valign="top"><a class="el" href="namespacewiesel.html#abe9bc34fb3b2475f2d75a3a0e5b4d897">CursorCaptureSource</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#a11858ccd073c07c371fae9513b3ae9aa">cursor_capture_source_</a> = <a class="el" href="namespacewiesel.html#abe9bc34fb3b2475f2d75a3a0e5b4d897a6adf97f83acf6453d4a6a4b1070f3754">CursorCaptureSource::None</a></td></tr>
+<tr class="memitem:ae62e35a9fa028c1fbccae6efc5542151 inherit pro_attribs_classwiesel_1_1AppWindow" id="r_ae62e35a9fa028c1fbccae6efc5542151"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="structwiesel_1_1Insets.html">Insets</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classwiesel_1_1AppWindow.html#ae62e35a9fa028c1fbccae6efc5542151">test_insets_</a></td></tr>
 </table>
 <a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="aae3e6e94421ec4910427367b61844b19" name="aae3e6e94421ec4910427367b61844b19"></a>
@@ -192,6 +207,33 @@ Additional Inherited Members</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="aafdcaed6be6d08abb3c371cc610fda5c" name="aafdcaed6be6d08abb3c371cc610fda5c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aafdcaed6be6d08abb3c371cc610fda5c">&#9670;&#160;</a></span>CanVibrate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::SdlAppWindow::CanVibrate </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented from <a class="el" href="classwiesel_1_1AppWindow.html#ab10c9331bef7cb99441a5e67a2b5a0e3">wiesel::AppWindow</a>.</p>
+
+</div>
+</div>
 <a id="aadc0cbf00d408568eb1f55dfe0a655f5" name="aadc0cbf00d408568eb1f55dfe0a655f5"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aadc0cbf00d408568eb1f55dfe0a655f5">&#9670;&#160;</a></span>CreateWindowSurface()</h2>
 
@@ -220,6 +262,33 @@ Additional Inherited Members</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Implements <a class="el" href="classwiesel_1_1AppWindow.html#a3e1cb04084ad11ed415e1fbd46391f08">wiesel::AppWindow</a>.</p>
+
+</div>
+</div>
+<a id="a4d78c1396d84843e76202b1421d078ba" name="a4d78c1396d84843e76202b1421d078ba"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4d78c1396d84843e76202b1421d078ba">&#9670;&#160;</a></span>FindSafeInsets()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structwiesel_1_1Insets.html">Insets</a> wiesel::SdlAppWindow::FindSafeInsets </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel protected">protected</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented from <a class="el" href="classwiesel_1_1AppWindow.html#af894e9b92ad5a5fcf137ea7861052e23">wiesel::AppWindow</a>.</p>
 
 </div>
 </div>
@@ -281,6 +350,33 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="afa33023eff63214a8021b861896b402c" name="afa33023eff63214a8021b861896b402c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afa33023eff63214a8021b861896b402c">&#9670;&#160;</a></span>GetKeyName()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string wiesel::SdlAppWindow::GetKeyName </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="namespacewiesel.html#ae9d6fc1e48caf34076df68d473c6e755">KeyCode</a></td>          <td class="paramname"><span class="paramname"><em>key</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented from <a class="el" href="classwiesel_1_1AppWindow.html#ad66bc5a29128f567993bd2e4fa517d56">wiesel::AppWindow</a>.</p>
+
+</div>
+</div>
 <a id="ae8cdfe839cd5607ee9d929b0f27c2361" name="ae8cdfe839cd5607ee9d929b0f27c2361"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae8cdfe839cd5607ee9d929b0f27c2361">&#9670;&#160;</a></span>GetRequiredInstanceExtensions()</h2>
 
@@ -332,6 +428,33 @@ Additional Inherited Members</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Implements <a class="el" href="classwiesel_1_1AppWindow.html#a5d352fe701867628945cbbbf1ae145ea">wiesel::AppWindow</a>.</p>
+
+</div>
+</div>
+<a id="a9e29b1b205db12ddfcdc456721e0b5ef" name="a9e29b1b205db12ddfcdc456721e0b5ef"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9e29b1b205db12ddfcdc456721e0b5ef">&#9670;&#160;</a></span>HasTouchscreen()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::SdlAppWindow::HasTouchscreen </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented from <a class="el" href="classwiesel_1_1AppWindow.html#aa3398da39aa43441e9666fce01efb253">wiesel::AppWindow</a>.</p>
 
 </div>
 </div>
@@ -605,6 +728,47 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="a8ac412afffb9161d9705366765b97009" name="a8ac412afffb9161d9705366765b97009"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8ac412afffb9161d9705366765b97009">&#9670;&#160;</a></span>RumbleGamepad()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::SdlAppWindow::RumbleGamepad </td>
+          <td>(</td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>jid</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>low</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>high</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>seconds</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented from <a class="el" href="classwiesel_1_1AppWindow.html#a34d23a67f124ac8bcb8e7be3adac30a2">wiesel::AppWindow</a>.</p>
+
+</div>
+</div>
 <a id="a51a1952bfbe428e8a9a020a2f2fe1a1d" name="a51a1952bfbe428e8a9a020a2f2fe1a1d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a51a1952bfbe428e8a9a020a2f2fe1a1d">&#9670;&#160;</a></span>SetClipboardText()</h2>
 
@@ -768,6 +932,33 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="afa1942370411d21dcbf54e6c3cc4c9c4" name="afa1942370411d21dcbf54e6c3cc4c9c4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afa1942370411d21dcbf54e6c3cc4c9c4">&#9670;&#160;</a></span>SetScreenRate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::SdlAppWindow::SetScreenRate </td>
+          <td>(</td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>frames_per_second</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented from <a class="el" href="classwiesel_1_1AppWindow.html#a058302fa2b554202c32ec86a15daf3af">wiesel::AppWindow</a>.</p>
+
+</div>
+</div>
 <a id="a80ca92d483781b125ee43c3038739e8d" name="a80ca92d483781b125ee43c3038739e8d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a80ca92d483781b125ee43c3038739e8d">&#9670;&#160;</a></span>SetTitle()</h2>
 
@@ -792,6 +983,96 @@ Additional Inherited Members</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Reimplemented from <a class="el" href="classwiesel_1_1AppWindow.html#ae0b3fa88d19b77cf79a25d25086c4225">wiesel::AppWindow</a>.</p>
+
+</div>
+</div>
+<a id="ac6997ea2641c2ee2cdef88a68c60bc21" name="ac6997ea2641c2ee2cdef88a68c60bc21"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac6997ea2641c2ee2cdef88a68c60bc21">&#9670;&#160;</a></span>ShowKeyboard()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::SdlAppWindow::ShowKeyboard </td>
+          <td>(</td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>shown</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented from <a class="el" href="classwiesel_1_1AppWindow.html#a74fae76a333acdc54255e821378e9ea4">wiesel::AppWindow</a>.</p>
+
+</div>
+</div>
+<a id="a157d4443b997a6cb3a2035cd32d57278" name="a157d4443b997a6cb3a2035cd32d57278"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a157d4443b997a6cb3a2035cd32d57278">&#9670;&#160;</a></span>StopRumble()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::SdlAppWindow::StopRumble </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented from <a class="el" href="classwiesel_1_1AppWindow.html#a2facf0bffa6f05e9741f6602f75249ea">wiesel::AppWindow</a>.</p>
+
+</div>
+</div>
+<a id="a9fefbf56e5bc36b072a62a95f7868c02" name="a9fefbf56e5bc36b072a62a95f7868c02"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9fefbf56e5bc36b072a62a95f7868c02">&#9670;&#160;</a></span>Vibrate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::SdlAppWindow::Vibrate </td>
+          <td>(</td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>low</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>high</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>seconds</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented from <a class="el" href="classwiesel_1_1AppWindow.html#ace13e6c6d0a2b002de6ebafd9a4953a4">wiesel::AppWindow</a>.</p>
 
 </div>
 </div>

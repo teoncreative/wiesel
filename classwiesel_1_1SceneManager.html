@@ -124,6 +124,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a31d016ec773818936712419618a72ae0" id="r_a31d016ec773818936712419618a72ae0"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a31d016ec773818936712419618a72ae0">ActivateLoadedScene</a> ()</td></tr>
 <tr class="memitem:af2d04eb66cd8db83bab0260d24cd072c" id="r_af2d04eb66cd8db83bab0260d24cd072c"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af2d04eb66cd8db83bab0260d24cd072c">HasPendingSceneLoad</a> () const</td></tr>
 <tr class="memitem:a9a16ac6b47370af500eb8b1cb5bf8a2b" id="r_a9a16ac6b47370af500eb8b1cb5bf8a2b"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9a16ac6b47370af500eb8b1cb5bf8a2b">RenderGameView</a> ()</td></tr>
+<tr class="memitem:a425c3a28ab5e559f304d82947c204631" id="r_a425c3a28ab5e559f304d82947c204631"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1AttachmentTexture.html">AttachmentTexture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a425c3a28ab5e559f304d82947c204631">game_picture</a> () const</td></tr>
+<tr class="memitem:a4648c1a2d79d22abf68ed8dd6caa68f4" id="r_a4648c1a2d79d22abf68ed8dd6caa68f4"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4648c1a2d79d22abf68ed8dd6caa68f4">game_picture_descriptor</a> () const</td></tr>
 <tr class="memitem:aa284948d7ad6f7acd1da6f0d7db5a362" id="r_aa284948d7ad6f7acd1da6f0d7db5a362"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa284948d7ad6f7acd1da6f0d7db5a362">RenderEditorView</a> (<a class="el" href="structwiesel_1_1CameraComponent.html">CameraComponent</a> &amp;camera, <a class="el" href="structwiesel_1_1TransformComponent.html">TransformComponent</a> &amp;transform, bool show_grid=false)</td></tr>
 <tr class="memitem:addd5d0effc81c05731a50004cb1fa12a" id="r_addd5d0effc81c05731a50004cb1fa12a"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#addd5d0effc81c05731a50004cb1fa12a">RenderExternalView</a> (<a class="el" href="classwiesel_1_1MultiScene.html">MultiScene</a> &amp;scenes, <a class="el" href="classwiesel_1_1Scene.html">Scene</a> &amp;camera_scene, <a class="el" href="structwiesel_1_1CameraComponent.html">CameraComponent</a> &amp;camera, <a class="el" href="structwiesel_1_1TransformComponent.html">TransformComponent</a> &amp;transform, const <a class="el" href="structwiesel_1_1SceneManager_1_1ExternalViewOptions.html">ExternalViewOptions</a> &amp;options, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1RenderGraph.html">RenderGraph</a> &gt; &amp;graph)</td></tr>
 <tr class="memitem:aeb6e80bd1c9f7d35d6b158986aaad06f" id="r_aeb6e80bd1c9f7d35d6b158986aaad06f"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aeb6e80bd1c9f7d35d6b158986aaad06f">BeginFrame</a> ()</td></tr>
@@ -295,6 +297,40 @@ Public Member Functions</h2></td></tr>
           <td>(</td>
           <td class="paramtype">const glm::vec2 &amp;</td>          <td class="paramname"><span class="paramname"><em>size</em></span></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a425c3a28ab5e559f304d82947c204631" name="a425c3a28ab5e559f304d82947c204631"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a425c3a28ab5e559f304d82947c204631">&#9670;&#160;</a></span>game_picture()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1AttachmentTexture.html">AttachmentTexture</a> &gt; wiesel::SceneManager::game_picture </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a4648c1a2d79d22abf68ed8dd6caa68f4" name="a4648c1a2d79d22abf68ed8dd6caa68f4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4648c1a2d79d22abf68ed8dd6caa68f4">&#9670;&#160;</a></span>game_picture_descriptor()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; wiesel::SceneManager::game_picture_descriptor </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
         </tr>
       </table>
 </div><div class="memdoc">

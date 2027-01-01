@@ -103,7 +103,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a5a853098571099cb5003b1d3204f1340" id="r_a5a853098571099cb5003b1d3204f1340"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5a853098571099cb5003b1d3204f1340">AddDirectOf</a> (<a class="el" href="classwiesel_1_1Scene.html">Scene</a> &amp;scene)</td></tr>
 <tr class="memitem:a7de9f6fb59d43501f96d6ab058206373" id="r_a7de9f6fb59d43501f96d6ab058206373"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7de9f6fb59d43501f96d6ab058206373">AddDirect</a> (const <a class="el" href="structwiesel_1_1LightDirect.html">LightDirect</a> &amp;light, const glm::vec3 &amp;position, const glm::vec3 &amp;direction)</td></tr>
 <tr class="memitem:aeeeaef1d4efd0b15f351d9d59a08094f" id="r_aeeeaef1d4efd0b15f351d9d59a08094f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aeeeaef1d4efd0b15f351d9d59a08094f">AddPoint</a> (const <a class="el" href="structwiesel_1_1LightPoint.html">LightPoint</a> &amp;light, const glm::vec3 &amp;position)</td></tr>
-<tr class="memitem:a4c2df72bbb6e3c1ba5f936ce3cfdc753" id="r_a4c2df72bbb6e3c1ba5f936ce3cfdc753"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structwiesel_1_1LightsSkipped.html">LightsSkipped</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4c2df72bbb6e3c1ba5f936ce3cfdc753">Write</a> (<a class="el" href="structwiesel_1_1LightsUniformData.html">LightsUniformData</a> &amp;lights, std::vector&lt; <a class="el" href="structwiesel_1_1LightPoint.html">LightPoint</a> &gt; &amp;points, const glm::vec3 *focus=nullptr)</td></tr>
+<tr class="memitem:a350ed98028186c883d590ed4525ed491" id="r_a350ed98028186c883d590ed4525ed491"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structwiesel_1_1LightsSkipped.html">LightsSkipped</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a350ed98028186c883d590ed4525ed491">Write</a> (<a class="el" href="structwiesel_1_1LightsUniformData.html">LightsUniformData</a> &amp;lights, std::vector&lt; <a class="el" href="structwiesel_1_1LightPoint.html">LightPoint</a> &gt; &amp;points, std::span&lt; const glm::vec3 &gt; views={})</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ac5a8419afe26d35f66671bea14b8e1b6" name="ac5a8419afe26d35f66671bea14b8e1b6"></a>
@@ -204,8 +204,8 @@ Public Member Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a4c2df72bbb6e3c1ba5f936ce3cfdc753" name="a4c2df72bbb6e3c1ba5f936ce3cfdc753"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a4c2df72bbb6e3c1ba5f936ce3cfdc753">&#9670;&#160;</a></span>Write()</h2>
+<a id="a350ed98028186c883d590ed4525ed491" name="a350ed98028186c883d590ed4525ed491"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a350ed98028186c883d590ed4525ed491">&#9670;&#160;</a></span>Write()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -223,7 +223,7 @@ Public Member Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const glm::vec3 *</td>          <td class="paramname"><span class="paramname"><em>focus</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
+          <td class="paramtype">std::span&lt; const glm::vec3 &gt;</td>          <td class="paramname"><span class="paramname"><em>views</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">

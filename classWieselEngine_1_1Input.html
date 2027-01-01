@@ -98,6 +98,8 @@ $(function(){initNavTree('classWieselEngine_1_1Input.html','','classWieselEngine
 Static Public Member Functions</h2></td></tr>
 <tr class="memitem:a26949ba8568cf30c079c59c7e0c8b771" id="r_a26949ba8568cf30c079c59c7e0c8b771"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a26949ba8568cf30c079c59c7e0c8b771">GetAxis</a> (string axis)</td></tr>
 <tr class="memitem:a02fe85da4c86beb8fc9386f2eefb71ee" id="r_a02fe85da4c86beb8fc9386f2eefb71ee"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a02fe85da4c86beb8fc9386f2eefb71ee">GetKey</a> (string keyName)</td></tr>
+<tr class="memitem:abe0f8beade3e0ee7576828d4092561bc" id="r_abe0f8beade3e0ee7576828d4092561bc"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abe0f8beade3e0ee7576828d4092561bc">GetKey</a> (<a class="el" href="namespaceWieselEngine.html#aac2ddf61a0d5afd3136cab5ce84ba887">KeyCode</a> key)</td></tr>
+<tr class="memitem:a42a269c71454c8ef810481fca725e623" id="r_a42a269c71454c8ef810481fca725e623"><td class="memItemLeft" align="right" valign="top">static string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a42a269c71454c8ef810481fca725e623">GetKeyName</a> (<a class="el" href="namespaceWieselEngine.html#aac2ddf61a0d5afd3136cab5ce84ba887">KeyCode</a> key)</td></tr>
 <tr class="memitem:a2de3172d9d790b45468e63c6ff15cfe1" id="r_a2de3172d9d790b45468e63c6ff15cfe1"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2de3172d9d790b45468e63c6ff15cfe1">GetKeyDown</a> (string keyName)</td></tr>
 <tr class="memitem:ac7574e36786df07f06f46085c1670cae" id="r_ac7574e36786df07f06f46085c1670cae"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac7574e36786df07f06f46085c1670cae">GetKeyUp</a> (string keyName)</td></tr>
 <tr class="memitem:a2fed7e9e0f4072dbdfc595afa3b1fffd" id="r_a2fed7e9e0f4072dbdfc595afa3b1fffd"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2fed7e9e0f4072dbdfc595afa3b1fffd">SetCursorMode</a> (<a class="el" href="namespaceWieselEngine.html#afcb39fbae314e1f32b0aa5b8b6675e55">CursorMode</a> mode)</td></tr>
@@ -105,14 +107,27 @@ Static Public Member Functions</h2></td></tr>
 <tr class="memitem:adde7d8a370061fe0ba94ba0d7fb8e717" id="r_adde7d8a370061fe0ba94ba0d7fb8e717"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adde7d8a370061fe0ba94ba0d7fb8e717">GetMouseButton</a> (int button)</td></tr>
 <tr class="memitem:ab604a4f2c76522053640eb744fa46619" id="r_ab604a4f2c76522053640eb744fa46619"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab604a4f2c76522053640eb744fa46619">GetMouseButtonDown</a> (int button)</td></tr>
 <tr class="memitem:a9029f287dd31fdb938c8fded65c702dd" id="r_a9029f287dd31fdb938c8fded65c702dd"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9029f287dd31fdb938c8fded65c702dd">GetMouseButtonUp</a> (int button)</td></tr>
+<tr class="memitem:a35c4b83481baa15dfa2ebcd087bfc902" id="r_a35c4b83481baa15dfa2ebcd087bfc902"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="structWieselEngine_1_1Touch.html">Touch</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a35c4b83481baa15dfa2ebcd087bfc902">GetTouch</a> (int index)</td></tr>
+<tr class="memdesc:a35c4b83481baa15dfa2ebcd087bfc902"><td class="mdescLeft">&#160;</td><td class="mdescRight">A finger by its index below <a class="el" href="#a3ee8450ffd7e8648f617abfbfb0a8ced" title="The fingers that are down right now. One that goes down and up within a frame counts for that frame.">TouchCount</a>, the one that is down for the longest time first.  <br /></td></tr>
+<tr class="memitem:a7017a6a3e422e1df2e9159c9859b8ca9" id="r_a7017a6a3e422e1df2e9159c9859b8ca9"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7017a6a3e422e1df2e9159c9859b8ca9">ShowKeyboard</a> (bool shown)</td></tr>
+<tr class="memdesc:a7017a6a3e422e1df2e9159c9859b8ca9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Opens or closes the keyboard of a phone. What is typed goes to the text field with the focus and to OnKeyPressed. The player can close it as well. Does nothing on a desktop.  <br /></td></tr>
+<tr class="memitem:a8f1c40837e655f4b554026b280a54936" id="r_a8f1c40837e655f4b554026b280a54936"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8f1c40837e655f4b554026b280a54936">IsGamepadConnected</a> (int gamepadIndex)</td></tr>
+<tr class="memitem:afcca518a759e086db59a246ee40b18fa" id="r_afcca518a759e086db59a246ee40b18fa"><td class="memItemLeft" align="right" valign="top">static string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afcca518a759e086db59a246ee40b18fa">GetGamepadName</a> (int gamepadIndex)</td></tr>
+<tr class="memitem:a9ea17fa9d3e1226e4a9ccc2aeeff1922" id="r_a9ea17fa9d3e1226e4a9ccc2aeeff1922"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9ea17fa9d3e1226e4a9ccc2aeeff1922">Rumble</a> (int gamepadIndex, float low, float high, float seconds)</td></tr>
+<tr class="memitem:a70d3fd82a385f4d40749d9631a88f2ed" id="r_a70d3fd82a385f4d40749d9631a88f2ed"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a70d3fd82a385f4d40749d9631a88f2ed">Vibrate</a> (float low, float high, float seconds)</td></tr>
 <tr class="memitem:a44a8ce97d37deccf6f7696da1fbff38f" id="r_a44a8ce97d37deccf6f7696da1fbff38f"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a44a8ce97d37deccf6f7696da1fbff38f">GetGamepadButton</a> (int gamepadIndex, <a class="el" href="namespaceWieselEngine.html#a6c35aae2574ad7fd27686013dad2a1da">GamepadButton</a> button)</td></tr>
 <tr class="memitem:a156d1cb520f11a41f6d9c42d9247a48b" id="r_a156d1cb520f11a41f6d9c42d9247a48b"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a156d1cb520f11a41f6d9c42d9247a48b">GetGamepadAxis</a> (int gamepadIndex, <a class="el" href="namespaceWieselEngine.html#a0a0f93884c8b0095f7aa4c5f47853a50">GamepadAxis</a> axis)</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-properties" class="groupheader"><a id="properties" name="properties"></a>
 Properties</h2></td></tr>
+<tr class="memitem:a8e095f4de1aa6b30d71d5a095b6ce6e2" id="r_a8e095f4de1aa6b30d71d5a095b6ce6e2"><td class="memItemLeft" align="right" valign="top">static string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8e095f4de1aa6b30d71d5a095b6ce6e2">Clipboard</a><code> [get, set]</code></td></tr>
 <tr class="memitem:a308f2b7946cfd18ac5b673dfffb51aab" id="r_a308f2b7946cfd18ac5b673dfffb51aab"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a308f2b7946cfd18ac5b673dfffb51aab">MouseX</a><code> [get]</code></td></tr>
 <tr class="memitem:afba7732ecbee948d853c7e334c4b0c01" id="r_afba7732ecbee948d853c7e334c4b0c01"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afba7732ecbee948d853c7e334c4b0c01">MouseY</a><code> [get]</code></td></tr>
 <tr class="memitem:a4707cde9a17b8a30bd695f5bbe49500a" id="r_a4707cde9a17b8a30bd695f5bbe49500a"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="classWieselEngine_1_1Vector2f.html">Vector2f</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4707cde9a17b8a30bd695f5bbe49500a">MousePosition</a><code> [get]</code></td></tr>
+<tr class="memitem:a3ee8450ffd7e8648f617abfbfb0a8ced" id="r_a3ee8450ffd7e8648f617abfbfb0a8ced"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3ee8450ffd7e8648f617abfbfb0a8ced">TouchCount</a><code> [get]</code></td></tr>
+<tr class="memdesc:a3ee8450ffd7e8648f617abfbfb0a8ced"><td class="mdescLeft">&#160;</td><td class="mdescRight">The fingers that are down right now. One that goes down and up within a frame counts for that frame.  <br /></td></tr>
+<tr class="memitem:a1187194050909904fc0985e1a3a8fe29" id="r_a1187194050909904fc0985e1a3a8fe29"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1187194050909904fc0985e1a3a8fe29">HasTouchscreen</a><code> [get]</code></td></tr>
+<tr class="memitem:aa5392338d945233ecf26fd5b1dd7fe8f" id="r_aa5392338d945233ecf26fd5b1dd7fe8f"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa5392338d945233ecf26fd5b1dd7fe8f">CanVibrate</a><code> [get]</code></td></tr>
 <tr class="memitem:a5446fc17f993e189280f1ec2afd8de1f" id="r_a5446fc17f993e189280f1ec2afd8de1f"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5446fc17f993e189280f1ec2afd8de1f">ConnectedGamepadCount</a><code> [get]</code></td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
@@ -224,8 +239,58 @@ Properties</h2></td></tr>
 
 </div>
 </div>
+<a id="afcca518a759e086db59a246ee40b18fa" name="afcca518a759e086db59a246ee40b18fa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afcca518a759e086db59a246ee40b18fa">&#9670;&#160;</a></span>GetGamepadName()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">string WieselEngine.Input.GetGamepadName </td>
+          <td>(</td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>gamepadIndex</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="abe0f8beade3e0ee7576828d4092561bc" name="abe0f8beade3e0ee7576828d4092561bc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abe0f8beade3e0ee7576828d4092561bc">&#9670;&#160;</a></span>GetKey() <span class="overload">[1/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool WieselEngine.Input.GetKey </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="namespaceWieselEngine.html#aac2ddf61a0d5afd3136cab5ce84ba887">KeyCode</a></td>          <td class="paramname"><span class="paramname"><em>key</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a02fe85da4c86beb8fc9386f2eefb71ee" name="a02fe85da4c86beb8fc9386f2eefb71ee"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a02fe85da4c86beb8fc9386f2eefb71ee">&#9670;&#160;</a></span>GetKey()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a02fe85da4c86beb8fc9386f2eefb71ee">&#9670;&#160;</a></span>GetKey() <span class="overload">[2/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -262,6 +327,31 @@ Properties</h2></td></tr>
           <td class="memname">bool WieselEngine.Input.GetKeyDown </td>
           <td>(</td>
           <td class="paramtype">string</td>          <td class="paramname"><span class="paramname"><em>keyName</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a42a269c71454c8ef810481fca725e623" name="a42a269c71454c8ef810481fca725e623"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a42a269c71454c8ef810481fca725e623">&#9670;&#160;</a></span>GetKeyName()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">string WieselEngine.Input.GetKeyName </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="namespaceWieselEngine.html#aac2ddf61a0d5afd3136cab5ce84ba887">KeyCode</a></td>          <td class="paramname"><span class="paramname"><em>key</em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -374,6 +464,97 @@ Properties</h2></td></tr>
 
 </div>
 </div>
+<a id="a35c4b83481baa15dfa2ebcd087bfc902" name="a35c4b83481baa15dfa2ebcd087bfc902"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a35c4b83481baa15dfa2ebcd087bfc902">&#9670;&#160;</a></span>GetTouch()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structWieselEngine_1_1Touch.html">Touch</a> WieselEngine.Input.GetTouch </td>
+          <td>(</td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>index</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A finger by its index below <a class="el" href="#a3ee8450ffd7e8648f617abfbfb0a8ced" title="The fingers that are down right now. One that goes down and up within a frame counts for that frame.">TouchCount</a>, the one that is down for the longest time first. </p>
+
+</div>
+</div>
+<a id="a8f1c40837e655f4b554026b280a54936" name="a8f1c40837e655f4b554026b280a54936"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8f1c40837e655f4b554026b280a54936">&#9670;&#160;</a></span>IsGamepadConnected()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool WieselEngine.Input.IsGamepadConnected </td>
+          <td>(</td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>gamepadIndex</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a9ea17fa9d3e1226e4a9ccc2aeeff1922" name="a9ea17fa9d3e1226e4a9ccc2aeeff1922"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9ea17fa9d3e1226e4a9ccc2aeeff1922">&#9670;&#160;</a></span>Rumble()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void WieselEngine.Input.Rumble </td>
+          <td>(</td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>gamepadIndex</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>low</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>high</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>seconds</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a2fed7e9e0f4072dbdfc595afa3b1fffd" name="a2fed7e9e0f4072dbdfc595afa3b1fffd"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2fed7e9e0f4072dbdfc595afa3b1fffd">&#9670;&#160;</a></span>SetCursorMode()</h2>
 
@@ -399,7 +580,112 @@ Properties</h2></td></tr>
 
 </div>
 </div>
+<a id="a7017a6a3e422e1df2e9159c9859b8ca9" name="a7017a6a3e422e1df2e9159c9859b8ca9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7017a6a3e422e1df2e9159c9859b8ca9">&#9670;&#160;</a></span>ShowKeyboard()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void WieselEngine.Input.ShowKeyboard </td>
+          <td>(</td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>shown</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Opens or closes the keyboard of a phone. What is typed goes to the text field with the focus and to OnKeyPressed. The player can close it as well. Does nothing on a desktop. </p>
+
+</div>
+</div>
+<a id="a70d3fd82a385f4d40749d9631a88f2ed" name="a70d3fd82a385f4d40749d9631a88f2ed"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a70d3fd82a385f4d40749d9631a88f2ed">&#9670;&#160;</a></span>Vibrate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void WieselEngine.Input.Vibrate </td>
+          <td>(</td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>low</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>high</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>seconds</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a name="doc-property-members" id="doc-property-members"></a><h2 id="header-doc-property-members" class="groupheader">Property Documentation</h2>
+<a id="aa5392338d945233ecf26fd5b1dd7fe8f" name="aa5392338d945233ecf26fd5b1dd7fe8f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa5392338d945233ecf26fd5b1dd7fe8f">&#9670;&#160;</a></span>CanVibrate</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool WieselEngine.Input.CanVibrate</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel get">get</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a8e095f4de1aa6b30d71d5a095b6ce6e2" name="a8e095f4de1aa6b30d71d5a095b6ce6e2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8e095f4de1aa6b30d71d5a095b6ce6e2">&#9670;&#160;</a></span>Clipboard</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">string WieselEngine.Input.Clipboard</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel get">get</span><span class="mlabel set">set</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a5446fc17f993e189280f1ec2afd8de1f" name="a5446fc17f993e189280f1ec2afd8de1f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5446fc17f993e189280f1ec2afd8de1f">&#9670;&#160;</a></span>ConnectedGamepadCount</h2>
 
@@ -411,6 +697,28 @@ Properties</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">int WieselEngine.Input.ConnectedGamepadCount</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel get">get</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a1187194050909904fc0985e1a3a8fe29" name="a1187194050909904fc0985e1a3a8fe29"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1187194050909904fc0985e1a3a8fe29">&#9670;&#160;</a></span>HasTouchscreen</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool WieselEngine.Input.HasTouchscreen</td>
         </tr>
       </table>
   </td>
@@ -485,6 +793,31 @@ Properties</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a3ee8450ffd7e8648f617abfbfb0a8ced" name="a3ee8450ffd7e8648f617abfbfb0a8ced"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3ee8450ffd7e8648f617abfbfb0a8ced">&#9670;&#160;</a></span>TouchCount</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int WieselEngine.Input.TouchCount</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span><span class="mlabel get">get</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The fingers that are down right now. One that goes down and up within a frame counts for that frame. </p>
+<p>The finger that went down last is also the mouse with its left button, which is how the UI works with fingers. </p>
 
 </div>
 </div>

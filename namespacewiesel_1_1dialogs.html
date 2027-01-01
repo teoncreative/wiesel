@@ -104,6 +104,8 @@ Functions</h2></td></tr>
 <tr class="memitem:a4963a3abf928929087eacb6d4fe46745" id="r_a4963a3abf928929087eacb6d4fe46745"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4963a3abf928929087eacb6d4fe46745">OpenFileDialog</a> (std::vector&lt; <a class="el" href="structwiesel_1_1dialogs_1_1FilterEntry.html">FilterEntry</a> &gt; filters, std::function&lt; void(const std::string &amp;)&gt; fn)</td></tr>
 <tr class="memitem:af97f67b75cd9d0614543af24dfc071fe" id="r_af97f67b75cd9d0614543af24dfc071fe"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af97f67b75cd9d0614543af24dfc071fe">SaveFileDialog</a> (std::vector&lt; <a class="el" href="structwiesel_1_1dialogs_1_1FilterEntry.html">FilterEntry</a> &gt; filters, std::function&lt; void(const std::string &amp;)&gt; fn)</td></tr>
 <tr class="memitem:a42d1d7d8ed06596938d47cca8bfab295" id="r_a42d1d7d8ed06596938d47cca8bfab295"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a42d1d7d8ed06596938d47cca8bfab295">SelectFolderDialog</a> (std::function&lt; void(const std::string &amp;)&gt; fn)</td></tr>
+<tr class="memitem:ac8c95f4fc5d1ada7a01cfadc18354b4a" id="r_ac8c95f4fc5d1ada7a01cfadc18354b4a"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac8c95f4fc5d1ada7a01cfadc18354b4a">ShowFolder</a> (const std::filesystem::path &amp;folder)</td></tr>
+<tr class="memitem:a8f9265586e12cd101f39e589783299ae" id="r_a8f9265586e12cd101f39e589783299ae"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8f9265586e12cd101f39e589783299ae">FileUrl</a> (const std::filesystem::path &amp;path)</td></tr>
 <tr class="memitem:ae65eab8a61b3a787aad7cecb7eb68154" id="r_ae65eab8a61b3a787aad7cecb7eb68154"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae65eab8a61b3a787aad7cecb7eb68154">Destroy</a> ()</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
@@ -117,6 +119,23 @@ Functions</h2></td></tr>
           <td class="memname">void wiesel::dialogs::Destroy </td>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a8f9265586e12cd101f39e589783299ae" name="a8f9265586e12cd101f39e589783299ae"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8f9265586e12cd101f39e589783299ae">&#9670;&#160;</a></span>FileUrl()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string wiesel::dialogs::FileUrl </td>
+          <td>(</td>
+          <td class="paramtype">const std::filesystem::path &amp;</td>          <td class="paramname"><span class="paramname"><em>path</em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -193,6 +212,23 @@ Functions</h2></td></tr>
           <td class="memname">void wiesel::dialogs::SelectFolderDialog </td>
           <td>(</td>
           <td class="paramtype">std::function&lt; void(const std::string &amp;)&gt;</td>          <td class="paramname"><span class="paramname"><em>fn</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ac8c95f4fc5d1ada7a01cfadc18354b4a" name="ac8c95f4fc5d1ada7a01cfadc18354b4a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac8c95f4fc5d1ada7a01cfadc18354b4a">&#9670;&#160;</a></span>ShowFolder()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::dialogs::ShowFolder </td>
+          <td>(</td>
+          <td class="paramtype">const std::filesystem::path &amp;</td>          <td class="paramname"><span class="paramname"><em>folder</em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>

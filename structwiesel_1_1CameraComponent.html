@@ -101,6 +101,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a3442d7f2bff3875a5906baf7347b9d37" id="r_a3442d7f2bff3875a5906baf7347b9d37"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3442d7f2bff3875a5906baf7347b9d37">CameraComponent</a> ()=default</td></tr>
 <tr class="memitem:a66655211bcfbd8bdd75db789324845a1" id="r_a66655211bcfbd8bdd75db789324845a1"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a66655211bcfbd8bdd75db789324845a1">CameraComponent</a> (const CameraComponent &amp;)=default</td></tr>
 <tr class="memitem:a37c60be1155eb0031f37eec88c27777e" id="r_a37c60be1155eb0031f37eec88c27777e"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a37c60be1155eb0031f37eec88c27777e">~CameraComponent</a> ()=default</td></tr>
+<tr class="memitem:a755e297cc53b4abb8984ef87529f82dc" id="r_a755e297cc53b4abb8984ef87529f82dc"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structwiesel_1_1ViewArea.html">ViewArea</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a755e297cc53b4abb8984ef87529f82dc">AreaIn</a> (const glm::vec2 &amp;view_size) const</td></tr>
+<tr class="memitem:a9d17f8875a9f68847d70cf75c143b067" id="r_a9d17f8875a9f68847d70cf75c143b067"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9d17f8875a9f68847d70cf75c143b067">Fit</a> (const glm::vec2 &amp;view_size)</td></tr>
 <tr class="memitem:a024add5bbdda0e43ae32c50ff6215dcb" id="r_a024add5bbdda0e43ae32c50ff6215dcb"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a024add5bbdda0e43ae32c50ff6215dcb">UpdateProjection</a> ()</td></tr>
 <tr class="memitem:a0115d699b313278933a06dd7653db0cb" id="r_a0115d699b313278933a06dd7653db0cb"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0115d699b313278933a06dd7653db0cb">UpdateView</a> (const glm::mat4 &amp;worldTransform)</td></tr>
 <tr class="memitem:a30b3567b1ef751b19300e5eb843228cc" id="r_a30b3567b1ef751b19300e5eb843228cc"><td class="memItemLeft" align="right" valign="top">glm::mat4&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a30b3567b1ef751b19300e5eb843228cc">BuildProjection</a> (float z_near, float z_far) const</td></tr>
@@ -117,6 +119,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:adb9bd61233be1eb598c1b57f41bd2359" id="r_adb9bd61233be1eb598c1b57f41bd2359"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adb9bd61233be1eb598c1b57f41bd2359">far_plane</a> = 1000.0f</td></tr>
 <tr class="memitem:a477ed2ae3737dd5b07cb9c5f36cbcb84" id="r_a477ed2ae3737dd5b07cb9c5f36cbcb84"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a477ed2ae3737dd5b07cb9c5f36cbcb84">aspect_ratio</a> = 0.0</td></tr>
 <tr class="memitem:abcdc14c4637430e3c2871e670b7c615b" id="r_abcdc14c4637430e3c2871e670b7c615b"><td class="memItemLeft" align="right" valign="top">glm::vec4&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abcdc14c4637430e3c2871e670b7c615b">background_color</a></td></tr>
+<tr class="memitem:a17160153260e8faa65cb65413237185e" id="r_a17160153260e8faa65cb65413237185e"><td class="memItemLeft" align="right" valign="top">glm::vec4&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a17160153260e8faa65cb65413237185e">view</a> = <a class="el" href="namespacewiesel.html#a5d14f14d4a79d0a364e2bc484d1c80cf">kWholeView</a></td></tr>
 <tr class="memitem:a042b17100c7314a43561f6cd3e93322b" id="r_a042b17100c7314a43561f6cd3e93322b"><td class="memItemLeft" align="right" valign="top">glm::mat4&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a042b17100c7314a43561f6cd3e93322b">view_matrix</a></td></tr>
 <tr class="memitem:ac3e2382465b083ee2c7c7ab0733920ed" id="r_ac3e2382465b083ee2c7c7ab0733920ed"><td class="memItemLeft" align="right" valign="top">glm::mat4&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac3e2382465b083ee2c7c7ab0733920ed">projection</a></td></tr>
 <tr class="memitem:a029dd500d8fd09a5ee4b440b911f2fbb" id="r_a029dd500d8fd09a5ee4b440b911f2fbb"><td class="memItemLeft" align="right" valign="top">glm::mat4&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a029dd500d8fd09a5ee4b440b911f2fbb">inv_projection</a></td></tr>
@@ -135,6 +138,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a4aaed87151840cbf400128c45e7f759c" id="r_a4aaed87151840cbf400128c45e7f759c"><td class="memItemLeft" align="right" valign="top">glm::vec3&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4aaed87151840cbf400128c45e7f759c">previous_light_dir</a></td></tr>
 <tr class="memitem:a284ed8960af1a2f2dd8094290c92b55b" id="r_a284ed8960af1a2f2dd8094290c92b55b"><td class="memItemLeft" align="right" valign="top">glm::mat4&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a284ed8960af1a2f2dd8094290c92b55b">prev_view_projection</a> {1.0f}</td></tr>
 <tr class="memitem:aaf4b8fac76607f4e3af8ccd92a956e8b" id="r_aaf4b8fac76607f4e3af8ccd92a956e8b"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aaf4b8fac76607f4e3af8ccd92a956e8b">taa_frame_count</a> = 0</td></tr>
+<tr class="memitem:a1897b0dc7e0a0583d5e6521c0aa02051" id="r_a1897b0dc7e0a0583d5e6521c0aa02051"><td class="memItemLeft" align="right" valign="top">uint64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1897b0dc7e0a0583d5e6521c0aa02051">last_drawn_frame</a> = 0</td></tr>
 <tr class="memitem:a5d059701813ff842c36989d4ed9ebbd4" id="r_a5d059701813ff842c36989d4ed9ebbd4"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5d059701813ff842c36989d4ed9ebbd4">force_light_reset</a> = false</td></tr>
 <tr class="memitem:aa148fa38ab539da92a55146a364c2434" id="r_aa148fa38ab539da92a55146a364c2434"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa148fa38ab539da92a55146a364c2434">pos_changed</a> = true</td></tr>
 <tr class="memitem:a1dc6ae6aac3e7f45bbdd9fd75209d7de" id="r_a1dc6ae6aac3e7f45bbdd9fd75209d7de"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1dc6ae6aac3e7f45bbdd9fd75209d7de">view_changed</a> = true</td></tr>
@@ -217,6 +221,23 @@ Public Attributes</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a755e297cc53b4abb8984ef87529f82dc" name="a755e297cc53b4abb8984ef87529f82dc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a755e297cc53b4abb8984ef87529f82dc">&#9670;&#160;</a></span>AreaIn()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structwiesel_1_1ViewArea.html">ViewArea</a> wiesel::CameraComponent::AreaIn </td>
+          <td>(</td>
+          <td class="paramtype">const glm::vec2 &amp;</td>          <td class="paramname"><span class="paramname"><em>view_size</em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a30b3567b1ef751b19300e5eb843228cc" name="a30b3567b1ef751b19300e5eb843228cc"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a30b3567b1ef751b19300e5eb843228cc">&#9670;&#160;</a></span>BuildProjection()</h2>
 
@@ -265,6 +286,23 @@ Public Attributes</h2></td></tr>
           <td class="memname">void wiesel::CameraComponent::ExtractFrustumPlanes </td>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a9d17f8875a9f68847d70cf75c143b067" name="a9d17f8875a9f68847d70cf75c143b067"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9d17f8875a9f68847d70cf75c143b067">&#9670;&#160;</a></span>Fit()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::CameraComponent::Fit </td>
+          <td>(</td>
+          <td class="paramtype">const glm::vec2 &amp;</td>          <td class="paramname"><span class="paramname"><em>view_size</em></span></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -460,6 +498,20 @@ Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">glm::mat4 wiesel::CameraComponent::inv_view_matrix</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a1897b0dc7e0a0583d5e6521c0aa02051" name="a1897b0dc7e0a0583d5e6521c0aa02051"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1897b0dc7e0a0583d5e6521c0aa02051">&#9670;&#160;</a></span>last_drawn_frame</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint64_t wiesel::CameraComponent::last_drawn_frame = 0</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -684,6 +736,20 @@ Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">uint32_t wiesel::CameraComponent::taa_frame_count = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a17160153260e8faa65cb65413237185e" name="a17160153260e8faa65cb65413237185e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a17160153260e8faa65cb65413237185e">&#9670;&#160;</a></span>view</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">glm::vec4 wiesel::CameraComponent::view = <a class="el" href="namespacewiesel.html#a5d14f14d4a79d0a364e2bc484d1c80cf">kWholeView</a></td>
         </tr>
       </table>
 </div><div class="memdoc">

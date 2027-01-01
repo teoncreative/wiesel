@@ -99,6 +99,7 @@ $(function(){initNavTree('classwiesel_1_1Renderer.html','','classwiesel_1_1Rende
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
 <tr class="memitem:MeshDrawPrep" id="r_MeshDrawPrep"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structwiesel_1_1Renderer_1_1MeshDrawPrep.html">MeshDrawPrep</a></td></tr>
+<tr class="memitem:BufferWrite" id="r_BufferWrite"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structwiesel_1_1Renderer_1_1BufferWrite.html">BufferWrite</a></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
@@ -107,6 +108,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:aac95e4ad9bc121eaa8a16fc99ec67c06" id="r_aac95e4ad9bc121eaa8a16fc99ec67c06"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aac95e4ad9bc121eaa8a16fc99ec67c06">Initialize</a> (const <a class="el" href="structwiesel_1_1RendererProperties.html">RendererProperties</a> &amp;&amp;props)</td></tr>
 <tr class="memitem:a5e2bc7acb533776b172fa3c0e694002e" id="r_a5e2bc7acb533776b172fa3c0e694002e"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
 <tr class="memitem:a5e2bc7acb533776b172fa3c0e694002e template"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1MemoryBuffer.html">MemoryBuffer</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5e2bc7acb533776b172fa3c0e694002e">CreateVertexBuffer</a> (const std::string &amp;debug_name, std::vector&lt; T &gt; vertices)</td></tr>
+<tr class="memitem:ac49828fa18227df5282af786b5b9459c" id="r_ac49828fa18227df5282af786b5b9459c"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1MemoryBuffer.html">MemoryBuffer</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac49828fa18227df5282af786b5b9459c">CreateHostBuffer</a> (const std::string &amp;debug_name, VkBufferUsageFlags usage, std::initializer_list&lt; std::span&lt; const std::byte &gt; &gt; parts)</td></tr>
 <tr class="memitem:ad592094e99b06c9ea7222afd1a524ec5" id="r_ad592094e99b06c9ea7222afd1a524ec5"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1IndexBuffer.html">IndexBuffer</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad592094e99b06c9ea7222afd1a524ec5">CreateIndexBuffer</a> (const std::string &amp;debug_name, std::vector&lt; <a class="el" href="namespacewiesel.html#a5a95df43563cf52972481487d88c6f1a">Index</a> &gt; indices)</td></tr>
 <tr class="memitem:af337101526e7a66611fec48dea76c95e" id="r_af337101526e7a66611fec48dea76c95e"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1UniformBuffer.html">UniformBuffer</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af337101526e7a66611fec48dea76c95e">CreateUniformBuffer</a> (const std::string &amp;debug_name, VkDeviceSize size)</td></tr>
 <tr class="memitem:af48b4719ad3e9b554fca03ee643494f7" id="r_af48b4719ad3e9b554fca03ee643494f7"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1UniformBuffer.html">UniformBuffer</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af48b4719ad3e9b554fca03ee643494f7">CreateStorageBuffer</a> (const std::string &amp;debug_name, VkDeviceSize size)</td></tr>
@@ -122,8 +124,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a434a60245189457823cac30bcb040c28" id="r_a434a60245189457823cac30bcb040c28"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a434a60245189457823cac30bcb040c28">CreateTexture</a> (const std::string &amp;path, const <a class="el" href="structwiesel_1_1TextureProps.html">TextureProps</a> &amp;texture_props, const <a class="el" href="structwiesel_1_1SamplerProps.html">SamplerProps</a> &amp;sampler_props)</td></tr>
 <tr class="memitem:a847bdc6be88463ff564d443126f3ccd3" id="r_a847bdc6be88463ff564d443126f3ccd3"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a847bdc6be88463ff564d443126f3ccd3">CreateTexture</a> (void *buffer, size_t size_per_pixel, const <a class="el" href="structwiesel_1_1TextureProps.html">TextureProps</a> &amp;texture_props, const <a class="el" href="structwiesel_1_1SamplerProps.html">SamplerProps</a> &amp;sampler_props)</td></tr>
 <tr class="memitem:a7c554902d36bc0af4615e5049f829d28" id="r_a7c554902d36bc0af4615e5049f829d28"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7c554902d36bc0af4615e5049f829d28">CreateTexture</a> (const <a class="el" href="structwiesel_1_1TextureImage.html">TextureImage</a> &amp;image, bool srgb, uint32_t first_level, const <a class="el" href="structwiesel_1_1SamplerProps.html">SamplerProps</a> &amp;sampler_props)</td></tr>
-<tr class="memitem:adad9e05b73449d9ba4af497d6191c048" id="r_adad9e05b73449d9ba4af497d6191c048"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adad9e05b73449d9ba4af497d6191c048">CreateCubemapTexture</a> (const std::array&lt; std::string, 6 &gt; &amp;paths, const <a class="el" href="structwiesel_1_1TextureProps.html">TextureProps</a> &amp;texture_props, const <a class="el" href="structwiesel_1_1SamplerProps.html">SamplerProps</a> &amp;sampler_props)</td></tr>
-<tr class="memitem:a977c39b59e61a27082bd83433a0aa12a" id="r_a977c39b59e61a27082bd83433a0aa12a"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a977c39b59e61a27082bd83433a0aa12a">CreateCubemapTextureFromSingle</a> (const std::string &amp;virtual_path, const <a class="el" href="structwiesel_1_1TextureProps.html">TextureProps</a> &amp;texture_props, const <a class="el" href="structwiesel_1_1SamplerProps.html">SamplerProps</a> &amp;sampler_props)</td></tr>
+<tr class="memitem:a783d88a79b08eba7cfbcdb992db047b7" id="r_a783d88a79b08eba7cfbcdb992db047b7"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a783d88a79b08eba7cfbcdb992db047b7">CreateCubemapTexture</a> (std::span&lt; const uint8_t &gt; pixels, VkFormat format, uint32_t size, uint32_t levels)</td></tr>
 <tr class="memitem:ab305d462e7ef84ef51fbf3ac8ee7a98c" id="r_ab305d462e7ef84ef51fbf3ac8ee7a98c"><td class="memItemLeft" align="right" valign="top">VkSampler&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab305d462e7ef84ef51fbf3ac8ee7a98c">CreateTextureSampler</a> (uint32_t mip_levels, const <a class="el" href="structwiesel_1_1SamplerProps.html">SamplerProps</a> &amp;props)</td></tr>
 <tr class="memitem:ae653f8c2dde5af435f9185e7ca8c2cef" id="r_ae653f8c2dde5af435f9185e7ca8c2cef"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1AttachmentTexture.html">AttachmentTexture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae653f8c2dde5af435f9185e7ca8c2cef">CreateAttachmentTexture</a> (const <a class="el" href="structwiesel_1_1AttachmentTextureProps.html">AttachmentTextureProps</a> &amp;props)</td></tr>
 <tr class="memitem:aaa2080f63cbd0e0f59601d577b52b591" id="r_aaa2080f63cbd0e0f59601d577b52b591"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aaa2080f63cbd0e0f59601d577b52b591">SetAttachmentTextureBuffer</a> (std::shared_ptr&lt; <a class="el" href="classwiesel_1_1AttachmentTexture.html">AttachmentTexture</a> &gt; texture, const void *buffer, size_t size_per_pixel)</td></tr>
@@ -150,8 +151,6 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ab354a73b06e4f98243859ff8143a38c6" id="r_ab354a73b06e4f98243859ff8143a38c6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab354a73b06e4f98243859ff8143a38c6">SetRecreateResources</a> (bool value)</td></tr>
 <tr class="memitem:aa7894691e37c38ecbb812d2f0a03d62e" id="r_aa7894691e37c38ecbb812d2f0a03d62e"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa7894691e37c38ecbb812d2f0a03d62e">GetInstanceBufferGeneration</a> () const</td></tr>
 <tr class="memitem:ac3be87f9aab177120ef670625c8b8b7a" id="r_ac3be87f9aab177120ef670625c8b8b7a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac3be87f9aab177120ef670625c8b8b7a">ClearRecreateResources</a> ()</td></tr>
-<tr class="memitem:a1f0d5e8249113f8764cc1c9f929b728a" id="r_a1f0d5e8249113f8764cc1c9f929b728a"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1f0d5e8249113f8764cc1c9f929b728a">GetFinalOutputDescriptor</a> () const</td></tr>
-<tr class="memitem:afffa902aa8d5a77a24d957e569742add" id="r_afffa902aa8d5a77a24d957e569742add"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1AttachmentTexture.html">AttachmentTexture</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afffa902aa8d5a77a24d957e569742add">GetFinalOutputImage</a> () const</td></tr>
 <tr class="memitem:a8a831f62789d39abfe8de691f70c6563" id="r_a8a831f62789d39abfe8de691f70c6563"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> VkDevice&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8a831f62789d39abfe8de691f70c6563">GetLogicalDevice</a> ()</td></tr>
 <tr class="memitem:a4a44f3c7167f4fb2f19f9c1fb5b43d17" id="r_a4a44f3c7167f4fb2f19f9c1fb5b43d17"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> VkPipelineCache&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4a44f3c7167f4fb2f19f9c1fb5b43d17">pipeline_cache</a> () const</td></tr>
 <tr class="memitem:a31a565f609af7c021cc3fa26f5c1e8c4" id="r_a31a565f609af7c021cc3fa26f5c1e8c4"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> struct VmaAllocator_T *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a31a565f609af7c021cc3fa26f5c1e8c4">GetAllocator</a> ()</td></tr>
@@ -179,6 +178,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:af9df64efba1074f3347eaaca1ff66d7d" id="r_af9df64efba1074f3347eaaca1ff66d7d"><td class="memItemLeft" align="right" valign="top">PFN_vkCmdTraceRaysKHR&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af9df64efba1074f3347eaaca1ff66d7d">vkCmdTraceRaysKHR</a> () const</td></tr>
 <tr class="memitem:a5c7ee3459a0634e9db3299cd2e66f350" id="r_a5c7ee3459a0634e9db3299cd2e66f350"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> std::shared_ptr&lt; <a class="el" href="#aab8a85055db1222f0cf331cefeac4e84">AccelerationStructureManager</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5c7ee3459a0634e9db3299cd2e66f350">GetASManager</a> () const</td></tr>
 <tr class="memitem:aa5c640d975be7919fa660a059172fe6e" id="r_aa5c640d975be7919fa660a059172fe6e"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> const std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Pipeline.html">Pipeline</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa5c640d975be7919fa660a059172fe6e">GetPresentPipeline</a> () const</td></tr>
+<tr class="memitem:ab1999e1459a89ac34eeb5c3406ca73b8" id="r_ab1999e1459a89ac34eeb5c3406ca73b8"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> const std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab1999e1459a89ac34eeb5c3406ca73b8">GetBlankTexture</a> () const</td></tr>
 <tr class="memitem:aad1ef15d722de59b3fce458867e91b1d" id="r_aad1ef15d722de59b3fce458867e91b1d"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> const std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Sampler.html">Sampler</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aad1ef15d722de59b3fce458867e91b1d">GetDefaultLinearSampler</a> () const</td></tr>
 <tr class="memitem:a25deb237b5ac3caf5d7f73bda7f45835" id="r_a25deb237b5ac3caf5d7f73bda7f45835"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> const std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Sampler.html">Sampler</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a25deb237b5ac3caf5d7f73bda7f45835">GetDefaultNearestSampler</a> () const</td></tr>
 <tr class="memitem:acbe5b005e3c6f82745af6381315e036f" id="r_acbe5b005e3c6f82745af6381315e036f"><td class="memItemLeft" align="right" valign="top"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> const std::shared_ptr&lt; <a class="el" href="classwiesel_1_1MemoryBuffer.html">MemoryBuffer</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acbe5b005e3c6f82745af6381315e036f">GetQuadIndexBuffer</a> () const</td></tr>
@@ -194,6 +194,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a7c1fe3be9f4afbdfa74e8a733933f74c" id="r_a7c1fe3be9f4afbdfa74e8a733933f74c"><td class="memItemLeft" align="right" valign="top">VkFormat&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7c1fe3be9f4afbdfa74e8a733933f74c">FindDepthStencilFormat</a> ()</td></tr>
 <tr class="memitem:a91afc750b083de28b1d8b6e297d296e8" id="r_a91afc750b083de28b1d8b6e297d296e8"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a91afc750b083de28b1d8b6e297d296e8">SetViewport</a> (VkExtent2D extent, VkCommandBuffer cmd=VK_NULL_HANDLE)</td></tr>
 <tr class="memitem:aeda29666fa458ea1d1844cb5feeaf76d" id="r_aeda29666fa458ea1d1844cb5feeaf76d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aeda29666fa458ea1d1844cb5feeaf76d">SetViewport</a> (glm::vec2 extent, VkCommandBuffer cmd=VK_NULL_HANDLE)</td></tr>
+<tr class="memitem:ace167e6a81d83e35ae94434a4566fbbc" id="r_ace167e6a81d83e35ae94434a4566fbbc"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ace167e6a81d83e35ae94434a4566fbbc">SetViewport</a> (glm::vec2 position, glm::vec2 extent, VkCommandBuffer cmd=VK_NULL_HANDLE)</td></tr>
 <tr class="memitem:a1ec4ea9208e1e76259ea850f93706a48" id="r_a1ec4ea9208e1e76259ea850f93706a48"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1ec4ea9208e1e76259ea850f93706a48">SetScissor</a> (int x, int y, int width, int height, VkCommandBuffer cmd=VK_NULL_HANDLE)</td></tr>
 <tr class="memitem:ae6f175b3cc8233ec1c061d54907eab55" id="r_ae6f175b3cc8233ec1c061d54907eab55"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae6f175b3cc8233ec1c061d54907eab55">DrawMeshSimple</a> (VkCommandBuffer cmd, std::shared_ptr&lt; <a class="el" href="#aa41a130f156b145bffb3f4b5172c4c93">Mesh</a> &gt; mesh, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; bone_descriptor=nullptr)</td></tr>
 <tr class="memitem:ae7f58f74d3c52758185593f7fb9c89b2" id="r_ae7f58f74d3c52758185593f7fb9c89b2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae7f58f74d3c52758185593f7fb9c89b2">DrawMeshCmd</a> (VkCommandBuffer cmd, std::shared_ptr&lt; <a class="el" href="#aa41a130f156b145bffb3f4b5172c4c93">Mesh</a> &gt; mesh, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; mesh_descriptors, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; bone_descriptors, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; global_descriptors, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; ibl_descriptors, uint32_t first_instance, uint32_t lod)</td></tr>
@@ -201,15 +202,18 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a6e6e2435e3ad36ae1a525ccb01a78a40" id="r_a6e6e2435e3ad36ae1a525ccb01a78a40"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6e6e2435e3ad36ae1a525ccb01a78a40">DrawSkinnedMeshRenderer</a> (<a class="el" href="structwiesel_1_1SkinnedMeshRendererComponent.html">SkinnedMeshRendererComponent</a> &amp;mesh_renderer, const <a class="el" href="structwiesel_1_1TransformComponent.html">TransformComponent</a> &amp;transform, const <a class="el" href="structwiesel_1_1SkeletalAnimRuntime.html">SkeletalAnimRuntime</a> *skel_runtime, bool shadow_pass, bool transparent_pass=false, entt::entity entity_handle=entt::null, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; ibl_descriptor=nullptr)</td></tr>
 <tr class="memitem:a067dc3c1971204a801061f30a7ecb73e" id="r_a067dc3c1971204a801061f30a7ecb73e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a067dc3c1971204a801061f30a7ecb73e">DrawSprite</a> (<a class="el" href="classwiesel_1_1SpriteRendererComponent.html">SpriteRendererComponent</a> &amp;sprite, const <a class="el" href="structwiesel_1_1TransformComponent.html">TransformComponent</a> &amp;transform)</td></tr>
 <tr class="memitem:a5b1f97ebbc2fea80e32638d69b94cb88" id="r_a5b1f97ebbc2fea80e32638d69b94cb88"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5b1f97ebbc2fea80e32638d69b94cb88">DrawTexturedRect</a> (glm::vec2 position, glm::vec2 size, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt; texture, glm::vec4 tint, glm::vec4 uv_rect, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSetLayout.html">DescriptorSetLayout</a> &gt; layout, uint32_t entity_id=0)</td></tr>
-<tr class="memitem:ab9d4c8dcb8762a97b367b4442544d29f" id="r_ab9d4c8dcb8762a97b367b4442544d29f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab9d4c8dcb8762a97b367b4442544d29f">DrawCanvasDescriptor</a> (glm::vec2 position, glm::vec2 size, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; descriptor, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSetLayout.html">DescriptorSetLayout</a> &gt; layout, uint32_t entity_id=0)</td></tr>
+<tr class="memitem:a4a7b74af5e71ace58e1a4b0d52b47aea" id="r_a4a7b74af5e71ace58e1a4b0d52b47aea"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4a7b74af5e71ace58e1a4b0d52b47aea">DrawCanvasElement</a> (const std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; &amp;element, VkCommandBuffer cmd=VK_NULL_HANDLE)</td></tr>
 <tr class="memitem:aef751891f2074967b35589cafe0a1c5c" id="r_aef751891f2074967b35589cafe0a1c5c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aef751891f2074967b35589cafe0a1c5c">DrawSkybox</a> (std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Skybox.html">Skybox</a> &gt; skybox)</td></tr>
 <tr class="memitem:a2672aa773f7fbb689a30de601224008a" id="r_a2672aa773f7fbb689a30de601224008a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2672aa773f7fbb689a30de601224008a">DrawFullscreen</a> (std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Pipeline.html">Pipeline</a> &gt; pipeline, std::initializer_list&lt; std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; &gt; descriptors, VkCommandBuffer cmd=VK_NULL_HANDLE)</td></tr>
 <tr class="memitem:ae0690034406f4bf2a4d318cfe79a5ce1" id="r_ae0690034406f4bf2a4d318cfe79a5ce1"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae0690034406f4bf2a4d318cfe79a5ce1">RequestEntityPick</a> (uint32_t x, uint32_t y, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1AttachmentTexture.html">AttachmentTexture</a> &gt; entity_id_texture, std::shared_ptr&lt; <a class="el" href="classwiesel_1_1AttachmentTexture.html">AttachmentTexture</a> &gt; fallback_entity_id_texture=nullptr)</td></tr>
 <tr class="memitem:aa003227274ee3956c0b42cc1e1797ad5" id="r_aa003227274ee3956c0b42cc1e1797ad5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa003227274ee3956c0b42cc1e1797ad5">ExecuteEntityPick</a> (entt::entity &amp;out_entity, uint8_t &amp;out_scene_index)</td></tr>
+<tr class="memitem:a949afe1d6553087df457c5e5c0f2ee91" id="r_a949afe1d6553087df457c5e5c0f2ee91"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a949afe1d6553087df457c5e5c0f2ee91">SaveScreenshot</a> (std::filesystem::path path, uint32_t frames_later=0)</td></tr>
+<tr class="memitem:a372049d990a622b7c02653d20479e862" id="r_a372049d990a622b7c02653d20479e862"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a372049d990a622b7c02653d20479e862">DescribeMemory</a> () const</td></tr>
 <tr class="memitem:a3c7fdc9f980811d77c2ae3de1bfcadb6" id="r_a3c7fdc9f980811d77c2ae3de1bfcadb6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3c7fdc9f980811d77c2ae3de1bfcadb6">SetCurrentSceneIndex</a> (uint8_t index)</td></tr>
 <tr class="memitem:aa2604e8cfb3fec3f08d40cf78d238629" id="r_aa2604e8cfb3fec3f08d40cf78d238629"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa2604e8cfb3fec3f08d40cf78d238629">GetCurrentSceneIndex</a> () const</td></tr>
 <tr class="memitem:ac63ac7eece0f439588ec6a92452725a5" id="r_ac63ac7eece0f439588ec6a92452725a5"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac63ac7eece0f439588ec6a92452725a5">GetCurrentFrameIndex</a> () const</td></tr>
 <tr class="memitem:a3cac243802bb4a16522e63458f64f883" id="r_a3cac243802bb4a16522e63458f64f883"><td class="memItemLeft" align="right" valign="top">uint64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3cac243802bb4a16522e63458f64f883">GetFrameCounter</a> () const</td></tr>
+<tr class="memitem:a0b697f829dc7dd48ba9ca5f8e7f64962" id="r_a0b697f829dc7dd48ba9ca5f8e7f64962"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classwiesel_1_1GpuTimer.html">GpuTimer</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0b697f829dc7dd48ba9ca5f8e7f64962">gpu_timer</a> ()</td></tr>
 <tr class="memitem:a55c560a453582ffcb63a0309fd8dbdc7" id="r_a55c560a453582ffcb63a0309fd8dbdc7"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a55c560a453582ffcb63a0309fd8dbdc7">SetBoundPipeline</a> (<a class="el" href="classwiesel_1_1Pipeline.html">Pipeline</a> *p)</td></tr>
 <tr class="memitem:a7af38d7558fa723ba34241ae921ee172" id="r_a7af38d7558fa723ba34241ae921ee172"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classwiesel_1_1Pipeline.html">Pipeline</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7af38d7558fa723ba34241ae921ee172">GetBoundPipeline</a> () const</td></tr>
 <tr class="memitem:a3390bda761ed227f2a6d0411656ab581" id="r_a3390bda761ed227f2a6d0411656ab581"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structwiesel_1_1RenderStats.html">RenderStats</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3390bda761ed227f2a6d0411656ab581">GetStats</a> () const</td></tr>
@@ -232,6 +236,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a712985fdeb1e67d0f1b4040a5c920a90" id="r_a712985fdeb1e67d0f1b4040a5c920a90"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a712985fdeb1e67d0f1b4040a5c920a90">CopyBufferToImage</a> (VkCommandBuffer cmd, VkBuffer buffer, VkImage image, uint32_t width, uint32_t height, VkDeviceSize base_offset=0, uint32_t layer=0, uint32_t layer_count=1)</td></tr>
 <tr class="memitem:a76d47fc7cb081259e2a6d6e309c08edf" id="r_a76d47fc7cb081259e2a6d6e309c08edf"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a76d47fc7cb081259e2a6d6e309c08edf">TransitionImageLayout</a> (VkImage image, VkFormat format, VkImageLayout old_layout, VkImageLayout new_layout, uint32_t mip_levels, uint32_t base_layer=0, uint32_t layer_count=1)</td></tr>
 <tr class="memitem:a41f62920d484e872a99b2cbbb726b538" id="r_a41f62920d484e872a99b2cbbb726b538"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a41f62920d484e872a99b2cbbb726b538">TransitionImageLayout</a> (VkCommandBuffer command_buffer, VkImage image, VkFormat format, VkImageLayout old_layout, VkImageLayout new_layout, uint32_t mip_levels, uint32_t base_layer, uint32_t layer_count)</td></tr>
+<tr class="memitem:a467086ae8b43f959c51cc5a42acdc987" id="r_a467086ae8b43f959c51cc5a42acdc987"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a467086ae8b43f959c51cc5a42acdc987">MakeReadable</a> (<a class="el" href="classwiesel_1_1AttachmentTexture.html">AttachmentTexture</a> &amp;texture)</td></tr>
 <tr class="memitem:a97ee04b63408c53dc1ce443c27dd7351" id="r_a97ee04b63408c53dc1ce443c27dd7351"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a97ee04b63408c53dc1ce443c27dd7351">CreateImage</a> (uint32_t width, uint32_t height, uint32_t mip_levels, <a class="el" href="namespacewiesel.html#a509fecda3e3300c74f9d398e1695040c">SamplingMode</a> msaa_mode, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties, VkImage &amp;image, <a class="el" href="w__vma_8h.html#aaa0a1d99b7f1741510dec014dc7712ab">VmaAllocation</a> &amp;allocation, VkImageCreateFlags flags=0, uint32_t array_layers=1)</td></tr>
 <tr class="memitem:a45e4ecfafc4ccb9a05c2a6da172526ba" id="r_a45e4ecfafc4ccb9a05c2a6da172526ba"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1ImageView.html">ImageView</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a45e4ecfafc4ccb9a05c2a6da172526ba">CreateImageView</a> (VkImage image, VkFormat format, VkImageAspectFlags aspect_flags, uint32_t mip_levels, VkImageViewType view_type=VK_IMAGE_VIEW_TYPE_2D, uint32_t layer=0, uint32_t layer_count=1)</td></tr>
 <tr class="memitem:a74a291b7c1643b5c4726d92be14a217b" id="r_a74a291b7c1643b5c4726d92be14a217b"><td class="memItemLeft" align="right" valign="top">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1ImageView.html">ImageView</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a74a291b7c1643b5c4726d92be14a217b">CreateImageViewMip</a> (VkImage image, VkFormat format, VkImageAspectFlags aspect_flags, uint32_t base_mip_level, uint32_t level_count=1, VkImageViewType view_type=VK_IMAGE_VIEW_TYPE_2D, uint32_t layer=0, uint32_t layer_count=1)</td></tr>
@@ -254,7 +259,7 @@ Public Member Functions</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
 Static Public Member Functions</h2></td></tr>
-<tr class="memitem:ac2f13aebf6d775ad30ad12c823f404b2" id="r_ac2f13aebf6d775ad30ad12c823f404b2"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac2f13aebf6d775ad30ad12c823f404b2">RecordBufferWrite</a> (VkCommandBuffer cmd, VkBuffer buffer, const void *data, VkDeviceSize size)</td></tr>
+<tr class="memitem:a1f69f998f23991cf5052b90ef4276d74" id="r_a1f69f998f23991cf5052b90ef4276d74"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1f69f998f23991cf5052b90ef4276d74">RecordBufferWrites</a> (VkCommandBuffer cmd, VkPipelineStageFlags2 readers, VkAccessFlags2 access, std::initializer_list&lt; <a class="el" href="structwiesel_1_1Renderer_1_1BufferWrite.html">BufferWrite</a> &gt; writes)</td></tr>
 <tr class="memitem:adaa64a65603bc1d7d1ff5c26d9ed1d5a" id="r_adaa64a65603bc1d7d1ff5c26d9ed1d5a"><td class="memItemLeft" align="right" valign="top">static constexpr uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adaa64a65603bc1d7d1ff5c26d9ed1d5a">GetMaxFramesInFlight</a> ()</td></tr>
 <tr class="memitem:a79317144d73d96a559ac21c6b0ea97e8" id="r_a79317144d73d96a559ac21c6b0ea97e8"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a79317144d73d96a559ac21c6b0ea97e8">SetThreadCommandPool</a> (VkCommandPool pool)</td></tr>
 <tr class="memitem:a9b3a3a6a1cb1cd47dbaaac2c6218537e" id="r_a9b3a3a6a1cb1cd47dbaaac2c6218537e"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9b3a3a6a1cb1cd47dbaaac2c6218537e">HasThreadCommandPool</a> ()</td></tr>
@@ -705,8 +710,8 @@ Friends</h2></td></tr>
 
 </div>
 </div>
-<a id="adad9e05b73449d9ba4af497d6191c048" name="adad9e05b73449d9ba4af497d6191c048"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#adad9e05b73449d9ba4af497d6191c048">&#9670;&#160;</a></span>CreateCubemapTexture()</h2>
+<a id="a783d88a79b08eba7cfbcdb992db047b7" name="a783d88a79b08eba7cfbcdb992db047b7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a783d88a79b08eba7cfbcdb992db047b7">&#9670;&#160;</a></span>CreateCubemapTexture()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -714,43 +719,22 @@ Friends</h2></td></tr>
         <tr>
           <td class="memname">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt; wiesel::Renderer::CreateCubemapTexture </td>
           <td>(</td>
-          <td class="paramtype">const std::array&lt; std::string, 6 &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>paths</em></span>, </td>
+          <td class="paramtype">std::span&lt; const uint8_t &gt;</td>          <td class="paramname"><span class="paramname"><em>pixels</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const <a class="el" href="structwiesel_1_1TextureProps.html">TextureProps</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>texture_props</em></span>, </td>
+          <td class="paramtype">VkFormat</td>          <td class="paramname"><span class="paramname"><em>format</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const <a class="el" href="structwiesel_1_1SamplerProps.html">SamplerProps</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>sampler_props</em></span>&#160;)</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-</div>
-</div>
-<a id="a977c39b59e61a27082bd83433a0aa12a" name="a977c39b59e61a27082bd83433a0aa12a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a977c39b59e61a27082bd83433a0aa12a">&#9670;&#160;</a></span>CreateCubemapTextureFromSingle()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt; wiesel::Renderer::CreateCubemapTextureFromSingle </td>
-          <td>(</td>
-          <td class="paramtype">const std::string &amp;</td>          <td class="paramname"><span class="paramname"><em>virtual_path</em></span>, </td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>size</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const <a class="el" href="structwiesel_1_1TextureProps.html">TextureProps</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>texture_props</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const <a class="el" href="structwiesel_1_1SamplerProps.html">SamplerProps</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>sampler_props</em></span>&#160;)</td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>levels</em></span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -785,6 +769,32 @@ Friends</h2></td></tr>
           <td>(</td>
           <td class="paramtype"><a class="el" href="structwiesel_1_1CameraComponent.html">CameraComponent</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>camera</em></span></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ac49828fa18227df5282af786b5b9459c" name="ac49828fa18227df5282af786b5b9459c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac49828fa18227df5282af786b5b9459c">&#9670;&#160;</a></span>CreateHostBuffer()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1MemoryBuffer.html">MemoryBuffer</a> &gt; wiesel::Renderer::CreateHostBuffer </td>
+          <td>(</td>
+          <td class="paramtype">const std::string &amp;</td>          <td class="paramname"><span class="paramname"><em>debug_name</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">VkBufferUsageFlags</td>          <td class="paramname"><span class="paramname"><em>usage</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::initializer_list&lt; std::span&lt; const std::byte &gt; &gt;</td>          <td class="paramname"><span class="paramname"><em>parts</em></span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -1308,6 +1318,23 @@ template&lt;typename T&gt; </div>
 
 </div>
 </div>
+<a id="a372049d990a622b7c02653d20479e862" name="a372049d990a622b7c02653d20479e862"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a372049d990a622b7c02653d20479e862">&#9670;&#160;</a></span>DescribeMemory()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string wiesel::Renderer::DescribeMemory </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ac89213812b64ccc37fff7600a0aa2daf" name="ac89213812b64ccc37fff7600a0aa2daf"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac89213812b64ccc37fff7600a0aa2daf">&#9670;&#160;</a></span>DestroyDescriptorLayout()</h2>
 
@@ -1325,36 +1352,21 @@ template&lt;typename T&gt; </div>
 
 </div>
 </div>
-<a id="ab9d4c8dcb8762a97b367b4442544d29f" name="ab9d4c8dcb8762a97b367b4442544d29f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab9d4c8dcb8762a97b367b4442544d29f">&#9670;&#160;</a></span>DrawCanvasDescriptor()</h2>
+<a id="a4a7b74af5e71ace58e1a4b0d52b47aea" name="a4a7b74af5e71ace58e1a4b0d52b47aea"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4a7b74af5e71ace58e1a4b0d52b47aea">&#9670;&#160;</a></span>DrawCanvasElement()</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">void wiesel::Renderer::DrawCanvasDescriptor </td>
+          <td class="memname">void wiesel::Renderer::DrawCanvasElement </td>
           <td>(</td>
-          <td class="paramtype">glm::vec2</td>          <td class="paramname"><span class="paramname"><em>position</em></span>, </td>
+          <td class="paramtype">const std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>element</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">glm::vec2</td>          <td class="paramname"><span class="paramname"><em>size</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>descriptor</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSetLayout.html">DescriptorSetLayout</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>layout</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>entity_id</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0</span>&#160;)</td>
+          <td class="paramtype">VkCommandBuffer</td>          <td class="paramname"><span class="paramname"><em>cmd</em></span><span class="paramdefsep"> = </span><span class="paramdefval">VK_NULL_HANDLE</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -1856,6 +1868,23 @@ template&lt;typename T&gt; </div>
 
 </div>
 </div>
+<a id="ab1999e1459a89ac34eeb5c3406ca73b8" name="ab1999e1459a89ac34eeb5c3406ca73b8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab1999e1459a89ac34eeb5c3406ca73b8">&#9670;&#160;</a></span>GetBlankTexture()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> const std::shared_ptr&lt; <a class="el" href="classwiesel_1_1Texture.html">Texture</a> &gt; &amp; wiesel::Renderer::GetBlankTexture </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a7af38d7558fa723ba34241ae921ee172" name="a7af38d7558fa723ba34241ae921ee172"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a7af38d7558fa723ba34241ae921ee172">&#9670;&#160;</a></span>GetBoundPipeline()</h2>
 
@@ -2068,40 +2097,6 @@ template&lt;typename T&gt; </div>
       <table class="memname">
         <tr>
           <td class="memname"><a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> const VkExtent2D &amp; wiesel::Renderer::GetExtent </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td> const</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-</div>
-</div>
-<a id="a1f0d5e8249113f8764cc1c9f929b728a" name="a1f0d5e8249113f8764cc1c9f929b728a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a1f0d5e8249113f8764cc1c9f929b728a">&#9670;&#160;</a></span>GetFinalOutputDescriptor()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1DescriptorSet.html">DescriptorSet</a> &gt; wiesel::Renderer::GetFinalOutputDescriptor </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td> const</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-</div>
-</div>
-<a id="afffa902aa8d5a77a24d957e569742add" name="afffa902aa8d5a77a24d957e569742add"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#afffa902aa8d5a77a24d957e569742add">&#9670;&#160;</a></span>GetFinalOutputImage()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::shared_ptr&lt; <a class="el" href="classwiesel_1_1AttachmentTexture.html">AttachmentTexture</a> &gt; wiesel::Renderer::GetFinalOutputImage </td>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td> const</td>
@@ -2510,6 +2505,23 @@ template&lt;typename T&gt; </div>
 
 </div>
 </div>
+<a id="a0b697f829dc7dd48ba9ca5f8e7f64962" name="a0b697f829dc7dd48ba9ca5f8e7f64962"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0b697f829dc7dd48ba9ca5f8e7f64962">&#9670;&#160;</a></span>gpu_timer()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classwiesel_1_1GpuTimer.html">GpuTimer</a> &amp; wiesel::Renderer::gpu_timer </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="aa4321492d9ec6b4461fe6d967f7b13e3" name="aa4321492d9ec6b4461fe6d967f7b13e3"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa4321492d9ec6b4461fe6d967f7b13e3">&#9670;&#160;</a></span>HasStencilComponent()</h2>
 
@@ -2662,6 +2674,23 @@ template&lt;typename T&gt; </div>
 
 </div>
 </div>
+<a id="a467086ae8b43f959c51cc5a42acdc987" name="a467086ae8b43f959c51cc5a42acdc987"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a467086ae8b43f959c51cc5a42acdc987">&#9670;&#160;</a></span>MakeReadable()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::Renderer::MakeReadable </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classwiesel_1_1AttachmentTexture.html">AttachmentTexture</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>texture</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="abf7155979d9f6e285a70a7bf83e1c920" name="abf7155979d9f6e285a70a7bf83e1c920"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abf7155979d9f6e285a70a7bf83e1c920">&#9670;&#160;</a></span>NeedsRecreateResources()</h2>
 
@@ -2772,8 +2801,8 @@ template&lt;typename T&gt; </div>
 
 </div>
 </div>
-<a id="ac2f13aebf6d775ad30ad12c823f404b2" name="ac2f13aebf6d775ad30ad12c823f404b2"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac2f13aebf6d775ad30ad12c823f404b2">&#9670;&#160;</a></span>RecordBufferWrite()</h2>
+<a id="a1f69f998f23991cf5052b90ef4276d74" name="a1f69f998f23991cf5052b90ef4276d74"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1f69f998f23991cf5052b90ef4276d74">&#9670;&#160;</a></span>RecordBufferWrites()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -2782,24 +2811,24 @@ template&lt;typename T&gt; </div>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void wiesel::Renderer::RecordBufferWrite </td>
+          <td class="memname">void wiesel::Renderer::RecordBufferWrites </td>
           <td>(</td>
           <td class="paramtype">VkCommandBuffer</td>          <td class="paramname"><span class="paramname"><em>cmd</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">VkBuffer</td>          <td class="paramname"><span class="paramname"><em>buffer</em></span>, </td>
+          <td class="paramtype">VkPipelineStageFlags2</td>          <td class="paramname"><span class="paramname"><em>readers</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>data</em></span>, </td>
+          <td class="paramtype">VkAccessFlags2</td>          <td class="paramname"><span class="paramname"><em>access</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">VkDeviceSize</td>          <td class="paramname"><span class="paramname"><em>size</em></span>&#160;)</td>
+          <td class="paramtype">std::initializer_list&lt; <a class="el" href="structwiesel_1_1Renderer_1_1BufferWrite.html">BufferWrite</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>writes</em></span>&#160;)</td>
         </tr>
       </table>
   </td>
@@ -2934,6 +2963,27 @@ template&lt;typename T&gt; </div>
           <td>(</td>
           <td class="paramtype">VkCommandBuffer</td>          <td class="paramname"><span class="paramname"><em>cmd</em></span><span class="paramdefsep"> = </span><span class="paramdefval">VK_NULL_HANDLE</span></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a949afe1d6553087df457c5e5c0f2ee91" name="a949afe1d6553087df457c5e5c0f2ee91"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a949afe1d6553087df457c5e5c0f2ee91">&#9670;&#160;</a></span>SaveScreenshot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::Renderer::SaveScreenshot </td>
+          <td>(</td>
+          <td class="paramtype">std::filesystem::path</td>          <td class="paramname"><span class="paramname"><em>path</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>frames_later</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -3230,7 +3280,7 @@ template&lt;typename T&gt; </div>
 </div>
 </div>
 <a id="aeda29666fa458ea1d1844cb5feeaf76d" name="aeda29666fa458ea1d1844cb5feeaf76d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aeda29666fa458ea1d1844cb5feeaf76d">&#9670;&#160;</a></span>SetViewport() <span class="overload">[1/2]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#aeda29666fa458ea1d1844cb5feeaf76d">&#9670;&#160;</a></span>SetViewport() <span class="overload">[1/3]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -3250,8 +3300,34 @@ template&lt;typename T&gt; </div>
 
 </div>
 </div>
+<a id="ace167e6a81d83e35ae94434a4566fbbc" name="ace167e6a81d83e35ae94434a4566fbbc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ace167e6a81d83e35ae94434a4566fbbc">&#9670;&#160;</a></span>SetViewport() <span class="overload">[2/3]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::Renderer::SetViewport </td>
+          <td>(</td>
+          <td class="paramtype">glm::vec2</td>          <td class="paramname"><span class="paramname"><em>position</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">glm::vec2</td>          <td class="paramname"><span class="paramname"><em>extent</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">VkCommandBuffer</td>          <td class="paramname"><span class="paramname"><em>cmd</em></span><span class="paramdefsep"> = </span><span class="paramdefval">VK_NULL_HANDLE</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a91afc750b083de28b1d8b6e297d296e8" name="a91afc750b083de28b1d8b6e297d296e8"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a91afc750b083de28b1d8b6e297d296e8">&#9670;&#160;</a></span>SetViewport() <span class="overload">[2/2]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a91afc750b083de28b1d8b6e297d296e8">&#9670;&#160;</a></span>SetViewport() <span class="overload">[3/3]</span></h2>
 
 <div class="memitem">
 <div class="memproto">

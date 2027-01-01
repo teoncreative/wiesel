@@ -103,6 +103,7 @@ Static Public Member Functions</h2></td></tr>
 <tr class="memitem:a0c3f873fc730b6d927e6ea15423af445" id="r_a0c3f873fc730b6d927e6ea15423af445"><td class="memItemLeft" align="right" valign="top">static std::optional&lt; std::vector&lt; uint8_t &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0c3f873fc730b6d927e6ea15423af445">Load</a> (const <a class="el" href="structwiesel_1_1AssetHandle.html">AssetHandle</a> &amp;handle, const <a class="el" href="structwiesel_1_1BakeKey.html">BakeKey</a> &amp;key)</td></tr>
 <tr class="memitem:a4566985b06e9666966b66350f23fa876" id="r_a4566985b06e9666966b66350f23fa876"><td class="memItemLeft" align="right" valign="top">static std::optional&lt; std::vector&lt; std::string &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4566985b06e9666966b66350f23fa876">FreshSources</a> (const <a class="el" href="structwiesel_1_1AssetHandle.html">AssetHandle</a> &amp;handle, const <a class="el" href="structwiesel_1_1BakeKey.html">BakeKey</a> &amp;key)</td></tr>
 <tr class="memitem:a7e307e7cd4f681d9b26c012c94061e8a" id="r_a7e307e7cd4f681d9b26c012c94061e8a"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7e307e7cd4f681d9b26c012c94061e8a">Store</a> (const <a class="el" href="structwiesel_1_1AssetHandle.html">AssetHandle</a> &amp;handle, const <a class="el" href="structwiesel_1_1BakeKey.html">BakeKey</a> &amp;key, const std::vector&lt; std::string &gt; &amp;sources, const std::vector&lt; uint8_t &gt; &amp;data)</td></tr>
+<tr class="memitem:ad25de0ab9720d7a4a7631f5dc89ab4bc" id="r_ad25de0ab9720d7a4a7631f5dc89ab4bc"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad25de0ab9720d7a4a7631f5dc89ab4bc">WriteCopy</a> (const <a class="el" href="structwiesel_1_1AssetHandle.html">AssetHandle</a> &amp;handle, const <a class="el" href="structwiesel_1_1BakeKey.html">BakeKey</a> &amp;key, const std::vector&lt; uint8_t &gt; &amp;data, const std::filesystem::path &amp;file)</td></tr>
 <tr class="memitem:a6ef1554dd6e04b0d00b72ac8efb6ad4b" id="r_a6ef1554dd6e04b0d00b72ac8efb6ad4b"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6ef1554dd6e04b0d00b72ac8efb6ad4b">IsWritable</a> ()</td></tr>
 <tr class="memitem:ae09b6f0517fe8be16fa9d216da34f8de" id="r_ae09b6f0517fe8be16fa9d216da34f8de"><td class="memItemLeft" align="right" valign="top">static bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae09b6f0517fe8be16fa9d216da34f8de">Has</a> (const <a class="el" href="structwiesel_1_1AssetHandle.html">AssetHandle</a> &amp;handle)</td></tr>
 <tr class="memitem:ab92b33565b01089af75de2fd0c818a22" id="r_ab92b33565b01089af75de2fd0c818a22"><td class="memItemLeft" align="right" valign="top">static std::optional&lt; std::filesystem::path &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab92b33565b01089af75de2fd0c818a22">PhysicalPathOf</a> (const <a class="el" href="structwiesel_1_1AssetHandle.html">AssetHandle</a> &amp;handle)</td></tr>
@@ -323,6 +324,45 @@ Static Public Attributes</h2></td></tr>
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">const std::vector&lt; uint8_t &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>data</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ad25de0ab9720d7a4a7631f5dc89ab4bc" name="ad25de0ab9720d7a4a7631f5dc89ab4bc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad25de0ab9720d7a4a7631f5dc89ab4bc">&#9670;&#160;</a></span>WriteCopy()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool wiesel::BakeCache::WriteCopy </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structwiesel_1_1AssetHandle.html">AssetHandle</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>handle</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structwiesel_1_1BakeKey.html">BakeKey</a> &amp;</td>          <td class="paramname"><span class="paramname"><em>key</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; uint8_t &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>data</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::filesystem::path &amp;</td>          <td class="paramname"><span class="paramname"><em>file</em></span>&#160;)</td>
         </tr>
       </table>
   </td>

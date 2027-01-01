@@ -13,6 +13,7 @@ var structwiesel_1_1RendererOptions =
     [ "bloom_selective", "structwiesel_1_1RendererOptions.html#a5739e8e4ae1fb32482f229b0602d7150", null ],
     [ "bloom_threshold", "structwiesel_1_1RendererOptions.html#a8c3919e993a4503a371ee94451354ced", null ],
     [ "bloom_tint", "structwiesel_1_1RendererOptions.html#a7371d09076cc9e0bf400d3985c7789b6", null ],
+    [ "character_texture_quality", "structwiesel_1_1RendererOptions.html#af4447a0629fcd7b78555e7c069022b2f", null ],
     [ "debug_cascades", "structwiesel_1_1RendererOptions.html#ae985b2d9f6c6cb6f1aaf818cb255f3fa", null ],
     [ "exposure", "structwiesel_1_1RendererOptions.html#a9e0f796f706bee01b39264303b361ffd", null ],
     [ "fog_quality", "structwiesel_1_1RendererOptions.html#a000e99bde5b6562b7b7eaf2b495d38e9", null ],

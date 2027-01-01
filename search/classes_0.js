@@ -50,8 +50,10 @@ var searchData=
   ['attrset_47',['AttrSet',['../structwiesel_1_1reflect_1_1AttrSet.html',1,'wiesel::reflect']]],
   ['audio_48',['Audio',['../classWieselEngine_1_1Audio.html',1,'WieselEngine']]],
   ['audioclip_49',['AudioClip',['../classWieselEngine_1_1AudioClip.html',1,'WieselEngine']]],
-  ['audiolistenersystem_50',['AudioListenerSystem',['../classwiesel_1_1AudioListenerSystem.html',1,'wiesel']]],
-  ['audiomanager_51',['AudioManager',['../classwiesel_1_1AudioManager.html',1,'wiesel']]],
-  ['audiosourcecomponent_52',['AudioSourceComponent',['../structwiesel_1_1AudioSourceComponent.html',1,'wiesel::AudioSourceComponent'],['../classWieselEngine_1_1AudioSourceComponent.html',1,'WieselEngine.AudioSourceComponent']]],
-  ['audiosourcesystem_53',['AudioSourceSystem',['../classwiesel_1_1AudioSourceSystem.html',1,'wiesel']]]
+  ['audioconfig_50',['AudioConfig',['../structwiesel_1_1AudioConfig.html',1,'wiesel']]],
+  ['audiolistenersystem_51',['AudioListenerSystem',['../classwiesel_1_1AudioListenerSystem.html',1,'wiesel']]],
+  ['audiomanager_52',['AudioManager',['../classwiesel_1_1AudioManager.html',1,'wiesel']]],
+  ['audiosourcecomponent_53',['AudioSourceComponent',['../structwiesel_1_1AudioSourceComponent.html',1,'wiesel::AudioSourceComponent'],['../classWieselEngine_1_1AudioSourceComponent.html',1,'WieselEngine.AudioSourceComponent']]],
+  ['audiosourcesystem_54',['AudioSourceSystem',['../classwiesel_1_1AudioSourceSystem.html',1,'wiesel']]],
+  ['audiovoice_55',['AudioVoice',['../structWieselEngine_1_1AudioVoice.html',1,'WieselEngine']]]
 ];

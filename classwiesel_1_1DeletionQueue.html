@@ -98,11 +98,11 @@ $(function(){initNavTree('classwiesel_1_1DeletionQueue.html','','classwiesel_1_1
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-types" class="groupheader"><a id="pub-types" name="pub-types"></a>
 Public Types</h2></td></tr>
-<tr class="memitem:a82c1c429f293eb58b5aa5cbaa77b8d15" id="r_a82c1c429f293eb58b5aa5cbaa77b8d15"><td class="memItemLeft" align="right" valign="top">using&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a82c1c429f293eb58b5aa5cbaa77b8d15">DeleteFn</a> = std::move_only_function&lt;void()&gt;</td></tr>
+<tr class="memitem:a4d94988b2fb3c90616e2685ced3598d2" id="r_a4d94988b2fb3c90616e2685ced3598d2"><td class="memItemLeft" align="right" valign="top">using&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4d94988b2fb3c90616e2685ced3598d2">DeleteFn</a> = std::function&lt;void()&gt;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a254c8eaaf972c54e58acadda0ed23f54" id="r_a254c8eaaf972c54e58acadda0ed23f54"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a254c8eaaf972c54e58acadda0ed23f54">Push</a> (<a class="el" href="#a82c1c429f293eb58b5aa5cbaa77b8d15">DeleteFn</a> fn, uint32_t frames_to_wait=2)</td></tr>
+<tr class="memitem:a254c8eaaf972c54e58acadda0ed23f54" id="r_a254c8eaaf972c54e58acadda0ed23f54"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a254c8eaaf972c54e58acadda0ed23f54">Push</a> (<a class="el" href="#a4d94988b2fb3c90616e2685ced3598d2">DeleteFn</a> fn, uint32_t frames_to_wait=2)</td></tr>
 <tr class="memitem:a923fe772a70b65b0e729388de2b8dca7" id="r_a923fe772a70b65b0e729388de2b8dca7"><td class="memTemplParams" colspan="2">template&lt;typename T&gt; </td></tr>
 <tr class="memitem:a923fe772a70b65b0e729388de2b8dca7 template"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a923fe772a70b65b0e729388de2b8dca7">Defer</a> (std::unique_ptr&lt; T &gt; obj, uint32_t frames_to_wait=2)</td></tr>
 <tr class="memitem:a1757f3d74eeb8347016540bcd81289c7" id="r_a1757f3d74eeb8347016540bcd81289c7"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1757f3d74eeb8347016540bcd81289c7">Flush</a> ()</td></tr>
@@ -110,14 +110,14 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ae2fc6e9cad1576efd92acfe19d04eccb" id="r_ae2fc6e9cad1576efd92acfe19d04eccb"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae2fc6e9cad1576efd92acfe19d04eccb">Size</a> () const</td></tr>
 </table>
 <a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Member Typedef Documentation</h2>
-<a id="a82c1c429f293eb58b5aa5cbaa77b8d15" name="a82c1c429f293eb58b5aa5cbaa77b8d15"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a82c1c429f293eb58b5aa5cbaa77b8d15">&#9670;&#160;</a></span>DeleteFn</h2>
+<a id="a4d94988b2fb3c90616e2685ced3598d2" name="a4d94988b2fb3c90616e2685ced3598d2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4d94988b2fb3c90616e2685ced3598d2">&#9670;&#160;</a></span>DeleteFn</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">using <a class="el" href="#a82c1c429f293eb58b5aa5cbaa77b8d15">wiesel::DeletionQueue::DeleteFn</a> = std::move_only_function&lt;void()&gt;</td>
+          <td class="memname">using <a class="el" href="#a4d94988b2fb3c90616e2685ced3598d2">wiesel::DeletionQueue::DeleteFn</a> = std::function&lt;void()&gt;</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -191,7 +191,7 @@ template&lt;typename T&gt; </div>
         <tr>
           <td class="memname">void wiesel::DeletionQueue::Push </td>
           <td>(</td>
-          <td class="paramtype"><a class="el" href="#a82c1c429f293eb58b5aa5cbaa77b8d15">DeleteFn</a></td>          <td class="paramname"><span class="paramname"><em>fn</em></span>, </td>
+          <td class="paramtype"><a class="el" href="#a4d94988b2fb3c90616e2685ced3598d2">DeleteFn</a></td>          <td class="paramname"><span class="paramname"><em>fn</em></span>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>

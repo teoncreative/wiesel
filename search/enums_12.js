@@ -1,5 +1,7 @@
 var searchData=
 [
-  ['websocketopcode_0',['WebSocketOpcode',['../namespacewiesel.html#a214b2696fcb83ad4e5b84c17b3d40ce4',1,'wiesel']]],
-  ['windowmode_1',['WindowMode',['../namespaceWieselEngine.html#a8b962f16b5a68462ff20c3a8dd8e690a',1,'WieselEngine']]]
+  ['uibindingmode_0',['UIBindingMode',['../namespacewiesel.html#a3e3c5a220c6b120fba2d18891ee116c1',1,'wiesel']]],
+  ['uivariablemode_1',['UIVariableMode',['../namespacewiesel.html#a8c70c41d1130ed88b8e2e3ced24b53bd',1,'wiesel']]],
+  ['uivariabletype_2',['UIVariableType',['../namespacewiesel.html#adb461986352d3c0b1560b052c681c7fc',1,'wiesel']]],
+  ['unsavedanswer_3',['UnsavedAnswer',['../namespacewiesel_1_1editor.html#a1f88bbc06b37fa3122e23b3ed3fd3997',1,'wiesel::editor']]]
 ];

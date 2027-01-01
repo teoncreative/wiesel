@@ -17,6 +17,8 @@ var searchData=
   ['mouseposition_14',['MousePosition',['../classWieselEngine_1_1Input.html#a4707cde9a17b8a30bd695f5bbe49500a',1,'WieselEngine::Input']]],
   ['mousex_15',['MouseX',['../classWieselEngine_1_1Input.html#a308f2b7946cfd18ac5b673dfffb51aab',1,'WieselEngine::Input']]],
   ['mousey_16',['MouseY',['../classWieselEngine_1_1Input.html#afba7732ecbee948d853c7e334c4b0c01',1,'WieselEngine::Input']]],
-  ['musicvolume_17',['MusicVolume',['../classWieselEngine_1_1Audio.html#a0e370048566b38d9d9dc6976b3b98c21',1,'WieselEngine::Audio']]],
-  ['mute_18',['Mute',['../classWieselEngine_1_1AudioSourceComponent.html#a6a0a84f7642047f9b66a9cc68f6f054a',1,'WieselEngine::AudioSourceComponent']]]
+  ['musiccutoff_17',['MusicCutoff',['../classWieselEngine_1_1Audio.html#a61f820024ae06d50ffaaa6cafadd0348',1,'WieselEngine::Audio']]],
+  ['musiclevel_18',['MusicLevel',['../classWieselEngine_1_1Audio.html#afe57407d789f5c8ff60e8bdee8404b56',1,'WieselEngine::Audio']]],
+  ['musicvolume_19',['MusicVolume',['../classWieselEngine_1_1Audio.html#a0e370048566b38d9d9dc6976b3b98c21',1,'WieselEngine::Audio']]],
+  ['mute_20',['Mute',['../classWieselEngine_1_1AudioSourceComponent.html#a6a0a84f7642047f9b66a9cc68f6f054a',1,'WieselEngine::AudioSourceComponent']]]
 ];

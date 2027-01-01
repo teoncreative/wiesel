@@ -10,6 +10,8 @@ var classwiesel_1_1SceneManager =
     [ "EndFrame", "classwiesel_1_1SceneManager.html#a4586a7c0570cc76e2311dee46e34919a", null ],
     [ "FindScene", "classwiesel_1_1SceneManager.html#ab2bec7625eb97d2ff3f54a9f3ff938c4", null ],
     [ "FitCameras", "classwiesel_1_1SceneManager.html#a5ca718d9786ec3981ca265b6a9dfa7d5", null ],
+    [ "game_picture", "classwiesel_1_1SceneManager.html#a425c3a28ab5e559f304d82947c204631", null ],
+    [ "game_picture_descriptor", "classwiesel_1_1SceneManager.html#a4648c1a2d79d22abf68ed8dd6caa68f4", null ],
     [ "Get", "classwiesel_1_1SceneManager.html#a1d9e57c179e71ec1d0311efbb9524ae5", null ],
     [ "GetActiveScene", "classwiesel_1_1SceneManager.html#a23de1848556e263b5add7cf0dc045208", null ],
     [ "GetActiveSceneHandle", "classwiesel_1_1SceneManager.html#a92a52a60e0dc73b92994f5ae3f746b25", null ],

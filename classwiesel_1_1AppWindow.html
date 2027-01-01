@@ -119,6 +119,11 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a507b2cccfe19dc0666e0dfba5b3c3ceb" id="r_a507b2cccfe19dc0666e0dfba5b3c3ceb"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a507b2cccfe19dc0666e0dfba5b3c3ceb">SetIcon</a> (const uint8_t *pixels, int width, int height)</td></tr>
 <tr class="memitem:a29fe2b66bf811a3327059d9a26e23472" id="r_a29fe2b66bf811a3327059d9a26e23472"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a29fe2b66bf811a3327059d9a26e23472">SetFullscreen</a> (bool fullscreen)</td></tr>
 <tr class="memitem:aabb5a7ff0e38ce9d0212eab717fbd59a" id="r_aabb5a7ff0e38ce9d0212eab717fbd59a"><td class="memItemLeft" align="right" valign="top">virtual bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aabb5a7ff0e38ce9d0212eab717fbd59a">IsFullscreen</a> () const</td></tr>
+<tr class="memitem:aa3398da39aa43441e9666fce01efb253" id="r_aa3398da39aa43441e9666fce01efb253"><td class="memItemLeft" align="right" valign="top">virtual bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa3398da39aa43441e9666fce01efb253">HasTouchscreen</a> () const</td></tr>
+<tr class="memitem:a74fae76a333acdc54255e821378e9ea4" id="r_a74fae76a333acdc54255e821378e9ea4"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a74fae76a333acdc54255e821378e9ea4">ShowKeyboard</a> (bool shown)</td></tr>
+<tr class="memitem:a058302fa2b554202c32ec86a15daf3af" id="r_a058302fa2b554202c32ec86a15daf3af"><td class="memItemLeft" align="right" valign="top">virtual bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a058302fa2b554202c32ec86a15daf3af">SetScreenRate</a> (float frames_per_second)</td></tr>
+<tr class="memitem:a644309a641738b344edce8e0f1d240b2" id="r_a644309a641738b344edce8e0f1d240b2"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structwiesel_1_1Insets.html">Insets</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a644309a641738b344edce8e0f1d240b2">GetSafeInsets</a> () const</td></tr>
+<tr class="memitem:a09113e4166f0c3622cb75918c6669555" id="r_a09113e4166f0c3622cb75918c6669555"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a09113e4166f0c3622cb75918c6669555">SetTestInsets</a> (std::optional&lt; <a class="el" href="structwiesel_1_1Insets.html">Insets</a> &gt; insets)</td></tr>
 <tr class="memitem:a846905fd7dccfc4108d161ca7d0355a5" id="r_a846905fd7dccfc4108d161ca7d0355a5"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a846905fd7dccfc4108d161ca7d0355a5">SetCursorMode</a> (<a class="el" href="namespacewiesel.html#a82c32dd90334ccc8e0f59f3cabe3d9a5">CursorMode</a> mouse_mode)</td></tr>
 <tr class="memitem:aae17424a5254a8d40dfdeab6d2b0ef94" id="r_aae17424a5254a8d40dfdeab6d2b0ef94"><td class="memItemLeft" align="right" valign="top">virtual <a class="el" href="w__attributes_8h.html#a85d205c4f00d74230eca9a1973e02b6f">WIESEL_GETTER_FN</a> <a class="el" href="namespacewiesel.html#a82c32dd90334ccc8e0f59f3cabe3d9a5">CursorMode</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aae17424a5254a8d40dfdeab6d2b0ef94">GetCursorMode</a> ()</td></tr>
 <tr class="memitem:a4fe76da7484febcfcc4ecc2605e95b42" id="r_a4fe76da7484febcfcc4ecc2605e95b42"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4fe76da7484febcfcc4ecc2605e95b42">SetCursorCaptureSource</a> (<a class="el" href="namespacewiesel.html#abe9bc34fb3b2475f2d75a3a0e5b4d897">CursorCaptureSource</a> source)</td></tr>
@@ -131,11 +136,20 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:aaf1c60b29c7c7dbb6fcf63b841359bf3" id="r_aaf1c60b29c7c7dbb6fcf63b841359bf3"><td class="memItemLeft" align="right" valign="top">virtual bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aaf1c60b29c7c7dbb6fcf63b841359bf3">IsAltDown</a> () const</td></tr>
 <tr class="memitem:afa7739fa930a1a7efc0d5e5bf65cad90" id="r_afa7739fa930a1a7efc0d5e5bf65cad90"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afa7739fa930a1a7efc0d5e5bf65cad90">SetClipboardText</a> (const std::string &amp;text)</td></tr>
 <tr class="memitem:a7add45706fd5af94a5b67fe1021eefcb" id="r_a7add45706fd5af94a5b67fe1021eefcb"><td class="memItemLeft" align="right" valign="top">virtual std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7add45706fd5af94a5b67fe1021eefcb">GetClipboardText</a> ()</td></tr>
+<tr class="memitem:ad66bc5a29128f567993bd2e4fa517d56" id="r_ad66bc5a29128f567993bd2e4fa517d56"><td class="memItemLeft" align="right" valign="top">virtual std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad66bc5a29128f567993bd2e4fa517d56">GetKeyName</a> (<a class="el" href="namespacewiesel.html#ae9d6fc1e48caf34076df68d473c6e755">KeyCode</a> key)</td></tr>
+<tr class="memitem:a34d23a67f124ac8bcb8e7be3adac30a2" id="r_a34d23a67f124ac8bcb8e7be3adac30a2"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a34d23a67f124ac8bcb8e7be3adac30a2">RumbleGamepad</a> (int jid, float low, float high, float seconds)</td></tr>
+<tr class="memitem:a2facf0bffa6f05e9741f6602f75249ea" id="r_a2facf0bffa6f05e9741f6602f75249ea"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2facf0bffa6f05e9741f6602f75249ea">StopRumble</a> ()</td></tr>
+<tr class="memitem:ab10c9331bef7cb99441a5e67a2b5a0e3" id="r_ab10c9331bef7cb99441a5e67a2b5a0e3"><td class="memItemLeft" align="right" valign="top">virtual bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab10c9331bef7cb99441a5e67a2b5a0e3">CanVibrate</a> () const</td></tr>
+<tr class="memitem:ace13e6c6d0a2b002de6ebafd9a4953a4" id="r_ace13e6c6d0a2b002de6ebafd9a4953a4"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ace13e6c6d0a2b002de6ebafd9a4953a4">Vibrate</a> (float low, float high, float seconds)</td></tr>
 <tr class="memitem:a92ca38c91df42a83ae68eeee6a3a2ba2" id="r_a92ca38c91df42a83ae68eeee6a3a2ba2"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a92ca38c91df42a83ae68eeee6a3a2ba2">GetCursorDelta</a> (double &amp;dx, double &amp;dy)</td></tr>
 <tr class="memitem:a02b0256bf57cf0959c8b3d7def8b1f57" id="r_a02b0256bf57cf0959c8b3d7def8b1f57"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a02b0256bf57cf0959c8b3d7def8b1f57">ResetCursorDelta</a> ()</td></tr>
 <tr class="memitem:a3e1cb04084ad11ed415e1fbd46391f08" id="r_a3e1cb04084ad11ed415e1fbd46391f08"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3e1cb04084ad11ed415e1fbd46391f08">CreateWindowSurface</a> (VkInstance instance, VkSurfaceKHR *surface)=0</td></tr>
 <tr class="memitem:a5d352fe701867628945cbbbf1ae145ea" id="r_a5d352fe701867628945cbbbf1ae145ea"><td class="memItemLeft" align="right" valign="top">virtual void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5d352fe701867628945cbbbf1ae145ea">GetWindowFramebufferSize</a> (<a class="el" href="structwiesel_1_1WindowSize.html">WindowSize</a> &amp;size)=0</td></tr>
 <tr class="memitem:a4d1e4aee4bcad7c54ba004c8ead5bd95" id="r_a4d1e4aee4bcad7c54ba004c8ead5bd95"><td class="memItemLeft" align="right" valign="top">virtual const char **&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4d1e4aee4bcad7c54ba004c8ead5bd95">GetRequiredInstanceExtensions</a> (uint32_t *extensionsCount)=0</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pro-methods" class="groupheader"><a id="pro-methods" name="pro-methods"></a>
+Protected Member Functions</h2></td></tr>
+<tr class="memitem:af894e9b92ad5a5fcf137ea7861052e23" id="r_af894e9b92ad5a5fcf137ea7861052e23"><td class="memItemLeft" align="right" valign="top">virtual <a class="el" href="structwiesel_1_1Insets.html">Insets</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af894e9b92ad5a5fcf137ea7861052e23">FindSafeInsets</a> () const</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pro-attribs" class="groupheader"><a id="pro-attribs" name="pro-attribs"></a>
 Protected Attributes</h2></td></tr>
@@ -143,6 +157,7 @@ Protected Attributes</h2></td></tr>
 <tr class="memitem:a84ab6807b589559d1e2734f6b8ab82ee" id="r_a84ab6807b589559d1e2734f6b8ab82ee"><td class="memItemLeft" align="right" valign="top"><a class="el" href="namespacewiesel.html#a822db10141c25ba4be98ace44f329568">WindowEventFn</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84ab6807b589559d1e2734f6b8ab82ee">event_handler_</a></td></tr>
 <tr class="memitem:aab6082a09e991bb8d96e662cdf91a373" id="r_aab6082a09e991bb8d96e662cdf91a373"><td class="memItemLeft" align="right" valign="top"><a class="el" href="namespacewiesel.html#a82c32dd90334ccc8e0f59f3cabe3d9a5">CursorMode</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aab6082a09e991bb8d96e662cdf91a373">cursor_mode_</a></td></tr>
 <tr class="memitem:a11858ccd073c07c371fae9513b3ae9aa" id="r_a11858ccd073c07c371fae9513b3ae9aa"><td class="memItemLeft" align="right" valign="top"><a class="el" href="namespacewiesel.html#abe9bc34fb3b2475f2d75a3a0e5b4d897">CursorCaptureSource</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a11858ccd073c07c371fae9513b3ae9aa">cursor_capture_source_</a> = <a class="el" href="namespacewiesel.html#abe9bc34fb3b2475f2d75a3a0e5b4d897a6adf97f83acf6453d4a6a4b1070f3754">CursorCaptureSource::None</a></td></tr>
+<tr class="memitem:ae62e35a9fa028c1fbccae6efc5542151" id="r_ae62e35a9fa028c1fbccae6efc5542151"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="structwiesel_1_1Insets.html">Insets</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae62e35a9fa028c1fbccae6efc5542151">test_insets_</a></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-friends" class="groupheader"><a id="friends" name="friends"></a>
 Friends</h2></td></tr>
@@ -192,6 +207,33 @@ Friends</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="ab10c9331bef7cb99441a5e67a2b5a0e3" name="ab10c9331bef7cb99441a5e67a2b5a0e3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab10c9331bef7cb99441a5e67a2b5a0e3">&#9670;&#160;</a></span>CanVibrate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual bool wiesel::AppWindow::CanVibrate </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#aafdcaed6be6d08abb3c371cc610fda5c">wiesel::SdlAppWindow</a>.</p>
+
+</div>
+</div>
 <a id="a3e1cb04084ad11ed415e1fbd46391f08" name="a3e1cb04084ad11ed415e1fbd46391f08"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3e1cb04084ad11ed415e1fbd46391f08">&#9670;&#160;</a></span>CreateWindowSurface()</h2>
 
@@ -220,6 +262,33 @@ Friends</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Implemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#aadc0cbf00d408568eb1f55dfe0a655f5">wiesel::SdlAppWindow</a>.</p>
+
+</div>
+</div>
+<a id="af894e9b92ad5a5fcf137ea7861052e23" name="af894e9b92ad5a5fcf137ea7861052e23"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af894e9b92ad5a5fcf137ea7861052e23">&#9670;&#160;</a></span>FindSafeInsets()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual <a class="el" href="structwiesel_1_1Insets.html">Insets</a> wiesel::AppWindow::FindSafeInsets </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel protected">protected</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#a4d78c1396d84843e76202b1421d078ba">wiesel::SdlAppWindow</a>.</p>
 
 </div>
 </div>
@@ -340,6 +409,33 @@ Friends</h2></td></tr>
 
 </div>
 </div>
+<a id="ad66bc5a29128f567993bd2e4fa517d56" name="ad66bc5a29128f567993bd2e4fa517d56"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad66bc5a29128f567993bd2e4fa517d56">&#9670;&#160;</a></span>GetKeyName()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual std::string wiesel::AppWindow::GetKeyName </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="namespacewiesel.html#ae9d6fc1e48caf34076df68d473c6e755">KeyCode</a></td>          <td class="paramname"><span class="paramname"><em>key</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#afa33023eff63214a8021b861896b402c">wiesel::SdlAppWindow</a>.</p>
+
+</div>
+</div>
 <a id="a4d1e4aee4bcad7c54ba004c8ead5bd95" name="a4d1e4aee4bcad7c54ba004c8ead5bd95"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4d1e4aee4bcad7c54ba004c8ead5bd95">&#9670;&#160;</a></span>GetRequiredInstanceExtensions()</h2>
 
@@ -367,6 +463,23 @@ Friends</h2></td></tr>
 
 </div>
 </div>
+<a id="a644309a641738b344edce8e0f1d240b2" name="a644309a641738b344edce8e0f1d240b2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a644309a641738b344edce8e0f1d240b2">&#9670;&#160;</a></span>GetSafeInsets()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structwiesel_1_1Insets.html">Insets</a> wiesel::AppWindow::GetSafeInsets </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a5d352fe701867628945cbbbf1ae145ea" name="a5d352fe701867628945cbbbf1ae145ea"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5d352fe701867628945cbbbf1ae145ea">&#9670;&#160;</a></span>GetWindowFramebufferSize()</h2>
 
@@ -391,6 +504,33 @@ Friends</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Implemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#afdf7ff745c953f7b1a849a3a33c9ff38">wiesel::SdlAppWindow</a>.</p>
+
+</div>
+</div>
+<a id="aa3398da39aa43441e9666fce01efb253" name="aa3398da39aa43441e9666fce01efb253"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa3398da39aa43441e9666fce01efb253">&#9670;&#160;</a></span>HasTouchscreen()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual bool wiesel::AppWindow::HasTouchscreen </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#a9e29b1b205db12ddfcdc456721e0b5ef">wiesel::SdlAppWindow</a>.</p>
 
 </div>
 </div>
@@ -664,6 +804,47 @@ Friends</h2></td></tr>
 
 </div>
 </div>
+<a id="a34d23a67f124ac8bcb8e7be3adac30a2" name="a34d23a67f124ac8bcb8e7be3adac30a2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a34d23a67f124ac8bcb8e7be3adac30a2">&#9670;&#160;</a></span>RumbleGamepad()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void wiesel::AppWindow::RumbleGamepad </td>
+          <td>(</td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>jid</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>low</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>high</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>seconds</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#a8ac412afffb9161d9705366765b97009">wiesel::SdlAppWindow</a>.</p>
+
+</div>
+</div>
 <a id="afa7739fa930a1a7efc0d5e5bf65cad90" name="afa7739fa930a1a7efc0d5e5bf65cad90"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afa7739fa930a1a7efc0d5e5bf65cad90">&#9670;&#160;</a></span>SetClipboardText()</h2>
 
@@ -861,6 +1042,50 @@ Friends</h2></td></tr>
 
 </div>
 </div>
+<a id="a058302fa2b554202c32ec86a15daf3af" name="a058302fa2b554202c32ec86a15daf3af"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a058302fa2b554202c32ec86a15daf3af">&#9670;&#160;</a></span>SetScreenRate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual bool wiesel::AppWindow::SetScreenRate </td>
+          <td>(</td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>frames_per_second</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#afa1942370411d21dcbf54e6c3cc4c9c4">wiesel::SdlAppWindow</a>.</p>
+
+</div>
+</div>
+<a id="a09113e4166f0c3622cb75918c6669555" name="a09113e4166f0c3622cb75918c6669555"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a09113e4166f0c3622cb75918c6669555">&#9670;&#160;</a></span>SetTestInsets()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void wiesel::AppWindow::SetTestInsets </td>
+          <td>(</td>
+          <td class="paramtype">std::optional&lt; <a class="el" href="structwiesel_1_1Insets.html">Insets</a> &gt;</td>          <td class="paramname"><span class="paramname"><em>insets</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ae0b3fa88d19b77cf79a25d25086c4225" name="ae0b3fa88d19b77cf79a25d25086c4225"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae0b3fa88d19b77cf79a25d25086c4225">&#9670;&#160;</a></span>SetTitle()</h2>
 
@@ -885,6 +1110,96 @@ Friends</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Reimplemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#a80ca92d483781b125ee43c3038739e8d">wiesel::SdlAppWindow</a>.</p>
+
+</div>
+</div>
+<a id="a74fae76a333acdc54255e821378e9ea4" name="a74fae76a333acdc54255e821378e9ea4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a74fae76a333acdc54255e821378e9ea4">&#9670;&#160;</a></span>ShowKeyboard()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void wiesel::AppWindow::ShowKeyboard </td>
+          <td>(</td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>shown</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#ac6997ea2641c2ee2cdef88a68c60bc21">wiesel::SdlAppWindow</a>.</p>
+
+</div>
+</div>
+<a id="a2facf0bffa6f05e9741f6602f75249ea" name="a2facf0bffa6f05e9741f6602f75249ea"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2facf0bffa6f05e9741f6602f75249ea">&#9670;&#160;</a></span>StopRumble()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void wiesel::AppWindow::StopRumble </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#a157d4443b997a6cb3a2035cd32d57278">wiesel::SdlAppWindow</a>.</p>
+
+</div>
+</div>
+<a id="ace13e6c6d0a2b002de6ebafd9a4953a4" name="ace13e6c6d0a2b002de6ebafd9a4953a4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ace13e6c6d0a2b002de6ebafd9a4953a4">&#9670;&#160;</a></span>Vibrate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void wiesel::AppWindow::Vibrate </td>
+          <td>(</td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>low</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>high</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>seconds</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Reimplemented in <a class="el" href="classwiesel_1_1SdlAppWindow.html#a9fefbf56e5bc36b072a62a95f7868c02">wiesel::SdlAppWindow</a>.</p>
 
 </div>
 </div>
@@ -1020,6 +1335,28 @@ Friends</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname"><a class="el" href="structwiesel_1_1WindowProperties.html">WindowProperties</a> wiesel::AppWindow::properties_</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel protected">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae62e35a9fa028c1fbccae6efc5542151" name="ae62e35a9fa028c1fbccae6efc5542151"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae62e35a9fa028c1fbccae6efc5542151">&#9670;&#160;</a></span>test_insets_</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="structwiesel_1_1Insets.html">Insets</a>&gt; wiesel::AppWindow::test_insets_</td>
         </tr>
       </table>
   </td>

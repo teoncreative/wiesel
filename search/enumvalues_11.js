@@ -12,7 +12,7 @@ var searchData=
   ['repeat_9',['Repeat',['../namespacewiesel.html#a21087f08bd24ba0a36d9a387fca716e2a7020426cfb0a204051be4b3053d2acc8',1,'wiesel']]],
   ['resolve_10',['Resolve',['../namespacewiesel.html#a7a029044b1986a319a488527e565a528a05d26e7d7c53744b903ae1f6f8a8c7ed',1,'wiesel']]],
   ['revert_11',['Revert',['../namespacewiesel_1_1editor.html#ab36f874bc151d8e5ca3d5a5e2424c978a5289bf157522a5cd34676f2777d27048',1,'wiesel::editor']]],
-  ['right_12',['Right',['../namespacewiesel.html#a0db44b5a14b48bf39398ac77063fd9e4a92b09c7c48c520c3c55e497875da437c',1,'wiesel::Right'],['../namespaceWieselEngine.html#a054936c63abd0eceac689b01847e9de8a92b09c7c48c520c3c55e497875da437c',1,'WieselEngine.Right']]],
+  ['right_12',['Right',['../classwiesel_1_1GainStage.html#a5cc37ea997048d13e5d46cb055c0f995a92b09c7c48c520c3c55e497875da437c',1,'wiesel::GainStage::Right'],['../namespacewiesel.html#a0db44b5a14b48bf39398ac77063fd9e4a92b09c7c48c520c3c55e497875da437c',1,'wiesel::Right'],['../namespaceWieselEngine.html#a054936c63abd0eceac689b01847e9de8a92b09c7c48c520c3c55e497875da437c',1,'WieselEngine.Right']]],
   ['rightalt_13',['RightAlt',['../namespaceWieselEngine.html#aac2ddf61a0d5afd3136cab5ce84ba887ad88bad98046b623323aa6ca28eefa6d5',1,'WieselEngine']]],
   ['rightbracket_14',['RightBracket',['../namespaceWieselEngine.html#aac2ddf61a0d5afd3136cab5ce84ba887a455364d8991395f71ef9ccc5cc449e5c',1,'WieselEngine']]],
   ['rightcontrol_15',['RightControl',['../namespaceWieselEngine.html#aac2ddf61a0d5afd3136cab5ce84ba887a857bb13bb233ca520283eb9886509b65',1,'WieselEngine']]],

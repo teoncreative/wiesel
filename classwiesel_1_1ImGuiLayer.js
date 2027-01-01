@@ -1,6 +1,10 @@
 var classwiesel_1_1ImGuiLayer =
 [
-    [ "ImGuiLayer", "classwiesel_1_1ImGuiLayer.html#a6211e8d47ac02f55d3ce85241832fca0", null ],
+    [ "Purpose", "classwiesel_1_1ImGuiLayer.html#afe872a6a96bb3b8e04be0445dcbb74aa", [
+      [ "kEditor", "classwiesel_1_1ImGuiLayer.html#afe872a6a96bb3b8e04be0445dcbb74aaa3c2601c340c7c05be7f863cddf388436", null ],
+      [ "kOverlay", "classwiesel_1_1ImGuiLayer.html#afe872a6a96bb3b8e04be0445dcbb74aaad3bd280d6c9730fd100d07034aaa4f4a", null ]
+    ] ],
+    [ "ImGuiLayer", "classwiesel_1_1ImGuiLayer.html#a7377655ecb336d4ca823a5e012ec07e8", null ],
     [ "~ImGuiLayer", "classwiesel_1_1ImGuiLayer.html#adc62f38d8847a1428e09f4fa7dc26da2", null ],
     [ "OnAttach", "classwiesel_1_1ImGuiLayer.html#a6cfe22143faeb4ce57e246a2bb9b106f", null ],
     [ "OnBeginPresent", "classwiesel_1_1ImGuiLayer.html#acdfbcf04e3dfd38dd2ab2e10fc52c7e5", null ],
