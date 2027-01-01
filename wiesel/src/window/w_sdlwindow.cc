@@ -19,6 +19,7 @@
 #include "events/w_mouseevents.h"
 #include "util/w_keycodes.h"
 #include "util/w_platform.h"
+#include "w_engine.h"
 
 namespace wiesel {
 
@@ -190,6 +191,9 @@ SdlAppWindow::SdlAppWindow(const WindowProperties&& properties)
     : AppWindow(properties) {
   // SDL would only ever let the first finger be the mouse, see TouchMouse.
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+  // The gestures of the system at the edges only count at the second try.
+  // Otherwise it holds back every touch there until it knows.
+  SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
   SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD);
   LOG_DEBUG("SDL3 Vulkan Support: {}", SDL_Vulkan_LoadLibrary(nullptr));
 
@@ -352,6 +356,11 @@ void SdlAppWindow::HandleEvent(const SDL_Event& e) {
     }
 
     case SDL_EVENT_FINGER_DOWN: {
+      if (Engine::properties().is_test_app) {
+        LOG_INFO("Finger down, {:.0f} ms ago",
+                 static_cast<double>(SDL_GetTicksNS() - e.tfinger.timestamp) /
+                     SDL_NS_PER_MS);
+      }
       HandleFinger(e.tfinger, TouchPhase::kDown);
       break;
     }

@@ -34,6 +34,8 @@ class Application {
 
   virtual void Init() = 0;
 
+  // Until Close is called. On iOS it returns at once, and the screen asks for
+  // the frames from then on.
   void Run();
   // Ends the run after this frame, with what the program returns.
   void Close(int exit_code = 0);
@@ -88,6 +90,7 @@ class Application {
   void ExecuteQueue();
 
  private:
+  void RunFrame();
   void UpdateKeyboardAxis();
   void EnterBackground();
   void LeaveBackground();
@@ -99,6 +102,7 @@ class Application {
   std::mutex main_thread_queue_mutex_;
 
   bool is_running_;
+  uint64_t frames_run_ = 0;  // headless
   int exit_code_ = 0;
   bool is_minimized_;
   // Held while the program is in the background, where no thread may give the

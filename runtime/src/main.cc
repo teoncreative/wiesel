@@ -168,6 +168,10 @@ static int RunEngine(int argc, char** argv) {
   Engine::InitEngine(properties);
   Engine::InitApplication();
   Engine::app().Run();
+#ifdef SDL_PLATFORM_IOS
+  // It goes on without this function.
+  return 0;
+#endif
   const int exit_code = Engine::app().exit_code();
   Engine::CleanupApplication();
   Engine::CleanupAssets();
