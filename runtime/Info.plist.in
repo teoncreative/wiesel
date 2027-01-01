@@ -88,6 +88,7 @@
 	<true/>
 	<key>UIStatusBarHidden</key>
 	<true/>
+	${TEST_KEYS}
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationLandscapeLeft</string>

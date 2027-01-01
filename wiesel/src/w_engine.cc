@@ -98,6 +98,7 @@ void Engine::InitEngine(const EngineProperties& props) {
   if (!props.user_data_path.empty()) {
     std::filesystem::path log_path = props.user_data_path / "logs" /
                                      "wiesel.log";
+    Logger::SetFlushEveryLine(props.is_test_app);
     if (Logger::OpenFile(log_path)) {
       LOG_INFO("Logging to {}", log_path.string());
     }

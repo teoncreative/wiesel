@@ -84,6 +84,9 @@ class Logger {
   // and error, on the assumption that whatever follows them may be a crash.
   static void Flush();
 
+  // For finding out what a program did last. Slow, so off by default.
+  static void SetFlushEveryLine(bool enabled);
+
   static bool HasFile();
 
   // Mirrors console output into the file too. On by default; turning it off

@@ -23,6 +23,7 @@ struct LogState {
   std::mutex mutex;
   std::ofstream file;
   bool console_enabled = true;
+  bool flush_every_line = false;
 };
 
 // Function-local so the logger works before and after static init of anything
@@ -133,6 +134,12 @@ void Logger::Flush() {
   }
 }
 
+void Logger::SetFlushEveryLine(bool enabled) {
+  LogState& state = State();
+  std::scoped_lock lock(state.mutex);
+  state.flush_every_line = enabled;
+}
+
 bool Logger::HasFile() {
   LogState& state = State();
   std::scoped_lock lock(state.mutex);
@@ -174,7 +181,7 @@ void LogLine(LogLevel level, const char* func, std::string_view message) {
 
     // Anything at warn or above may be the last thing written before a crash,
     // so it goes to disk immediately rather than sitting in the buffer.
-    if (level >= LogLevel::Warn) {
+    if (level >= LogLevel::Warn || state.flush_every_line) {
       state.file.flush();
     }
   }

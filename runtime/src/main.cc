@@ -151,6 +151,18 @@ static int RunEngine(int argc, char** argv) {
 #else
   EngineProperties properties = EngineProperties::OfExportedGame();
 #endif
+#ifdef WIESEL_TEST_APP
+  // What the Files app shows of it, see WIESEL_APP_TEST in ios.cmake. The
+  // messages of the system and MoltenVK go there as well.
+  properties.is_test_app = true;
+  properties.user_data_path =
+      std::filesystem::path(std::getenv("HOME")) / "Documents";
+  const std::filesystem::path system_log =
+      properties.user_data_path / "system.log";
+  Logger::KeepOldFiles(system_log);
+  std::freopen(system_log.c_str(), "w", stderr);
+  std::setvbuf(stderr, nullptr, _IONBF, 0);
+#endif
 
   Engine::InitEngine(properties);
   Engine::InitApplication();

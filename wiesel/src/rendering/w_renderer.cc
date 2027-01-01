@@ -1562,6 +1562,9 @@ void Renderer::CreateVulkanInstance() {
   std::vector<const char*> extensions = GetRequiredExtensions();
   extensions.emplace_back(
       VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
+#ifdef WIESEL_PHONE
+  extensions.emplace_back(VK_EXT_LAYER_SETTINGS_EXTENSION_NAME);
+#endif
 #ifdef __APPLE__
   // The loader of Vulkan asks for it. MoltenVK alone, as in an app for a phone,
   // does not know it.
@@ -1569,6 +1572,12 @@ void Renderer::CreateVulkanInstance() {
     extensions.emplace_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
     create_info.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
   }
+#ifndef VULKAN_VALIDATION
+  // For the names of passes, see PerfMarker
+  if (Engine::properties().is_test_app) {
+    extensions.emplace_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+  }
+#endif
 #endif
 
   create_info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
@@ -1585,6 +1594,26 @@ void Renderer::CreateVulkanInstance() {
 #else
   create_info.enabledLayerCount = 0;
   create_info.pNext = nullptr;
+#endif
+
+#ifdef WIESEL_PHONE
+  // Settings of MoltenVK. Its environment variables come too late here, SDL
+  // has woken it up before. A job the GPU could not finish, such as one from
+  // the moment the app went to the background, costs a frame and not the game.
+  const VkBool32 enabled = VK_TRUE;
+  const std::array<VkLayerSettingEXT, 2> settings = {{
+      {"MoltenVK", "MVK_CONFIG_RESUME_LOST_DEVICE",
+       VK_LAYER_SETTING_TYPE_BOOL32_EXT, 1, &enabled},
+      // Tells which pass it was.
+      {"MoltenVK", "MVK_CONFIG_DEBUG", VK_LAYER_SETTING_TYPE_BOOL32_EXT, 1,
+       &enabled},
+  }};
+  VkLayerSettingsCreateInfoEXT layer_settings{};
+  layer_settings.sType = VK_STRUCTURE_TYPE_LAYER_SETTINGS_CREATE_INFO_EXT;
+  layer_settings.pNext = create_info.pNext;
+  layer_settings.settingCount = Engine::properties().is_test_app ? 2 : 1;
+  layer_settings.pSettings = settings.data();
+  create_info.pNext = &layer_settings;
 #endif
 
   WIESEL_CHECK_VKRESULT(vkCreateInstance(&create_info, nullptr, &instance_));

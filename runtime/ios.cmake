@@ -7,6 +7,8 @@ set(WIESEL_APP_NAME "Game" CACHE STRING "Name under the icon")
 set(WIESEL_APP_ID "com.example.game" CACHE STRING "Bundle identifier")
 set(WIESEL_APP_VERSION "1.0" CACHE STRING "Version players see")
 set(WIESEL_APP_BUILD "1" CACHE STRING "Has to rise with every upload")
+option(WIESEL_APP_TEST
+        "For testers: its files show up in the Files app, with the log" OFF)
 set(WIESEL_APP_ICON "" CACHE FILEPATH
         "PNG of 1024x1024, without transparency or round corners")
 if(NOT WIESEL_GAME)
@@ -91,6 +93,12 @@ add_executable(wiesel-app src/main.cc ${CODE} ${CODE_DIR}/machine_code.c
         PrivacyInfo.xcprivacy ${GAME_FILES} ${COPIES})
 target_link_libraries(wiesel-app PRIVATE wiesel)
 target_link_options(wiesel-app PRIVATE -Wl,-dead_strip)
+set(TEST_KEYS "")
+if(WIESEL_APP_TEST)
+    target_compile_definitions(wiesel-app PRIVATE WIESEL_TEST_APP)
+    string(CONCAT TEST_KEYS "<key>UIFileSharingEnabled</key><true/>"
+            "<key>LSSupportsOpeningDocumentsInPlace</key><true/>")
+endif()
 set_source_files_properties(PrivacyInfo.xcprivacy ${GAME_FILES}
         ${CODE_DIR}/Core.dll ${CODE_DIR}/App.dll
         PROPERTIES MACOSX_PACKAGE_LOCATION .)

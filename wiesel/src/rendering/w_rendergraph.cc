@@ -13,6 +13,7 @@
 #include "debug/w_profile_scope.h"
 #include "rendering/w_deletion_queue.h"
 #include "rendering/w_gpu_timer.h"
+#include "rendering/w_perf_marker.h"
 #include "rendering/w_renderer.h"
 #include "rendering/w_transient_resource_pool.h"
 
@@ -483,6 +484,7 @@ void RenderGraph::Execute(VkCommandBuffer cmd) {
 
     ProfileScope zone(pass.name_);
     GpuTimerScope gpu_zone(renderer_.gpu_timer(), cmd);
+    ScopedPerfMarker marker(cmd, pass.name_.c_str(), {1.0f, 1.0f, 1.0f, 1.0f});
     PROFILE_ZONE_SCOPED_N("RenderPass");
     ZoneText(pass.name_.c_str(), pass.name_.size());
 

@@ -54,7 +54,7 @@ class ScopedPerfMarker {
     label.color[2] = color.blue;
     label.color[3] = color.alpha;
     PerfMarker::vkCmdBeginDebugUtilsLabelEXT(cmd, &label);
-    end_func_ = vkCmdEndDebugUtilsLabelEXT;
+    end_func_ = PerfMarker::vkCmdEndDebugUtilsLabelEXT;
   }
 
   ~ScopedPerfMarker() {

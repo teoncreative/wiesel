@@ -72,6 +72,10 @@ struct EngineProperties {
   // next to the executable.
   bool is_exported = false;
 
+  // An app for phones given to testers. They can reach its files, and it looks
+  // closer at what the GPU does.
+  bool is_test_app = false;
+
   // Runtime. Commands of the console to run before the game starts.
   std::vector<std::string> commands;
 
