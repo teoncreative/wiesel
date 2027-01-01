@@ -49,6 +49,24 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>${WIESEL_APP_BUILD}</string>
+	<key>BuildMachineOSBuild</key>
+	<string>${MAC_BUILD}</string>
+	<key>DTCompiler</key>
+	<string>com.apple.compilers.llvm.clang.1_0</string>
+	<key>DTPlatformBuild</key>
+	<string>${SDK_BUILD}</string>
+	<key>DTPlatformName</key>
+	<string>iphoneos</string>
+	<key>DTPlatformVersion</key>
+	<string>${SDK_VERSION}</string>
+	<key>DTSDKBuild</key>
+	<string>${SDK_BUILD}</string>
+	<key>DTSDKName</key>
+	<string>iphoneos${SDK_VERSION}</string>
+	<key>DTXcode</key>
+	<string>${XCODE_VERSION}</string>
+	<key>DTXcodeBuild</key>
+	<string>${XCODE_BUILD}</string>
 	<key>MinimumOSVersion</key>
 	<string>${CMAKE_OSX_DEPLOYMENT_TARGET}</string>
 	<key>UIDeviceFamily</key>

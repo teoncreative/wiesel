@@ -58,7 +58,35 @@ file(CONFIGURE OUTPUT ${CODE_DIR}/machine_code.c CONTENT
         "// Written by runtime/ios.cmake\n#include <mono/jit/jit.h>\n${registered}\nvoid WieselRegisterMachineCode(void) {\n${calls}}\n"
         @ONLY)
 
+# What Xcode writes into the Info.plist. Without it an archive counts as one
+# for the Mac.
+function(ask result)
+    execute_process(COMMAND ${ARGN} OUTPUT_VARIABLE output
+            OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    set(${result} "${output}" PARENT_SCOPE)
+endfunction()
+ask(SDK_VERSION xcrun --sdk iphoneos --show-sdk-version)
+ask(SDK_BUILD xcrun --sdk iphoneos --show-sdk-build-version)
+ask(MAC_BUILD sw_vers -buildVersion)
+ask(xcode xcodebuild -version)
+string(REGEX MATCH "Xcode ([0-9]+)\\.([0-9]+)(\\.([0-9]+))?" match "${xcode}")
+# 27.1 is written 2710
+set(XCODE_VERSION "${CMAKE_MATCH_1}${CMAKE_MATCH_2}0")
+if (CMAKE_MATCH_4)
+    set(XCODE_VERSION "${CMAKE_MATCH_1}${CMAKE_MATCH_2}${CMAKE_MATCH_4}")
+endif ()
+string(REGEX MATCH "Build version ([^\n]+)" match "${xcode}")
+set(XCODE_BUILD ${CMAKE_MATCH_1})
+
 file(GLOB GAME_FILES ${WIESEL_GAME}/*.wpak ${WIESEL_GAME}/gameinfo.wgame)
+# The export before may have had more archives
+file(GLOB old_archives ${CMAKE_CURRENT_BINARY_DIR}/${WIESEL_APP_NAME}.app/*.wpak)
+foreach(file ${old_archives})
+    cmake_path(GET file FILENAME name)
+    if(NOT EXISTS ${WIESEL_GAME}/${name})
+        file(REMOVE ${file})
+    endif()
+endforeach()
 add_executable(wiesel-app src/main.cc ${CODE} ${CODE_DIR}/machine_code.c
         PrivacyInfo.xcprivacy ${GAME_FILES} ${COPIES})
 target_link_libraries(wiesel-app PRIVATE wiesel)
