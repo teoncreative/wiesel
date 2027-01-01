@@ -70,8 +70,12 @@ class Logger {
  public:
   // Starts writing to `path`, creating parent directories. Any earlier file is
   // closed. Lines logged before this are console-only; there is nowhere to put
-  // them yet.
+  // them yet. The files of the last starts stay, see KeepOldFiles.
   static bool OpenFile(const std::filesystem::path& path);
+
+  // Renames what earlier starts left at `path`, so that a new file can begin:
+  // "x.log" becomes "x.1.log", that one "x.2.log", and the oldest goes.
+  static void KeepOldFiles(const std::filesystem::path& path);
 
   // Flushes and closes. Safe to call when no file is open.
   static void CloseFile();

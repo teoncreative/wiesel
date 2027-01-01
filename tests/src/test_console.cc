@@ -11,6 +11,7 @@
 
 #include "util/w_command.h"
 
+#include "util/w_logger.h"
 #include "w_test.h"
 
 using namespace wiesel;
@@ -118,4 +119,24 @@ WIESEL_TEST(ConsoleForgetsOldLines) {
     EXPECT_TRUE(log.back().text ==
                 std::to_string(DeveloperConsole::kMaxLines));
   });
+}
+
+WIESEL_TEST(LogsOfTheLastStartsAreKept) {
+  const std::filesystem::path folder =
+      std::filesystem::temp_directory_path() / "wiesel_old_logs";
+  std::filesystem::remove_all(folder);
+  std::filesystem::create_directories(folder);
+  const auto read = [&folder](const char* name) {
+    std::string content;
+    std::ifstream(folder / name) >> content;
+    return content;
+  };
+  for (int start = 1; start <= 8; start++) {
+    Logger::KeepOldFiles(folder / "x.log");
+    std::ofstream(folder / "x.log") << start;
+  }
+  EXPECT_TRUE(read("x.log") == "8" && read("x.1.log") == "7");
+  EXPECT_TRUE(read("x.5.log") == "3");
+  EXPECT_TRUE(!std::filesystem::exists(folder / "x.6.log"));
+  std::filesystem::remove_all(folder);
 }

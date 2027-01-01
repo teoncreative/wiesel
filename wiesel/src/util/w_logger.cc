@@ -81,6 +81,22 @@ std::string Timestamp() {
 
 }  // namespace
 
+void Logger::KeepOldFiles(const std::filesystem::path& path) {
+  constexpr int kOldFiles = 5;
+  const auto numbered = [&path](int number) {
+    std::filesystem::path name = path.stem();
+    name += std::format(".{}", number);
+    name += path.extension();
+    return path.parent_path() / name;
+  };
+  // What cannot be renamed is overwritten, a log is not worth an error.
+  std::error_code error;
+  for (int number = kOldFiles - 1; number >= 1; number--) {
+    std::filesystem::rename(numbered(number), numbered(number + 1), error);
+  }
+  std::filesystem::rename(path, numbered(1), error);
+}
+
 bool Logger::OpenFile(const std::filesystem::path& path) {
   LogState& state = State();
   std::scoped_lock lock(state.mutex);
@@ -95,6 +111,7 @@ bool Logger::OpenFile(const std::filesystem::path& path) {
     std::filesystem::create_directories(path.parent_path(), ec);
   }
 
+  KeepOldFiles(path);
   state.file.open(path, std::ios::out | std::ios::trunc);
   return state.file.is_open();
 }
