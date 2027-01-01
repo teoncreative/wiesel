@@ -152,11 +152,14 @@ if (IOS)
     target_sources(wiesel PRIVATE
             ${SOURCES_DIRECTORY}/script/w_mono_ios.mm
             ${SOURCES_DIRECTORY}/window/w_background_ios.mm
-            ${SOURCES_DIRECTORY}/window/w_screen_ios.mm)
+            ${SOURCES_DIRECTORY}/window/w_screen_ios.mm
+            ${SOURCES_DIRECTORY}/window/w_vibration_ios.mm)
+    target_link_libraries(wiesel PUBLIC "-framework CoreHaptics")
     set_source_files_properties(
             ${SOURCES_DIRECTORY}/script/w_mono_ios.mm
             ${SOURCES_DIRECTORY}/window/w_background_ios.mm
             ${SOURCES_DIRECTORY}/window/w_screen_ios.mm
+            ${SOURCES_DIRECTORY}/window/w_vibration_ios.mm
             PROPERTIES COMPILE_OPTIONS "-fobjc-arc"
             SKIP_PRECOMPILE_HEADERS ON)
     set_source_files_properties(${SOURCES_DIRECTORY}/audio/w_miniaudio.cc

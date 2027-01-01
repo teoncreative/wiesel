@@ -23,6 +23,12 @@
 
 namespace wiesel {
 
+#ifdef SDL_PLATFORM_IOS
+void SetScreenRateIos(float frames_per_second);
+bool CanVibrateIos();
+void VibrateIos(float low, float high, float seconds);
+#endif
+
 // SDL counts from one and has the middle button before the right one.
 static MouseCode ToMouseCode(uint8_t sdl_button) {
   switch (sdl_button) {
@@ -556,10 +562,6 @@ void SdlAppWindow::GetWindowFramebufferSize(WindowSize& size) {
   size = {w, h};
 }
 
-#ifdef SDL_PLATFORM_IOS
-void SetScreenRateIos(float frames_per_second);
-#endif
-
 bool SdlAppWindow::SetScreenRate(float frames_per_second) {
 #ifdef SDL_PLATFORM_IOS
   SetScreenRateIos(frames_per_second);
@@ -730,6 +732,21 @@ void SdlAppWindow::StopRumble() {
   for (auto& [id, state] : gamepads_) {
     SDL_RumbleGamepad(state.gamepad, 0, 0, 0);
   }
+  Vibrate(0.0f, 0.0f, 0.0f);
+}
+
+bool SdlAppWindow::CanVibrate() const {
+#ifdef SDL_PLATFORM_IOS
+  return CanVibrateIos();
+#else
+  return false;
+#endif
+}
+
+void SdlAppWindow::Vibrate(float low, float high, float seconds) {
+#ifdef SDL_PLATFORM_IOS
+  VibrateIos(low, high, focused_ ? seconds : 0.0f);
+#endif
 }
 
 std::string SdlAppWindow::GetClipboardText() {

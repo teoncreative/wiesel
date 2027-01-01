@@ -332,6 +332,19 @@ namespace WieselEngine
             Internals.Input_Rumble(gamepadIndex, low, high, seconds);
         }
 
+        // Whether the device itself can vibrate, as an iPhone can.
+        public static bool CanVibrate
+        {
+            get { return Internals.Input_CanVibrate(); }
+        }
+
+        // Lets the device in the hands vibrate like a gamepad with Rumble. Less
+        // than 0.06 seconds are a single tap. Does nothing on other devices.
+        public static void Vibrate(float low, float high, float seconds)
+        {
+            Internals.Input_Vibrate(low, high, seconds);
+        }
+
         public static bool GetGamepadButton(int gamepadIndex, GamepadButton button)
         {
             return Internals.Input_GetGamepadButton(gamepadIndex, (int)button);

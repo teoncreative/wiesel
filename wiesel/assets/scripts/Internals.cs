@@ -1158,6 +1158,12 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Input_Rumble(int gamepadIndex, float low, float high, float seconds);
 
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern bool Input_CanVibrate();
+
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Input_Vibrate(float low, float high, float seconds);
+
         // Application
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern string Application_GetGameCommit();

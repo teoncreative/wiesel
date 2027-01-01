@@ -637,6 +637,16 @@ void Internals_Input_Rumble(int gamepad_index, float low, float high,
   }
 }
 
+bool Internals_Input_CanVibrate() {
+  return Engine::window() && Engine::window()->CanVibrate();
+}
+
+void Internals_Input_Vibrate(float low, float high, float seconds) {
+  if (Engine::window()) {
+    Engine::window()->Vibrate(low, high, seconds);
+  }
+}
+
 // --- Application bindings ---
 
 MonoString* Internals_Application_GetGameCommit() {
@@ -5180,6 +5190,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Input_IsGamepadConnected);
   WIESEL_ADD_INTERNAL_CALL(Input_GetGamepadName);
   WIESEL_ADD_INTERNAL_CALL(Input_Rumble);
+  WIESEL_ADD_INTERNAL_CALL(Input_CanVibrate);
+  WIESEL_ADD_INTERNAL_CALL(Input_Vibrate);
   WIESEL_ADD_INTERNAL_CALL(Application_GetGameCommit);
   WIESEL_ADD_INTERNAL_CALL(Application_GetCompatibility);
   WIESEL_ADD_INTERNAL_CALL(Application_GetEngineCommit);

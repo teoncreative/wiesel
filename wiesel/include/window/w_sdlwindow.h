@@ -56,6 +56,8 @@ class SdlAppWindow : public AppWindow {
   std::string GetKeyName(KeyCode key) override;
   void RumbleGamepad(int jid, float low, float high, float seconds) override;
   void StopRumble() override;
+  bool CanVibrate() const override;
+  void Vibrate(float low, float high, float seconds) override;
 
   void SetCustomCursor(const uint8_t* pixels, int width, int height,
                        int hotspot_x, int hotspot_y) override;

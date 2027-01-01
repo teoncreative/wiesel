@@ -139,7 +139,12 @@ class AppWindow {
   // the time is over, the window loses the focus or the gamepad is gone.
   virtual void RumbleGamepad(int jid, float low, float high, float seconds) {}
 
+  // Also stops Vibrate.
   virtual void StopRumble() {}
+
+  // The same for the device the game runs on, a phone in the hands.
+  virtual bool CanVibrate() const { return false; }
+  virtual void Vibrate(float low, float high, float seconds) {}
 
   virtual void GetCursorDelta(double& dx, double& dy) {
     dx = 0;
