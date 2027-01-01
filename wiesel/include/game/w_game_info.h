@@ -15,6 +15,7 @@
 #pragma once
 
 #include "asset/w_asset_handle.h"
+#include "game/w_platform_profile.h"
 #include "networking/w_matchmaking_settings.h"
 #include "w_pch.h"
 
@@ -56,6 +57,7 @@ struct RenderOptionsSerialized {
   int shadow_resolution = 4096;
   int anisotropic_filtering = 16;
   int texture_quality = 0;  // mip bias: 0=Full, 1=Half, 2=Quarter, 3=Eighth
+  int character_texture_quality = 0;
   float render_scale = 1.0f;
   float lod_pixel_error = 1.0f;
   int fog_quality = 2;  // 0=Off, 1=Low, 2=High
@@ -125,6 +127,13 @@ struct GameInfo {
   // to play together, such as the scripts with the rules.
   std::vector<std::string> compatibility;
   GameSource source;  // only in an exported game
+
+  // What exports for a kind of device leave out, by its name, in place of
+  // PlatformProfile::Default. An exported game has the one it was made with.
+  std::map<std::string, PlatformProfile> platforms;
+  std::string platform;  // only in an exported game, empty for computers
+
+  PlatformProfile FindPlatform(const std::string& name) const;
 
   // The game's name as one safe directory name, for its per-user data.
   std::string DataDirectoryName() const;

@@ -161,15 +161,21 @@ struct TextureProps {
   VkFormat image_format = VK_FORMAT_R8G8B8A8_UNORM;
   uint32_t width;
   uint32_t height;
-  // Made smaller by RendererOptions::texture_quality, if it has mip levels.
-  // For textures of the scene. The UI and what is drawn for it stay sharp.
-  bool follow_texture_quality = false;
+  // How often its sides are halved, if it has mip levels. For textures of the
+  // scene, see RendererOptions::texture_quality. The UI stays sharp.
+  int quality = 0;
 };
 
 class Texture {
  public:
   Texture(TextureType texture_type, const std::string& path);
   ~Texture();
+
+  // What rectangles and borders in pixels refer to. The texture is smaller
+  // when a quality setting or an export left out its largest levels.
+  glm::uvec2 PictureSize() const {
+    return picture_size_.x > 0 ? picture_size_ : glm::uvec2(width_, height_);
+  }
 
   TextureType type_;
   VkImage image_ = VK_NULL_HANDLE;
@@ -181,6 +187,8 @@ class Texture {
 
   uint32_t width_;
   uint32_t height_;
+  // Of the picture it shows, when that is larger. See PictureSize.
+  glm::uvec2 picture_size_{0};
   int32_t channels_;
   VkDeviceSize size_;
 

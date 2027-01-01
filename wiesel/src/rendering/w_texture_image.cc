@@ -129,6 +129,7 @@ bool HasSemiTransparency(const uint8_t* rgba, size_t pixel_count) {
 uint32_t TextureImage::FirstLevel(int skip) const {
   constexpr uint32_t kSmallest = 32;
   uint32_t first = 0;
+  skip -= static_cast<int>(left_out.levels);
   while (static_cast<int>(first) < skip && first + 1 < levels.size() &&
          std::max(levels[first + 1].width, levels[first + 1].height) >=
              kSmallest) {
@@ -150,6 +151,9 @@ std::vector<uint8_t> TextureImage::Serialize() const {
   writer.Write(static_cast<uint8_t>(has_semi_transparency));
   writer.Write(levels);
   writer.Write(data);
+  if (left_out.levels > 0) {
+    writer.Write(left_out);
+  }
   return writer.Take();
 }
 
@@ -163,6 +167,9 @@ std::optional<TextureImage> TextureImage::Parse(
   reader.Read(image.levels);
   reader.Read(image.data);
   image.has_semi_transparency = semi_transparency != 0;
+  if (!reader.Failed() && reader.Position() < bytes.size()) {
+    reader.Read(image.left_out);
+  }
   if (reader.Failed() || image.levels.empty() ||
       (image.format != Format::kRgba8 && image.format != Format::kBc7)) {
     return std::nullopt;
@@ -214,6 +221,7 @@ TextureImage Decompress(const TextureImage& image) {
   }
   TextureImage out;
   out.has_semi_transparency = image.has_semi_transparency;
+  out.left_out = image.left_out;
   for (const TextureImage::Level& level : image.levels) {
     AddLevel(out, level.width, level.height,
              DecompressLevel(image.data.data() + level.offset, level.width,

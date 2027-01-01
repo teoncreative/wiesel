@@ -163,6 +163,12 @@ std::expected<AssetExportSummary, std::string> Export(
     const GameInfo& info, const fs::path& export_dir,
     const GameExportOptions& options) {
   const fs::path& runtime_dir = options.runtime_dir;
+  const PlatformProfile profile = info.FindPlatform(options.platform);
+  const bool is_app = options.platform == PlatformProfile::kMobile;
+  if (!options.platform.empty() && !is_app &&
+      !info.platforms.contains(options.platform)) {
+    return std::unexpected("There is no platform '" + options.platform + "'");
+  }
   std::expected<RuntimeFiles, std::string> runtime =
       FindRuntimeFiles(runtime_dir, options.dev_tools);
   if (!runtime) {
@@ -174,12 +180,12 @@ std::expected<AssetExportSummary, std::string> Export(
   if (std::optional<std::string> problem = ExportScripts(
           export_dir, runtime->executable,
           is_bundle ? runtime_dir / kCoreDll : fs::path(),
-          options.protect_scripts)) {
+          options.protect_scripts && !is_app)) {
     return std::unexpected(*problem);
   }
 
   std::expected<AssetExportSummary, std::string> assets =
-      ExportAssets(export_dir, !is_bundle);
+      ExportAssets(export_dir, !is_bundle, profile);
   if (!assets) {
     return assets;
   }
@@ -190,17 +196,24 @@ std::expected<AssetExportSummary, std::string> Export(
                   fs::copy_options::overwrite_existing);
   }
 
-  for (const fs::path& library : runtime->libraries) {
-    CopyInto(export_dir, library);
+  if (!is_app) {
+    for (const fs::path& library : runtime->libraries) {
+      CopyInto(export_dir, library);
+    }
+    CopyInto(export_dir, runtime_dir / kMonoFolder);
+    fs::copy_file(runtime->executable,
+                  export_dir / (info.DataDirectoryName() +
+                                runtime->executable.extension().string()),
+                  fs::copy_options::overwrite_existing);
   }
-  CopyInto(export_dir, runtime_dir / kMonoFolder);
-  fs::copy_file(runtime->executable,
-                export_dir / (info.DataDirectoryName() +
-                              runtime->executable.extension().string()),
-                fs::copy_options::overwrite_existing);
 
   GameInfo exported_info = info;
   exported_info.search_paths = {"."};
+  exported_info.platforms.clear();
+  if (!options.platform.empty()) {
+    exported_info.platform = options.platform;
+    exported_info.platforms.emplace(options.platform, profile);
+  }
   exported_info.source = ScriptManager::FindGameSource(info.compatibility);
   if (!exported_info.Save(export_dir / "gameinfo.wgame")) {
     return std::unexpected("Could not write gameinfo.wgame");

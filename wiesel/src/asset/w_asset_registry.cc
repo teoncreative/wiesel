@@ -383,6 +383,12 @@ static nlohmann::json SerializeTextureProperties(const void* p) {
   j["generate_mipmaps"] = props->generate_mipmaps;
   j["bake"] = props->bake;
   j["compression"] = static_cast<int>(props->compression);
+  if (!props->max_sizes.empty()) {
+    j["max_size"] = props->max_sizes;
+  }
+  if (props->group == TextureGroup::Character) {
+    j["group"] = "character";
+  }
   if (props->slice_border.x != 0 || props->slice_border.y != 0 ||
       props->slice_border.z != 0 || props->slice_border.w != 0) {
     j["slice_border"] = {props->slice_border.x, props->slice_border.y,
@@ -415,6 +421,11 @@ static std::shared_ptr<void> DeserializeTextureProperties(
   props->bake = j.value("bake", true);
   props->compression =
       static_cast<TextureCompression>(j.value("compression", 0));
+  props->max_sizes =
+      j.value("max_size", std::map<std::string, uint32_t>());
+  props->group = j.value("group", "") == "character"
+                     ? TextureGroup::Character
+                     : TextureGroup::Environment;
   if (j.contains("slice_border") && j["slice_border"].is_array() &&
       j["slice_border"].size() >= 4) {
     props->slice_border = {j["slice_border"][0], j["slice_border"][1],

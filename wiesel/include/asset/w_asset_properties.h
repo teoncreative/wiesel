@@ -52,6 +52,13 @@ inline bool IsSrgbColorSpace(TextureColorSpace color_space,
   return color_space == TextureColorSpace::Srgb;
 }
 
+// Characters can have less detail than what is around them, or more. Each has a
+// quality setting of its own.
+enum class TextureGroup : uint8_t {
+  Environment = 0,  // everything that is no character
+  Character = 1,
+};
+
 struct TextureAssetProperties {
   TextureAssetType asset_type = TextureAssetType::Default;
   TextureColorSpace color_space = TextureColorSpace::Auto;
@@ -62,6 +69,11 @@ struct TextureAssetProperties {
   // instead of making it from the file on every launch.
   bool bake = true;
   TextureCompression compression = TextureCompression::Auto;
+  // The longest side in exports for a kind of device, by its name, in place of
+  // PlatformProfile::max_texture_size. 0 is no limit, for a picture that covers
+  // a lot, such as the ground of a whole level.
+  std::map<std::string, uint32_t> max_sizes;
+  TextureGroup group = TextureGroup::Environment;
   glm::vec4 slice_border = {0, 0, 0, 0};  // 9-slice (L,T,R,B) in pixels
 
   bool IsSrgb() const { return IsSrgbColorSpace(color_space, asset_type); }

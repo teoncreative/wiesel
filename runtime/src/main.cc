@@ -103,7 +103,8 @@ class RuntimeApplication : public GameApplication {
                             ? FindRuntimeDirectory()
                             : props.export_runtime_path,
          .protect_scripts = !props.export_plain_scripts,
-         .dev_tools = props.export_dev_tools});
+         .dev_tools = props.export_dev_tools,
+         .platform = props.export_platform});
     if (!result) {
       LOG_ERROR("Export: {}", result.error());
       return false;

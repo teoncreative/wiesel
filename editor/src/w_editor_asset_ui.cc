@@ -25,6 +25,7 @@
 #include "asset/w_asset_properties.h"
 #include "asset/w_asset_registry.h"
 #include "cursor/w_cursor.h"
+#include "game/w_platform_profile.h"
 #include "physics/w_mesh_collider_asset.h"
 #include "rendering/w_material.h"
 #include "rendering/w_skybox.h"
@@ -267,6 +268,44 @@ static bool RenderTextureProperties(void* p) {
         "Auto leaves out sprites, textures filtered as Nearest and very small "
         "ones.");
   }
+
+  ImGui::SeparatorText("Quality");
+  const char* groups[] = {"Environment", "Character"};
+  int group = static_cast<int>(props->group);
+  if (ImGui::Combo(PrefixLabel("Group").c_str(), &group, groups,
+                   IM_ARRAYSIZE(groups))) {
+    props->group = static_cast<TextureGroup>(group);
+    changed = true;
+  }
+  ImGui::SetItemTooltip("Each has a quality setting of its own.");
+  const char* sizes[] = {"As the Platform", "No Limit", "256",
+                         "512",             "1024",     "2048"};
+  constexpr uint32_t kSizes[] = {0, 0, 256, 512, 1024, 2048};
+  const auto own = props->max_sizes.find(PlatformProfile::kMobile);
+  int size = own == props->max_sizes.end()
+                 ? 0
+                 : static_cast<int>(
+                       std::ranges::find(std::begin(kSizes) + 1,
+                                         std::end(kSizes), own->second) -
+                       std::begin(kSizes));
+  const bool is_listed = size < IM_ARRAYSIZE(sizes);
+  const std::string custom = is_listed ? "" : std::to_string(own->second);
+  if (ImGui::BeginCombo(PrefixLabel("Largest on Phones").c_str(),
+                        is_listed ? sizes[size] : custom.c_str())) {
+    for (int i = 0; i < IM_ARRAYSIZE(sizes); i++) {
+      if (ImGui::Selectable(sizes[i], i == size)) {
+        props->max_sizes.erase(PlatformProfile::kMobile);
+        if (i > 0) {
+          props->max_sizes[PlatformProfile::kMobile] = kSizes[i];
+        }
+        changed = true;
+      }
+    }
+    ImGui::EndCombo();
+  }
+  ImGui::SetItemTooltip(
+      "The longest side in an export for phones. A picture that covers a lot, "
+      "such as the ground of a whole level, needs all it has.");
 
   ImGui::SeparatorText("9-Slice");
   changed |= ImGui::DragFloat4(PrefixLabel("Border (L,T,R,B)").c_str(),

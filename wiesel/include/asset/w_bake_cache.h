@@ -55,6 +55,12 @@ class BakeCache {
                     const std::vector<std::string>& sources,
                     const std::vector<uint8_t>& data);
 
+  // Writes other data for an asset into a file like the ones of the cache, for
+  // an export that wants it smaller.
+  static bool WriteCopy(const AssetHandle& handle, const BakeKey& key,
+                        const std::vector<uint8_t>& data,
+                        const std::filesystem::path& file);
+
   // Whether there is a cache to store to.
   static bool IsWritable();
 

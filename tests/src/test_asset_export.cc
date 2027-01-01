@@ -152,6 +152,90 @@ WIESEL_TEST(ExportedSkyKeepsItsPicture) {
   EXPECT_TRUE(!BakeCache::Has(picture));
 }
 
+WIESEL_TEST(ExportForAPhoneMakesAssetsSmaller) {
+  SmallGame game("phone_export");
+  const std::string orange("\x20\x80\xf0\xff", 4);
+  game.folder.Write("wall.tga", Picture(128, orange));
+  game.folder.Write("icon.tga", Picture(128, orange));
+  game.folder.Write("sky.tga", Picture(128, orange));
+  const AssetHandle wall = game.folder.Import("wall.tga", AssetType::Texture);
+  const AssetHandle icon = game.folder.Import("icon.tga", AssetType::Texture);
+  TextureAssetProperties sprite;
+  sprite.asset_type = TextureAssetType::Sprite;
+  AssetRegistry::WriteMetaFile("app://icon.tga", icon, AssetType::Texture,
+                               &sprite);
+  Engine::asset_manager().Unregister(icon);
+  game.folder.Import("icon.tga", AssetType::Texture);
+  game.folder.Write("sheet.tga", Picture(128, orange));
+  const AssetHandle sheet =
+      game.folder.Import("sheet.tga", AssetType::Texture);
+  game.folder.Write("menu.rcss", "@spritesheet menu { src: sheet.tga; }");
+  game.folder.Import("menu.rcss", AssetType::UIStylesheet);
+  game.folder.Write("ground.tga", Picture(128, orange));
+  const AssetHandle ground =
+      game.folder.Import("ground.tga", AssetType::Texture);
+  TextureAssetProperties whole;
+  whole.max_sizes["mobile"] = 0;
+  AssetRegistry::WriteMetaFile("app://ground.tga", ground, AssetType::Texture,
+                               &whole);
+  Engine::asset_manager().Unregister(ground);
+  game.folder.Import("ground.tga", AssetType::Texture);
+  game.folder.Write("hero.tga", Picture(128, orange));
+  const AssetHandle hero = game.folder.Import("hero.tga", AssetType::Texture);
+  TextureAssetProperties character;
+  character.max_sizes["mobile"] = 32;
+  character.group = TextureGroup::Character;
+  AssetRegistry::WriteMetaFile("app://hero.tga", hero, AssetType::Texture,
+                               &character);
+  Engine::asset_manager().Unregister(hero);
+  game.folder.Import("hero.tga", AssetType::Texture);
+  const AssetHandle sky = game.folder.Import("sky.tga", AssetType::Texture);
+  nlohmann::json skybox = {{"type", "cubemap"}};
+  for (const char* face : {"right", "left", "top", "bottom", "front", "back"}) {
+    skybox["faces"][face] = sky.ToString();
+  }
+  game.folder.Write("sky.wskybox", skybox.dump());
+  game.folder.Import("sky.wskybox", AssetType::Skybox);
+
+  PlatformProfile phone;
+  phone.name = "mobile";
+  phone.max_texture_size = 64;
+  phone.max_sky_size = 32;
+  auto summary = ExportAssets(game.exported, true, phone);
+  EXPECT_TRUE(summary && summary->reduced == 3);
+  EXPECT_TRUE(!std::filesystem::exists(game.exported / "smaller_assets"));
+  // The project still has all of it.
+  EXPECT_TRUE(LoadTextureImage(wall, false)->Width() == 128);
+
+  game.Play();
+  EXPECT_TRUE(LoadTextureImage(wall, false)->Width() == 64);
+  EXPECT_TRUE(LoadTextureImage(icon, false)->Width() == 128);
+  EXPECT_TRUE(LoadTextureImage(sheet, false)->Width() == 128);
+  EXPECT_TRUE(LoadTextureImage(ground, false)->Width() == 128);
+  EXPECT_TRUE(LoadTextureImage(hero, false)->Width() == 32);
+  const DecodedTextureData picture = ReadImageFile("app://sky.tga");
+  EXPECT_TRUE(picture.width == 32 && picture.height == 32);
+  EXPECT_NEAR(picture.pixels[0], 0xf0, 1);
+  EXPECT_NEAR(picture.pixels[2], 0x20, 1);
+}
+
+WIESEL_TEST(PlatformsOfAGameAreSaved) {
+  const std::filesystem::path path =
+      std::filesystem::temp_directory_path() / "wiesel_platforms.wgame";
+  GameInfo info;
+  info.name = "Platforms";
+  EXPECT_TRUE(info.FindPlatform("mobile").max_sky_size == 1024);
+  // What computers get.
+  EXPECT_TRUE(info.FindPlatform("").max_texture_size == 0);
+  std::ofstream(path) << R"({"platforms": {"mobile": {"max_sky_size": 512}}})";
+  std::shared_ptr<GameInfo> read = GameInfo::Load(path);
+  EXPECT_TRUE(read && read->Save(path));
+  read = GameInfo::Load(path);
+  const PlatformProfile mobile = read->FindPlatform("mobile");
+  EXPECT_TRUE(mobile.max_sky_size == 512 && mobile.compact_sounds);
+  std::filesystem::remove(path);
+}
+
 WIESEL_TEST(ExportedGameTakesTheRestFromTheRuntimeFolder) {
   SmallGame game("game_export");
   game.folder.Write("words.txt", "words");
@@ -216,6 +300,17 @@ WIESEL_TEST(ExportedGameTakesTheRestFromTheRuntimeFolder) {
   options.dev_tools = true;
   EXPECT_TRUE(ExportGame(info, game.exported, options).has_value());
   EXPECT_TRUE(shipped() == "content");
+
+  // The program and Mono of a phone are in its app.
+  options.platform = "toaster";
+  EXPECT_TRUE(!ExportGame(info, game.exported, options));
+  options.platform = PlatformProfile::kMobile;
+  std::filesystem::remove_all(game.exported);
+  EXPECT_TRUE(ExportGame(info, game.exported, options).has_value());
+  EXPECT_TRUE(!std::filesystem::exists(game.exported / "My_ Game.exe"));
+  EXPECT_TRUE(!std::filesystem::exists(game.exported / "mono"));
+  EXPECT_TRUE(GameInfo::Load(game.exported / "gameinfo.wgame")->platform ==
+              "mobile");
 
   game.Play();
   EXPECT_TRUE(Engine::vfs()->FileExists("app://words.txt"));

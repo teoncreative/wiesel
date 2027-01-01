@@ -65,6 +65,14 @@ SamplerProps SamplerFor(const TextureAssetProperties& properties,
   return sampler;
 }
 
+// How many of its largest levels the settings leave out.
+int QualityOf(const TextureAssetProperties& properties,
+              const RendererOptions& options) {
+  return properties.group == TextureGroup::Character
+             ? options.character_texture_quality
+             : options.texture_quality;
+}
+
 // The texture without its picture, for a run that draws nothing. It still
 // counts as loaded, with its size, so whatever waits on it or reads its size
 // carries on.
@@ -184,10 +192,11 @@ bool LoadTextureAsset(AssetHandle handle) {
       ScopedAssetUpload upload;
       texture = renderer->CreateTexture(
           *image, properties.IsSrgb(),
-          image->FirstLevel(renderer->options().texture_quality),
+          image->FirstLevel(QualityOf(properties, renderer->options())),
           sampler);
     } else {
-      texture = MakeHeadlessTexture(path, image->Width(), image->Height(),
+      const glm::uvec2 size = image->PictureSize();
+      texture = MakeHeadlessTexture(path, size.x, size.y,
                                     image->has_semi_transparency);
     }
   } else {
@@ -205,7 +214,7 @@ bool LoadTextureAsset(AssetHandle handle) {
       props.image_format = properties.IsSrgb() ? VK_FORMAT_R8G8B8A8_SRGB
                                                : VK_FORMAT_R8G8B8A8_UNORM;
       props.generate_mipmaps = properties.generate_mipmaps;
-      props.follow_texture_quality = true;
+      props.quality = QualityOf(properties, renderer->options());
       texture =
           renderer->CreateTexture(decoded.pixels, STBI_rgb_alpha, props,
                                   sampler);

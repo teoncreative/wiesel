@@ -122,13 +122,38 @@ bool ReadHeader(BakeReader& reader, Header& header) {
   return !reader.Failed();
 }
 
-bool WriteBakedFile(const std::string& path, const Header& header,
-                    const uint8_t* packed, size_t packed_size) {
+std::vector<uint8_t> MakeBakedFile(const Header& header, const uint8_t* packed,
+                                   size_t packed_size) {
   BakeWriter writer;
   WriteHeader(writer, header);
   writer.WriteBytes(packed, packed_size);
-  std::vector<uint8_t> content = writer.Take();
+  return writer.Take();
+}
+
+bool WriteBakedFile(const std::string& path, const Header& header,
+                    const uint8_t* packed, size_t packed_size) {
+  const std::vector<uint8_t> content =
+      MakeBakedFile(header, packed, packed_size);
   return Engine::vfs()->WriteFileAtOnce(path, content.data(), content.size());
+}
+
+// Empty when it does not work, which is reported for `path`.
+std::vector<uint8_t> Compress(const std::vector<uint8_t>& data,
+                              const std::string& path) {
+  std::unique_ptr<ZSTD_CCtx, decltype(&ZSTD_freeCCtx)> context(
+      ZSTD_createCCtx(), &ZSTD_freeCCtx);
+  ZSTD_CCtx_setParameter(context.get(), ZSTD_c_compressionLevel,
+                         kCompressionLevel);
+  ZSTD_CCtx_setParameter(context.get(), ZSTD_c_checksumFlag, 1);
+  std::vector<uint8_t> packed(ZSTD_compressBound(data.size()));
+  const size_t size = ZSTD_compress2(context.get(), packed.data(),
+                                     packed.size(), data.data(), data.size());
+  if (ZSTD_isError(size)) {
+    LOG_WARN("Could not compress {}: {}", path, ZSTD_getErrorName(size));
+    return {};
+  }
+  packed.resize(size);
+  return packed;
 }
 
 // An opened baked file whose sources are still the ones it was made from.
@@ -265,20 +290,25 @@ bool BakeCache::Store(const AssetHandle& handle, const BakeKey& key,
     header.sources.push_back(std::move(*description));
   }
 
-  std::unique_ptr<ZSTD_CCtx, decltype(&ZSTD_freeCCtx)> context(
-      ZSTD_createCCtx(), &ZSTD_freeCCtx);
-  ZSTD_CCtx_setParameter(context.get(), ZSTD_c_compressionLevel,
-                         kCompressionLevel);
-  ZSTD_CCtx_setParameter(context.get(), ZSTD_c_checksumFlag, 1);
-  std::vector<uint8_t> packed(ZSTD_compressBound(data.size()));
-  const size_t packed_size = ZSTD_compress2(
-      context.get(), packed.data(), packed.size(), data.data(), data.size());
-  if (ZSTD_isError(packed_size)) {
-    LOG_WARN("Could not compress {}: {}", path,
-             ZSTD_getErrorName(packed_size));
+  const std::vector<uint8_t> packed = Compress(data, path);
+  return !packed.empty() &&
+         WriteBakedFile(path, header, packed.data(), packed.size());
+}
+
+bool BakeCache::WriteCopy(const AssetHandle& handle, const BakeKey& key,
+                          const std::vector<uint8_t>& data,
+                          const fs::path& file) {
+  const std::optional<Entry> entry = OpenFresh(handle, key);
+  const std::vector<uint8_t> packed = Compress(data, file.string());
+  if (!entry || packed.empty()) {
     return false;
   }
-  return WriteBakedFile(path, header, packed.data(), packed_size);
+  const std::vector<uint8_t> content =
+      MakeBakedFile(entry->header, packed.data(), packed.size());
+  std::ofstream out(file, std::ios::binary);
+  out.write(reinterpret_cast<const char*>(content.data()),
+            static_cast<std::streamsize>(content.size()));
+  return out.good();
 }
 
 }  // namespace wiesel

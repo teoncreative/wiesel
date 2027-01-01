@@ -494,11 +494,16 @@ void EditorLayer::RenderProjectSettingsPopup() {
       {
         const char* tex_labels[] = {"Full", "High (1/2)", "Medium (1/4)",
                                     "Low (1/8)"};
-        int tex_quality = settings.texture_quality;
-        if (ImGui::Combo(PrefixLabel("Texture Quality").c_str(), &tex_quality,
-                         tex_labels, IM_ARRAYSIZE(tex_labels))) {
-          settings.texture_quality = tex_quality;
-        }
+        const auto edit = [&tex_labels](const char* label,
+                                        Setting<int>& setting) {
+          int quality = setting;
+          if (ImGui::Combo(PrefixLabel(label).c_str(), &quality, tex_labels,
+                           IM_ARRAYSIZE(tex_labels))) {
+            setting = quality;
+          }
+        };
+        edit("Texture Quality", settings.texture_quality);
+        edit("Character Textures", settings.character_texture_quality);
       }
       ImGui::SliderFloat(PrefixLabel("Render Scale").c_str(),
                          &settings.render_scale, 0.25f, 2.0f, "%.2f");

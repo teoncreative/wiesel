@@ -1292,6 +1292,10 @@ namespace WieselEngine
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetTextureQuality(int value);
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern int Settings_GetCharacterTextureQuality();
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
+        public static extern void Settings_SetCharacterTextureQuality(int value);
+        [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern float Settings_GetRenderScale();
         [MethodImplAttribute(MethodImplOptions.InternalCall)]
         public static extern void Settings_SetRenderScale(float value);

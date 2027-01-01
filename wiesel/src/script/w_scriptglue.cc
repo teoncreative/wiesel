@@ -4345,6 +4345,14 @@ void Internals_Settings_SetTextureQuality(int value) {
   RenderOptions().texture_quality = std::max(value, 0);
 }
 
+int Internals_Settings_GetCharacterTextureQuality() {
+  return RenderOptions().character_texture_quality;
+}
+
+void Internals_Settings_SetCharacterTextureQuality(int value) {
+  RenderOptions().character_texture_quality = std::max(value, 0);
+}
+
 float Internals_Settings_GetRenderScale() {
   return RenderOptions().render_scale;
 }
@@ -5462,6 +5470,8 @@ void RegisterScriptGlue() {
   WIESEL_ADD_INTERNAL_CALL(Settings_SetAnisotropicFiltering);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetTextureQuality);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetTextureQuality);
+  WIESEL_ADD_INTERNAL_CALL(Settings_GetCharacterTextureQuality);
+  WIESEL_ADD_INTERNAL_CALL(Settings_SetCharacterTextureQuality);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetRenderScale);
   WIESEL_ADD_INTERNAL_CALL(Settings_SetRenderScale);
   WIESEL_ADD_INTERNAL_CALL(Settings_GetLodPixelError);

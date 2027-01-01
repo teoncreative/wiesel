@@ -14,6 +14,7 @@
 #include "asset/w_bake_cache.h"
 #include "asset/w_model_bake.h"
 #include "asset/w_texture_loader.h"
+#include "game/w_asset_reduction.h"
 #include "rendering/w_mesh.h"
 #include "rendering/w_mesh_lod.h"
 #include "rendering/w_texture_image.h"
@@ -193,6 +194,32 @@ WIESEL_TEST(TextureQualityLeavesOutTheLargestLevels) {
   single.mipmaps = false;
   EXPECT_TRUE(BuildTextureImage(pixels.data(), 256, 64, single)
                   .FirstLevel(2) == 0);
+}
+
+WIESEL_TEST(ReducedTextureStartsWithASmallerLevel) {
+  const std::vector<uint8_t> pixels = Gradient(256, 64);
+  const TextureImage full = BuildTextureImage(pixels.data(), 256, 64, {});
+  TextureImage image = full;
+  EXPECT_TRUE(!ReduceTexture(image, 0) && !ReduceTexture(image, 256));
+  EXPECT_TRUE(ReduceTexture(image, 100));
+  EXPECT_TRUE(image.Width() == 64 && image.Height() == 16);
+  EXPECT_TRUE(image.levels.size() == full.levels.size() - 2);
+  EXPECT_TRUE(image.data.size() < full.data.size() / 8);
+
+  std::optional<TextureImage> back = TextureImage::Parse(image.Serialize());
+  EXPECT_TRUE(back && back->left_out.levels == 2);
+  for (size_t i = 0; i < back->levels.size(); i++) {
+    const TextureImage::Level& level = back->levels[i];
+    const TextureImage::Level& before = full.levels[i + 2];
+    EXPECT_TRUE(level.width == before.width && level.size == before.size);
+    EXPECT_TRUE(std::memcmp(back->data.data() + level.offset,
+                            full.data.data() + before.offset,
+                            level.size) == 0);
+  }
+  EXPECT_TRUE(back->PictureSize() == glm::uvec2(256, 64));
+  // A lower quality does not take the same levels away again.
+  EXPECT_TRUE(back->FirstLevel(2) == 0);
+  EXPECT_TRUE(back->FirstLevel(3) == 1);
 }
 
 WIESEL_TEST(BrokenTextureDataIsRefused) {
@@ -375,6 +402,40 @@ WIESEL_TEST(OptimizedMeshHasTheSameTriangles) {
   EXPECT_NEAR(
       sum_of(*ball, ball->lod_indices.data(), ball->lod_indices.size()), lods,
       1e-3);
+}
+
+WIESEL_TEST(ReducedModelStartsWithACoarserLevel) {
+  auto ball = MakeBall(40, false);
+  BuildLods(*ball);
+  OptimizeMesh(*ball);
+  const std::vector<MeshLod> lods = ball->lods;
+  const size_t vertices = ball->vertices.size();
+  const float size = glm::length(ball->bounds.Extents()) * 2.0f;
+  EXPECT_TRUE(lods.size() >= 2);
+  Model model;
+  model.meshes = {ball};
+  EXPECT_TRUE(!ReduceModel(model, 0.0f));
+  EXPECT_TRUE(ball->lods.size() == lods.size());
+
+  EXPECT_TRUE(ReduceModel(model, lods[0].error / size * 1.001f));
+  EXPECT_TRUE(ball->indices.size() == lods[0].index_count);
+  EXPECT_TRUE(ball->vertices.size() < vertices);
+  EXPECT_TRUE(ball->lods.size() == lods.size() - 1);
+  for (const Index index : ball->indices) {
+    EXPECT_TRUE(index < ball->vertices.size());
+  }
+  for (size_t i = 0; i < ball->lods.size(); i++) {
+    const MeshLod& lod = ball->lods[i];
+    EXPECT_TRUE(lod.index_count == lods[i + 1].index_count);
+    EXPECT_TRUE(lod.error == lods[i + 1].error);
+    const size_t first = lod.first_index - ball->indices.size();
+    EXPECT_TRUE(first + lod.index_count <= ball->lod_indices.size());
+    for (size_t at = first; at < first + lod.index_count; at++) {
+      const glm::vec3 position =
+          ball->vertices[ball->lod_indices[at]].ppos;
+      EXPECT_NEAR(glm::length(position), 1.0f, 0.001f);
+    }
+  }
 }
 
 WIESEL_TEST(LodFollowsTheSizeOnTheScreen) {

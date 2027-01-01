@@ -15,6 +15,7 @@
 #include <string>
 
 #include "asset/w_asset_baker.h"
+#include "game/w_platform_profile.h"
 
 namespace wiesel {
 
@@ -22,6 +23,7 @@ struct AssetExportSummary {
   BakeSummary bake;
   size_t files = 0;       // in the archives
   size_t left_out = 0;    // sources the game does not need
+  size_t reduced = 0;     // assets made smaller for the platform
   uint64_t bytes = 0;     // size of all archives
 
   std::string Describe() const;
@@ -29,10 +31,11 @@ struct AssetExportSummary {
 
 // Packs the assets of the mounted game and the ones of the engine into
 // archives in `export_dir`, in place of the archives there. Textures and
-// models go in as they are baked, without the files they were made from. The
-// assets of the engine can be left out for a game that gets them elsewhere.
-// Returns what went wrong otherwise.
+// models go in as they are baked, without the files they were made from, and
+// smaller if the profile asks for it. The assets of the engine can be left out
+// for a game that gets them elsewhere. Returns what went wrong otherwise.
 std::expected<AssetExportSummary, std::string> ExportAssets(
-    const std::filesystem::path& export_dir, bool with_engine = true);
+    const std::filesystem::path& export_dir, bool with_engine = true,
+    const PlatformProfile& profile = {});
 
 }  // namespace wiesel

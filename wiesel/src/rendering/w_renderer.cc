@@ -43,7 +43,6 @@
 #include <stb_image_resize2.h>
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
-#define STB_IMAGE_WRITE_STATIC
 #include <stb_image_write.h>
 // clang-format on
 
@@ -140,6 +139,7 @@ void Renderer::Initialize(const RendererProperties&& properties) {
   // A texture has its own sampler, so it is loaded again for a new one.
   options_.anisotropic_filtering.SetHook(&reload_textures_);
   options_.texture_quality.SetHook(&reload_textures_);
+  options_.character_texture_quality.SetHook(&reload_textures_);
   CreateVulkanInstance();
   LoadInstanceExtensions();
 #ifdef VULKAN_VALIDATION
@@ -600,6 +600,7 @@ std::shared_ptr<Texture> Renderer::CreateTexture(
   auto texture = std::make_shared<Texture>(TextureTypeDiffuse, "");
   texture->width_ = levels[0].width;
   texture->height_ = levels[0].height;
+  texture->picture_size_ = image.PictureSize();
   texture->channels_ = STBI_rgb_alpha;
   texture->format_ = format;
   texture->mip_levels_ = static_cast<uint32_t>(levels.size());
@@ -675,15 +676,13 @@ std::shared_ptr<Texture> Renderer::CreateTexture(
   std::shared_ptr<Texture> texture =
       std::make_shared<Texture>(texture_props.type, "");
 
-  // Downscale based on texture quality setting (0=full, 1=half, 2=quarter, 3=eighth)
   uint32_t w = texture_props.width;
   uint32_t h = texture_props.height;
   void* src_pixels = buffer;
   std::unique_ptr<uint8_t[]> resized_pixels;
 
-  int quality = options_.texture_quality.Get();
-  if (quality > 0 && texture_props.follow_texture_quality &&
-      texture_props.generate_mipmaps && w > 4 && h > 4) {
+  const int quality = texture_props.quality;
+  if (quality > 0 && texture_props.generate_mipmaps && w > 4 && h > 4) {
     uint32_t new_w = std::max(w >> quality, 1u);
     uint32_t new_h = std::max(h >> quality, 1u);
     if (new_w < w || new_h < h) {
@@ -1699,6 +1698,9 @@ void Renderer::CreateLogicalDevice() {
   device_features2.features.independentBlend = VK_TRUE;
   device_features2.features.textureCompressionBC =
       physical_device_features_.textureCompressionBC;
+  if (!physical_device_features_.textureCompressionBC) {
+    LOG_WARN("No BC7 here, compressed textures take four times the memory");
+  }
 
   VkPhysicalDeviceVulkan11Features vulkan11_features{};
   vulkan11_features.sType =
@@ -4070,8 +4072,9 @@ void Renderer::DrawTexturedRect(glm::vec2 position, glm::vec2 size,
     float bR = slice_border.z;
     float bB = slice_border.w;
 
-    float tw = static_cast<float>(texture->width_);
-    float th = static_cast<float>(texture->height_);
+    const glm::vec2 picture = texture->PictureSize();
+    float tw = picture.x;
+    float th = picture.y;
 
     // UV borders (normalized)
     float uL = bL / tw;

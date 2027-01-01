@@ -181,6 +181,7 @@ struct RendererOptions {
   // How many of the largest mip levels of a texture stay out of memory. 0 is
   // the whole texture. Only for textures that have mip levels.
   Setting<int> texture_quality = 0;
+  Setting<int> character_texture_quality = 0;  // see TextureGroup
   // Size of the scene relative to the screen, per axis. The UI keeps the size
   // of the screen.
   Setting<float> render_scale = 1.0f;

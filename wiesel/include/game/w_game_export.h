@@ -30,6 +30,10 @@ struct GameExportOptions {
   // For tests of an exported game: wiesel-runtime with its options and
   // debuggers instead of wiesel-player, which has none in it.
   bool dev_tools = false;
+  // The kind of device it is for, see PlatformProfile. Empty for computers.
+  // For a mobile one it is no program yet but what runtime/ios.cmake makes an
+  // app of, with the scripts as they are compiled.
+  std::string platform;
 };
 
 // Makes a game that runs on its own out of the mounted one, in `export_dir`.

@@ -186,6 +186,7 @@ static void SerializeRenderOptions(nlohmann::json& j,
       {"shadow_resolution", opts.shadow_resolution},
       {"anisotropic_filtering", opts.anisotropic_filtering},
       {"texture_quality", opts.texture_quality},
+      {"character_texture_quality", opts.character_texture_quality},
       {"render_scale", opts.render_scale},
       {"lod_pixel_error", opts.lod_pixel_error},
       {"fog_quality", opts.fog_quality},
@@ -239,6 +240,8 @@ static void DeserializeRenderOptions(const nlohmann::json& j,
   opts.shadow_resolution = ro.value("shadow_resolution", 4096);
   opts.anisotropic_filtering = ro.value("anisotropic_filtering", 16);
   opts.texture_quality = ro.value("texture_quality", 0);
+  opts.character_texture_quality =
+      ro.value("character_texture_quality", opts.texture_quality);
   opts.render_scale = ro.value("render_scale", 1.0f);
   opts.lod_pixel_error = ro.value("lod_pixel_error", 1.0f);
   opts.fog_quality = ro.value("fog_quality", 2);
@@ -391,7 +394,20 @@ std::unique_ptr<GameInfo> GameInfo::Load(const std::filesystem::path& path) {
       j.value("compatibility", std::vector<std::string>());
   info->source = {.commit = j.value("commit", ""),
                   .compatibility = j.value("compatibility_hash", "")};
+  if (auto it = j.find("platforms"); it != j.end() && it->is_object()) {
+    for (const auto& [name, values] : it->items()) {
+      PlatformProfile profile = PlatformProfile::Default(name);
+      profile.Read(values);
+      info->platforms.emplace(name, std::move(profile));
+    }
+  }
+  info->platform = j.value("platform", "");
   return info;
+}
+
+PlatformProfile GameInfo::FindPlatform(const std::string& name) const {
+  const auto it = platforms.find(name);
+  return it != platforms.end() ? it->second : PlatformProfile::Default(name);
 }
 
 bool GameInfo::Save(const std::filesystem::path& path) const {
@@ -426,6 +442,12 @@ bool GameInfo::Save(const std::filesystem::path& path) const {
   }
   if (!source.compatibility.empty()) {
     j["compatibility_hash"] = source.compatibility;
+  }
+  for (const auto& [name, profile] : platforms) {
+    j["platforms"][name] = profile.Write();
+  }
+  if (!platform.empty()) {
+    j["platform"] = platform;
   }
 
   std::ofstream file(path);

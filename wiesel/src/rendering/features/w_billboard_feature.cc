@@ -481,10 +481,10 @@ void BillboardFeature::AddPasses(RenderGraph& graph,
             return;
           }
 
-          float tw = std::max(
-              static_cast<float>(b.cached_texture->width_), 1.0f);
-          float th = std::max(
-              static_cast<float>(b.cached_texture->height_), 1.0f);
+          const glm::vec2 picture =
+              glm::max(b.cached_texture->PictureSize(), glm::uvec2(1));
+          float tw = picture.x;
+          float th = picture.y;
           glm::vec2 world_per_tex_px{total.x / tw, total.y / th};
           float bL_w = slice.x * world_per_tex_px.x;
           float bT_w = slice.y * world_per_tex_px.y;

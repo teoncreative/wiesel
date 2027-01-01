@@ -55,6 +55,10 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
       "Folder with the wiesel-player to export the game with, such as an "
       "unpacked editor bundle for another system",
       cxxopts::value<std::string>())(
+      "export-platform",
+      "Export for this kind of device, 'mobile' for phones and tablets, with "
+      "assets that take less memory",
+      cxxopts::value<std::string>()->default_value(""))(
       "export-plain-scripts",
       "Export the scripts as they are compiled, which anybody can read",
       cxxopts::value<bool>()->default_value("false"))(
@@ -124,6 +128,7 @@ EngineProperties EngineProperties::Parse(int argc, char** argv) {
 
     config.export_plain_scripts = result["export-plain-scripts"].as<bool>();
     config.export_dev_tools = result["export-dev-tools"].as<bool>();
+    config.export_platform = result["export-platform"].as<std::string>();
     if (result.count("export-runtime")) {
       config.export_runtime_path = result["export-runtime"].as<std::string>();
     }

@@ -18,8 +18,9 @@ namespace WieselEngine
 
         /// <summary>
         /// Sets every setting that trades looks for speed: RenderScale,
-        /// LodPixelError, TextureQuality, Shadows, ShadowQuality, RTShadows,
-        /// AnisotropicFiltering, AAMode, SSAO, Reflections, ParticleLights, Fog.
+        /// LodPixelError, TextureQuality, CharacterTextureQuality, Shadows,
+        /// ShadowQuality, RTShadows, AnisotropicFiltering, AAMode, SSAO,
+        /// Reflections, ParticleLights, Fog.
         /// All of them can be changed afterwards.
         /// </summary>
         public static void ApplyPreset(QualityPreset preset)
@@ -185,6 +186,15 @@ namespace WieselEngine
         {
             get { return Internals.Settings_GetTextureQuality(); }
             set { Internals.Settings_SetTextureQuality(value); }
+        }
+
+        /// <summary>
+        /// The same for textures in the group Character. A preset sets both.
+        /// </summary>
+        public static int CharacterTextureQuality
+        {
+            get { return Internals.Settings_GetCharacterTextureQuality(); }
+            set { Internals.Settings_SetCharacterTextureQuality(value); }
         }
 
         // -- Audio --

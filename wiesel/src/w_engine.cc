@@ -384,6 +384,12 @@ void Engine::SetGameInfo(std::shared_ptr<GameInfo> info) {
   game_info_ = std::move(info);
   developer_tools_ =
       game_info_ ? game_info_->developer_tools : DeveloperToolsSettings{};
+  if (audio_manager_ && game_info_) {
+    const PlatformProfile profile =
+        game_info_->FindPlatform(game_info_->platform);
+    audio_manager_->SetClipMemory(size_t{profile.sound_memory_mb} << 20,
+                                  profile.compact_sounds);
+  }
   if (!vfs_ || !game_info_) {
     return;
   }

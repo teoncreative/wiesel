@@ -157,9 +157,6 @@ static WieselVfs g_wiesel_vfs = {{
 
 // Longer clips are not worth their memory.
 static constexpr uint64_t kLongestDecodedSeconds = 10;
-// 48 kHz stereo is 23 MB a minute.
-static constexpr size_t kDecodedBytes = size_t{256} << 20;
-
 // A clip in memory, at the sample rate of the engine.
 struct DecodedClip {
   // Held by whoever decodes it. If that is another thread, Play waits for it.
@@ -167,21 +164,32 @@ struct DecodedClip {
   std::mutex mutex;
   bool ready = false;
 
-  // Empty when it is too long, or no sound.
+  // Only one of them has any, none when it is too long or no sound.
   std::vector<float> samples;
+  std::vector<int16_t> compact_samples;
   uint32_t channels = 0;
   bool is_long = false;
   std::atomic<size_t> bytes = 0;
 
-  uint64_t Frames() const { return samples.size() / channels; }
+  bool IsEmpty() const { return samples.empty() && compact_samples.empty(); }
+  uint64_t Frames() const {
+    return std::max(samples.size(), compact_samples.size()) / channels;
+  }
+};
+
+// How clips are decoded.
+struct ClipFormat {
+  uint32_t sample_rate = 0;
+  bool even_long_ones = false;
+  bool compact = false;  // 16 bits instead of floats
 };
 
 static void ReadClip(DecodedClip& clip, const std::string& path,
-                     uint32_t sample_rate, bool even_long_ones) {
+                     const ClipFormat& format) {
   VfsFile file = Engine::vfs()->Open(path);
   // Floats, since miniaudio loses the end of clips in any other format.
   ma_decoder_config config =
-      ma_decoder_config_init(ma_format_f32, 0, sample_rate);
+      ma_decoder_config_init(ma_format_f32, 0, format.sample_rate);
   ma_decoder decoder;
   if (!file || ma_decoder_init_memory(file.Data(), file.Size(), &config,
                                       &decoder) != MA_SUCCESS) {
@@ -192,7 +200,8 @@ static void ReadClip(DecodedClip& clip, const std::string& path,
 
   ma_uint64 length = 0;
   ma_decoder_get_length_in_pcm_frames(&decoder, &length);
-  if (length > kLongestDecodedSeconds * sample_rate && !even_long_ones) {
+  if (length > kLongestDecodedSeconds * format.sample_rate &&
+      !format.even_long_ones) {
     clip.is_long = true;
   } else {
     clip.samples.reserve(length * clip.channels);
@@ -207,14 +216,21 @@ static void ReadClip(DecodedClip& clip, const std::string& path,
     } while (frames == kFrames);
   }
   ma_decoder_uninit(&decoder);
-  clip.bytes = clip.samples.size() * sizeof(float);
+  if (format.compact) {
+    clip.compact_samples.resize(clip.samples.size());
+    ma_pcm_f32_to_s16(clip.compact_samples.data(), clip.samples.data(),
+                      clip.samples.size(), ma_dither_mode_triangle);
+    std::vector<float>().swap(clip.samples);
+  }
+  clip.bytes = clip.samples.size() * sizeof(float) +
+               clip.compact_samples.size() * sizeof(int16_t);
 }
 
 static void DecodeClip(DecodedClip& clip, const std::string& path,
-                       uint32_t sample_rate, bool even_long_ones) {
+                       const ClipFormat& format) {
   std::scoped_lock lock(clip.mutex);
   if (!clip.ready) {
-    ReadClip(clip, path, sample_rate, even_long_ones);
+    ReadClip(clip, path, format);
     clip.ready = true;
   }
 }
@@ -389,6 +405,10 @@ struct AudioManager::Impl {
   float music_level = 1.0f;
   float music_cutoff = 0.0f;
 
+  // See AudioManager::SetClipMemory.
+  size_t clip_memory = size_t{256} << 20;
+  bool compact_clips = false;
+
   // From the last to the first, as each plays into the one above it.
   struct Mix {
     StageNode<Limiter, true> limiter;
@@ -476,7 +496,7 @@ struct AudioManager::Impl {
     for (const auto& [handle, cached] : clips) {
       bytes += cached.clip->bytes;
     }
-    while (bytes > kDecodedBytes) {
+    while (bytes > clip_memory) {
       auto oldest = clips.end();
       for (auto it = clips.begin(); it != clips.end(); ++it) {
         if (it->second.clip.use_count() == 1 &&
@@ -510,8 +530,12 @@ struct AudioManager::Impl {
     return it->second.clip;
   }
 
-  // Without a device the mix does not wait for a stream to be read.
-  bool DecodesLongClips() const { return !has_device; }
+  ClipFormat FindClipFormat() const {
+    // Without a device the mix does not wait for a stream to be read.
+    return {.sample_rate = ma_engine_get_sample_rate(&engine),
+            .even_long_ones = !has_device,
+            .compact = compact_clips};
+  }
 
   bool OpenSound(Voice& voice, const AssetHandle& clip,
                  const std::string& path, bool loop) {
@@ -519,17 +543,20 @@ struct AudioManager::Impl {
     config.pInitialAttachment = voice.gain.Node();
     config.flags = loop ? MA_SOUND_FLAG_LOOPING : 0;
     voice.clip = FindClip(clip, path);
-    DecodeClip(*voice.clip, path, ma_engine_get_sample_rate(&engine),
-               DecodesLongClips());
+    DecodeClip(*voice.clip, path, FindClipFormat());
     if (voice.clip->is_long) {
       config.pFilePath = path.c_str();
       config.flags |= MA_SOUND_FLAG_STREAM;
-    } else if (voice.clip->samples.empty()) {
+    } else if (voice.clip->IsEmpty()) {
       return false;
     } else {
-      ma_audio_buffer_ref_init(ma_format_f32, voice.clip->channels,
-                               voice.clip->samples.data(),
-                               voice.clip->Frames(), &voice.samples);
+      const DecodedClip& decoded = *voice.clip;
+      const bool is_compact = !decoded.compact_samples.empty();
+      ma_audio_buffer_ref_init(
+          is_compact ? ma_format_s16 : ma_format_f32, decoded.channels,
+          is_compact ? static_cast<const void*>(decoded.compact_samples.data())
+                     : decoded.samples.data(),
+          decoded.Frames(), &voice.samples);
       config.pDataSource = &voice.samples;
     }
     if (ma_sound_init_ex(&engine, &config, &voice.sound) != MA_SUCCESS) {
@@ -650,9 +677,8 @@ void AudioManager::Preload(const AssetHandle& clip) {
     return;
   }
   Engine::thread_pool().Submit([decoded = std::move(decoded), path,
-                                rate = GetSampleRate(),
-                                even_long_ones = impl_->DecodesLongClips()] {
-    DecodeClip(*decoded, path, rate, even_long_ones);
+                                format = impl_->FindClipFormat()] {
+    DecodeClip(*decoded, path, format);
   });
 }
 
@@ -867,6 +893,11 @@ void AudioManager::ClearReverb() {
   if (impl_->initialized) {
     impl_->mix->echo->Clear();
   }
+}
+
+void AudioManager::SetClipMemory(size_t bytes, bool compact) {
+  impl_->clip_memory = bytes;
+  impl_->compact_clips = compact;
 }
 
 void AudioManager::SetSuspended(bool suspended) {

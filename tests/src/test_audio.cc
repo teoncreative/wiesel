@@ -491,6 +491,17 @@ WIESEL_TEST(TheRecordingIsAsLongAsTheFrames) {
   EngineThreads().reset();
 }
 
+WIESEL_TEST(CompactClipsSoundTheSame) {
+  Player player("audio_compact/assets");
+  player.audio.SetClipMemory(size_t{1} << 20, true);
+  const AssetHandle clip =
+      player.Add("tone.wav", Tone(1000.0f, 0.3f, 0.4f));
+  EXPECT_TRUE(player.audio.Play(clip).IsValid());
+  player.Hear(0.1f);
+  EXPECT_NEAR(Level(player.Hear(0.1f), 0), 0.4f, 0.002f);
+  std::filesystem::remove_all(player.folder.root.parent_path());
+}
+
 WIESEL_TEST(AnExportedGameHasItsSounds) {
   Player player("audio_export/assets");
   const std::filesystem::path root = player.folder.root.parent_path();

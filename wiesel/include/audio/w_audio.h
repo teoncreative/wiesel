@@ -97,6 +97,10 @@ class AudioManager {
   void Stop(SoundHandle handle, float fade = 0.0f);
   // At once. Also gives the music back its level and all its frequencies.
   void StopAll();
+  // How much memory unpacked clips may take before the oldest go, and whether
+  // to keep them with 16 bits. For what is unpacked from now on.
+  void SetClipMemory(size_t bytes, bool compact);
+
   // Everything stands still and is silent until it goes on where it was.
   void SetSuspended(bool suspended);
 

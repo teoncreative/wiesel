@@ -51,6 +51,7 @@ void ApplyQualityPreset(RendererOptions& options, QualityPreset preset) {
   options.render_scale = values.render_scale;
   options.lod_pixel_error = values.lod_pixel_error;
   options.texture_quality = values.texture_quality;
+  options.character_texture_quality = values.texture_quality;
   options.shadows_enabled = true;
   options.shadow_map_resolution = values.shadow_map_resolution;
   options.anisotropic_filtering = values.anisotropic_filtering;

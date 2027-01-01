@@ -269,8 +269,8 @@ Rml::TextureHandle RmlRenderInterface::LoadTexture(
 
   Rml::TextureHandle handle = next_texture_id_++;
   loaded_textures_[handle] = texture;
-  texture_dimensions.x = static_cast<int>(texture->width_);
-  texture_dimensions.y = static_cast<int>(texture->height_);
+  const glm::ivec2 size = texture->PictureSize();
+  texture_dimensions = {size.x, size.y};
   return handle;
 }
 

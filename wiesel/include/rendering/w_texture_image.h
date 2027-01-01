@@ -39,12 +39,28 @@ struct TextureImage {
   std::vector<Level> levels;  // the largest first
   std::vector<uint8_t> data;
 
+  // Levels larger than the first, which an export left out, and how large the
+  // picture was with them. See ReduceTexture.
+  struct LeftOut {
+    uint32_t levels = 0;
+    uint32_t width = 0;
+    uint32_t height = 0;
+  };
+  LeftOut left_out;
+
   uint32_t Width() const { return levels.empty() ? 0 : levels[0].width; }
 
   uint32_t Height() const { return levels.empty() ? 0 : levels[0].height; }
 
-  // The level to start with when the `skip` largest ones are left out. Stops
-  // before a texture gets too small to show anything.
+  // The size of the picture as it was made, which is what rectangles and
+  // borders in pixels refer to.
+  glm::uvec2 PictureSize() const {
+    return left_out.levels > 0 ? glm::uvec2(left_out.width, left_out.height)
+                               : glm::uvec2(Width(), Height());
+  }
+
+  // The level to start with when the `skip` largest ones of the picture are
+  // left out. Stops before a texture gets too small to show anything.
   uint32_t FirstLevel(int skip) const;
 
   VkFormat VulkanFormat(bool srgb) const;
