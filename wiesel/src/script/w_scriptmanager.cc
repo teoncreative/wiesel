@@ -77,6 +77,7 @@ static std::string AssemblyPath(const char* path) {
 // and the class library is linked into the program, see runtime/ios.cmake.
 extern "C" void mono_icall_table_init();
 extern "C" void WieselRegisterMachineCode();
+const void* const* MonoFunctionsIos();
 #endif
 
 // The machine code of an exported game's scripts, if it has any.
@@ -946,6 +947,9 @@ void ScriptManager::Init(const ScriptManagerProperties&& props) {
     }
   }
 #ifdef WIESEL_PHONE
+  // There is no such file on a phone, but the functions are all there.
+  mono_dllmap_insert(nullptr, "libc", nullptr, "__Internal", nullptr);
+  MonoFunctionsIos();
   mono_icall_table_init();
   WieselRegisterMachineCode();
   mono_jit_set_aot_mode(MONO_AOT_MODE_FULL);

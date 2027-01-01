@@ -150,10 +150,13 @@ add_library(wiesel STATIC ${SOURCES} ${HEADERS} ${IMGUI_FILES} ${IMGUIZMO_FILES}
 add_dependencies(wiesel wiesel-build-info)
 if (IOS)
     target_sources(wiesel PRIVATE
+            ${SOURCES_DIRECTORY}/script/w_mono_ios.mm
             ${SOURCES_DIRECTORY}/window/w_screen_rate_ios.mm)
     set_source_files_properties(
+            ${SOURCES_DIRECTORY}/script/w_mono_ios.mm
             ${SOURCES_DIRECTORY}/window/w_screen_rate_ios.mm
-            PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+            PROPERTIES COMPILE_OPTIONS "-fobjc-arc"
+            SKIP_PRECOMPILE_HEADERS ON)
     set_source_files_properties(${SOURCES_DIRECTORY}/audio/w_miniaudio.cc
             PROPERTIES COMPILE_OPTIONS "-xobjective-c++"
             SKIP_PRECOMPILE_HEADERS ON)
